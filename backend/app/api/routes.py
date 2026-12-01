@@ -1,9 +1,11 @@
 """FastAPI v1 routes for ChefMenu Ireland."""
 from __future__ import annotations
 
-from typing import Optional
+import hmac
+import os
+from typing import Any, Optional
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Header, HTTPException, Query
 
 from app.planner.ai_enhancer import enhance_plan_with_ai
 from app.planner.optimizer import get_planner_service
@@ -87,6 +89,35 @@ def refresh_prices(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/cron/refresh-prices")
+@router.get("/cron/refresh-prices")
+def cron_refresh_prices(
+    authorization: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    if cron_secret:
+        expected = f"Bearer {cron_secret}"
+        if not authorization or not hmac.compare_digest(authorization.strip(), expected):
+            raise HTTPException(status_code=401, detail="Unauthorized cron request")
+
+    price_service = get_price_service()
+    report = price_service.refresh_prices(force=True)
+    blob_persisted = bool(getattr(price_service.cache, "last_blob_persisted", False))
+    if (
+        not blob_persisted
+        and getattr(price_service.cache, "blob_store", None)
+        and price_service.cache.blob_store.enabled
+    ):
+        blob_persisted = price_service.cache.persist_snapshot_to_blob()
+
+    return {
+        "refreshed_at": report.refreshed_at,
+        "results": {k: v.model_dump() for k, v in report.results.items()},
+        "blob_persisted": blob_persisted,
+        "schedule": "weekly_thursday_06_dublin",
+    }
 
 
 @router.post("/plans/generate", response_model=PlanResponse)

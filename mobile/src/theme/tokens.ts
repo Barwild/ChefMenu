@@ -1,54 +1,95 @@
 import { Platform, ViewStyle } from 'react-native';
 import { StoreId } from '../types/api';
 
+/**
+ * Material Design 3 (Material You) Emerald/Teal Culinary Design System
+ * for ChefMenu Irlanda.
+ *
+ * Includes full M3 tonal surface hierarchy, semantic roles, typography scale,
+ * shape tokens, and elevation levels while keeping backwards-compatible keys.
+ */
 export const colors = {
-  // Primary Irish culinary emerald palette
-  primary: '#0F766E',
-  primaryDark: '#115E59',
-  primaryLight: '#CCFBF1',
-  primarySoft: '#E6F7F5',
+  // M3 Primary (Irish Culinary Emerald / Teal)
+  primary: '#006A60',
+  onPrimary: '#FFFFFF',
+  primaryDark: '#004F47',
+  primaryContainer: '#9EF2E4',
+  onPrimaryContainer: '#00201C',
+  // Legacy aliases
+  primaryLight: '#9EF2E4',
+  primarySoft: '#E2F5F1',
 
-  // Mint accents
-  mint: '#10B981',
-  mintLight: '#D1FAE5',
-  mintDark: '#047857',
+  // M3 Secondary (Muted Sage Teal)
+  secondary: '#4A635F',
+  onSecondary: '#FFFFFF',
+  secondaryContainer: '#CCE8E2',
+  onSecondaryContainer: '#05201C',
 
-  // Warm parchment background & crisp elevated cards
-  background: '#F6F5F0',
+  // M3 Tertiary (Warm Culinary Terracotta / Amber)
+  tertiary: '#9C4500',
+  onTertiary: '#FFFFFF',
+  tertiaryContainer: '#FFDBCB',
+  onTertiaryContainer: '#331200',
+
+  // Mint / Emerald accent aliases
+  mint: '#00877A',
+  mintLight: '#9EF2E4',
+  mintDark: '#004F47',
+
+  // M3 Layered Tonal Surfaces
+  background: '#F4FBF8',
   surface: '#FFFFFF',
-  surfaceMuted: '#F1EFE8',
-  surfaceTint: '#FAF9F5',
+  surfaceContainerLowest: '#FFFFFF',
+  surfaceContainerLow: '#EEF5F2',
+  surfaceContainer: '#E7F0EC',
+  surfaceContainerHigh: '#E0EAE5',
+  surfaceContainerHighest: '#D9E4DF',
+  surfaceMuted: '#E7F0EC',
+  surfaceTint: '#EEF5F2',
+  surfaceVariant: '#DAE5E1',
 
-  // Slate typography
-  text: '#0F172A',
-  textSecondary: '#475569',
-  textMuted: '#64748B',
-  textLight: '#94A3B8',
+  // M3 On-Surface / Typography roles
+  onSurface: '#171D1B',
+  onSurfaceVariant: '#3F4946',
+  text: '#171D1B',
+  textSecondary: '#3F4946',
+  textMuted: '#606B68',
+  textLight: '#85918D',
   textInverse: '#FFFFFF',
 
-  // Borders
-  border: '#E5E3DA',
-  borderStrong: '#CBD5E1',
+  // M3 Outlines & Borders
+  outline: '#6F7976',
+  outlineVariant: '#BEC9C5',
+  border: '#DCE5E1',
+  borderStrong: '#BEC9C5',
 
-  // Semantic colors
-  success: '#059669',
-  successBg: '#ECFDF5',
-  warning: '#D97706',
-  warningBg: '#FFFBEB',
-  danger: '#DC2626',
-  dangerBg: '#FEF2F2',
-  info: '#0284C7',
-  infoBg: '#F0F9FF',
+  // M3 Semantic & Error roles
+  error: '#BA1A1A',
+  onError: '#FFFFFF',
+  errorContainer: '#FFDAD6',
+  onErrorContainer: '#410002',
 
-  // Macro pill colors
-  protein: '#0F766E',
-  proteinBg: '#CCFBF1',
-  carbs: '#B45309',
-  carbsBg: '#FEF3C7',
-  fat: '#7C3AED',
-  fatBg: '#EDE9FE',
-  kcal: '#BE123C',
-  kcalBg: '#FFE4E6',
+  success: '#006E4B',
+  successBg: '#D4F7E6',
+  warning: '#9C4500',
+  warningBg: '#FFDBCB',
+  danger: '#BA1A1A',
+  dangerBg: '#FFDAD6',
+  info: '#006494',
+  infoBg: '#D3ECFF',
+
+  // M3 Tonal Macro Pill colors
+  protein: '#005048',
+  proteinBg: '#D2F6EE',
+  carbs: '#7A3500',
+  carbsBg: '#FFE3D4',
+  fat: '#54387C',
+  fatBg: '#F1E2FF',
+  kcal: '#8C1D3B',
+  kcalBg: '#FFE0E7',
+
+  // Scrim for Modal Bottom Sheets
+  scrim: 'rgba(13, 25, 22, 0.44)',
 };
 
 export interface StoreTheme {
@@ -125,42 +166,107 @@ export const spacing = {
   xxxl: 32,
 };
 
+// M3 Shape System (12 / 16 / 24 / 28 / full)
 export const radius = {
+  xs: 4,
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 20,
+  xl: 24,
+  xxl: 28,
   full: 999,
 };
 
+// M3 Type Scale + legacy aliases
 export const typography = {
-  h1: {
-    fontSize: 26,
-    fontWeight: '800' as const,
-    color: colors.text,
+  displaySmall: {
+    fontSize: 34,
+    lineHeight: 42,
+    fontWeight: '700' as const,
+    color: colors.onSurface,
     letterSpacing: -0.5,
+  },
+  headlineSmall: {
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: '700' as const,
+    color: colors.onSurface,
+    letterSpacing: -0.3,
+  },
+  titleLarge: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700' as const,
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  titleMedium: {
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600' as const,
+    color: colors.onSurface,
+    letterSpacing: 0.1,
+  },
+  bodyMedium: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400' as const,
+    color: colors.onSurfaceVariant,
+    letterSpacing: 0.15,
+  },
+  labelLarge: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600' as const,
+    color: colors.onSurface,
+    letterSpacing: 0.1,
+  },
+  labelMedium: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600' as const,
+    color: colors.onSurfaceVariant,
+    letterSpacing: 0.4,
+  },
+  labelSmall: {
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '600' as const,
+    color: colors.textMuted,
+    letterSpacing: 0.4,
+  },
+
+  // Backwards-compatible aliases
+  h1: {
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: '700' as const,
+    color: colors.onSurface,
+    letterSpacing: -0.3,
   },
   h2: {
     fontSize: 20,
+    lineHeight: 26,
     fontWeight: '700' as const,
-    color: colors.text,
-    letterSpacing: -0.3,
+    color: colors.onSurface,
+    letterSpacing: -0.2,
   },
   h3: {
     fontSize: 16,
-    fontWeight: '700' as const,
-    color: colors.text,
+    lineHeight: 22,
+    fontWeight: '600' as const,
+    color: colors.onSurface,
   },
   body: {
     fontSize: 14,
     fontWeight: '400' as const,
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
     lineHeight: 20,
   },
   bodyStrong: {
     fontSize: 14,
     fontWeight: '600' as const,
-    color: colors.text,
+    color: colors.onSurface,
     lineHeight: 20,
   },
   caption: {
@@ -175,43 +281,55 @@ export const typography = {
   },
 };
 
-export const shadows: Record<'card' | 'elevated' | 'subtle', ViewStyle> = {
-  subtle: Platform.select<ViewStyle>({
-    web: {
-      boxShadow: '0px 1px 3px rgba(15, 23, 42, 0.05)',
-    } as ViewStyle,
-    default: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 3,
-      elevation: 1,
-    },
-  }) as ViewStyle,
-  card: Platform.select<ViewStyle>({
-    web: {
-      boxShadow: '0px 4px 14px rgba(15, 23, 42, 0.06)',
-    } as ViewStyle,
-    default: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.07,
-      shadowRadius: 8,
-      elevation: 3,
-    },
-  }) as ViewStyle,
-  elevated: Platform.select<ViewStyle>({
-    web: {
-      boxShadow: '0px 10px 28px rgba(15, 23, 42, 0.12)',
-    } as ViewStyle,
-    default: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.12,
-      shadowRadius: 14,
-      elevation: 6,
-    },
-  }) as ViewStyle,
+type ShadowKey = 'subtle' | 'card' | 'elevated' | 'level1' | 'level2' | 'level3' | 'fab';
+
+const level1: ViewStyle = Platform.select<ViewStyle>({
+  web: {
+    boxShadow: '0px 1px 3px rgba(0, 32, 28, 0.08), 0px 1px 2px rgba(0, 32, 28, 0.05)',
+  } as ViewStyle,
+  default: {
+    shadowColor: '#00201C',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.07,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+}) as ViewStyle;
+
+const level2: ViewStyle = Platform.select<ViewStyle>({
+  web: {
+    boxShadow: '0px 2px 6px rgba(0, 32, 28, 0.08), 0px 1px 3px rgba(0, 32, 28, 0.06)',
+  } as ViewStyle,
+  default: {
+    shadowColor: '#00201C',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.09,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+}) as ViewStyle;
+
+const level3: ViewStyle = Platform.select<ViewStyle>({
+  web: {
+    boxShadow: '0px 6px 16px rgba(0, 32, 28, 0.14), 0px 2px 6px rgba(0, 32, 28, 0.08)',
+  } as ViewStyle,
+  default: {
+    shadowColor: '#00201C',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+}) as ViewStyle;
+
+export const shadows: Record<ShadowKey, ViewStyle> = {
+  subtle: level1,
+  card: level2,
+  elevated: level3,
+  level1,
+  level2,
+  level3,
+  fab: level3,
 };
 
 export const MAX_SHELL_WIDTH = 520;

@@ -62,6 +62,30 @@ def manifest() -> Any:
     return JSONResponse({"detail": "Not Found"}, status_code=404)
 
 
+@app.get("/icon-192.png", include_in_schema=False)
+def icon_192() -> Any:
+    web_dist = _find_web_dist()
+    if web_dist is not None and (web_dist / "icon-192.png").is_file():
+        return FileResponse(str(web_dist / "icon-192.png"), media_type="image/png")
+    return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+
+@app.get("/icon-512.png", include_in_schema=False)
+def icon_512() -> Any:
+    web_dist = _find_web_dist()
+    if web_dist is not None and (web_dist / "icon-512.png").is_file():
+        return FileResponse(str(web_dist / "icon-512.png"), media_type="image/png")
+    return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Any:
+    web_dist = _find_web_dist()
+    if web_dist is not None and (web_dist / "favicon.ico").is_file():
+        return FileResponse(str(web_dist / "favicon.ico"), media_type="image/x-icon")
+    return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+
 @app.get("/index.html", include_in_schema=False)
 @app.get("/", tags=["Root"])
 def root() -> Any:

@@ -22,7 +22,8 @@ import {
   saveCurrentPlan,
   savePantryOverrides,
 } from './src/services/api';
-import { colors, MAX_SHELL_WIDTH, radius, shadows } from './src/theme/tokens';
+import { colors, MAX_SHELL_WIDTH, radius, shadows, typography } from './src/theme/tokens';
+import { AppLogo } from './src/components/AppLogo';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { MealPlanScreen } from './src/screens/MealPlanScreen';
@@ -190,8 +191,12 @@ export default function App() {
     if (booting) {
       return (
         <View style={styles.splash}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.splashText}>Cargando ChefMenu Irlanda...</Text>
+          <AppLogo size={76} elevated />
+          <View style={styles.splashCopy}>
+            <Text style={styles.splashTitle}>ChefMenu Irlanda</Text>
+            <Text style={styles.splashText}>Cargando tu plan y precios...</Text>
+          </View>
+          <ActivityIndicator size="small" color={colors.primary} />
         </View>
       );
     }
@@ -245,17 +250,19 @@ export default function App() {
             />
           ) : null}
 
-          {/* Quick-access floating Shopping List pill visible from any other screen */}
+          {/* Authentic M3 Extended FAB for quick access to Shopping List */}
           {activeTab !== 'shopping' ? (
             <Pressable
               onPress={() => setActiveTab('shopping')}
               style={({ pressed }) => [
-                styles.floatingCartPill,
-                pressed && { transform: [{ scale: 0.96 }] },
+                styles.extendedFab,
+                pressed && styles.extendedFabPressed,
               ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Abrir lista de compra, ${remainingToBuyCount} pendientes`}
             >
-              <Ionicons name="cart" size={16} color={colors.textInverse} />
-              <Text style={styles.floatingCartText}>
+              <Ionicons name="cart" size={20} color={colors.onPrimaryContainer} />
+              <Text style={styles.extendedFabText}>
                 Lista ({remainingToBuyCount})
               </Text>
             </Pressable>
@@ -274,7 +281,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={[styles.outerBg, isWideWeb && styles.outerBgWeb]}>
-        <StatusBar style={showOnboarding || !plan ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
         <SafeAreaView
           style={[styles.shell, isWideWeb && styles.shellWeb]}
           edges={['top', 'bottom']}
@@ -292,7 +299,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   outerBgWeb: {
-    backgroundColor: '#E8E6DC',
+    backgroundColor: colors.surfaceContainerHigh,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
@@ -305,22 +312,29 @@ const styles = StyleSheet.create({
   },
   shellWeb: {
     maxWidth: MAX_SHELL_WIDTH,
-    borderRadius: radius.xl,
+    borderRadius: radius.xxl,
     borderWidth: 1,
-    borderColor: '#D6D3C4',
-    ...shadows.elevated,
+    borderColor: colors.outlineVariant,
+    ...shadows.level3,
   },
   splash: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 16,
     backgroundColor: colors.background,
   },
+  splashCopy: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  splashTitle: {
+    ...typography.titleLarge,
+    color: colors.onSurface,
+  },
   splashText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textSecondary,
+    ...typography.bodyMedium,
+    color: colors.onSurfaceVariant,
   },
   mainLayout: {
     flex: 1,
@@ -329,22 +343,30 @@ const styles = StyleSheet.create({
     flex: 1,
     position: 'relative',
   },
-  floatingCartPill: {
+  extendedFab: {
     position: 'absolute',
     right: 16,
-    bottom: 14,
+    bottom: 16,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: radius.full,
-    ...shadows.elevated,
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 18,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 106, 96, 0.14)',
+    ...shadows.level3,
   },
-  floatingCartText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.textInverse,
+  extendedFabPressed: {
+    transform: [{ scale: 0.97 }],
+    opacity: 0.92,
+  },
+  extendedFabText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+    letterSpacing: 0.1,
   },
 });

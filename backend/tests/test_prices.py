@@ -11,6 +11,7 @@ import pytest
 from app.catalog_ids import CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
 from app.prices import (
     BasketWatchApifyConnector,
+    DEFAULT_TTL_SECONDS,
     DirectIrishStoreConnector,
     PriceCache,
     PriceService,
@@ -28,7 +29,7 @@ def _make_isolated_service(
     tmp_path: Path,
     direct_transport: httpx.BaseTransport | None = None,
     external_transport: httpx.BaseTransport | None = None,
-    ttl_seconds: int = 21600,
+    ttl_seconds: int = DEFAULT_TTL_SECONDS,
 ) -> PriceService:
     db_file = tmp_path / "nested_dir" / "test_prices_cache.db"
     cache = PriceCache(db_path=db_file, ttl_seconds=ttl_seconds)
@@ -497,7 +498,10 @@ def test_cached_fallback_when_forced_refresh_fails_and_disabled_scraping_mode(
         source="live",
         updated_at="2026-12-01T10:00:00Z",
     )
-    service.cache.save_prices([seeded], fetched_epoch=time.time() - 2000)
+    service.cache.save_prices(
+        [seeded],
+        fetched_epoch=time.time() - (service.cache.live_window_seconds + 200),
+    )
     service.configure_external_provider(live_scraping_enabled=True)
 
     fallback_report = service.refresh_prices(stores=["aldi"], force=True)

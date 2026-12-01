@@ -43,22 +43,22 @@ export const MacroPill: React.FC<MacroPillProps> = ({
 
 const styles = StyleSheet.create({
   pill: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
   },
   pillCompact: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   value: {
-    fontWeight: '800',
+    fontWeight: '700',
   },
   textCompact: {
-    fontSize: 10,
+    fontSize: 11,
   },
 });

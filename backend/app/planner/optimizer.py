@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from app.catalog_ids import INGREDIENTS_BY_ID
+from app.prices.blob_store import VercelBlobStore
 from app.planner.recipes import (
     DAY_NAMES_ES,
     RECIPES,
@@ -372,9 +373,13 @@ def _generate_tips(
 
 
 class PlanStore:
-    """SQLite + in-memory store for generated plans and planner LLM settings."""
+    """SQLite + in-memory + optional Vercel Blob store for generated plans and checklists."""
 
-    def __init__(self, db_path: Path | None = None) -> None:
+    def __init__(
+        self,
+        db_path: Path | None = None,
+        blob_store: VercelBlobStore | None = None,
+    ) -> None:
         if db_path is None:
             custom_dir = os.environ.get("CHEFMENU_DATA_DIR")
             if custom_dir:
@@ -386,10 +391,19 @@ class PlanStore:
                 db_path = backend_dir / "data" / "plans.db"
         self.db_path = db_path
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.blob_store = blob_store if blob_store is not None else VercelBlobStore()
         self._mem_plans: dict[str, PlanResponse] = {}
         self._mem_checklists: dict[str, dict[str, Any]] = {}
         self._swap_history: dict[tuple[str, int, str], list[str]] = {}
         self._init_db()
+
+    @staticmethod
+    def _plan_blob_path(plan_id: str) -> str:
+        return f"chefmenu/plans/{plan_id}.json"
+
+    @staticmethod
+    def _checklist_blob_path(plan_id: str) -> str:
+        return f"chefmenu/checklists/{plan_id}.json"
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(str(self.db_path))
@@ -425,7 +439,7 @@ class PlanStore:
             )
             conn.commit()
 
-    def save_plan(self, plan: PlanResponse) -> None:
+    def _save_plan_local(self, plan: PlanResponse) -> None:
         self._mem_plans[plan.plan_id] = plan
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as conn:
@@ -441,6 +455,14 @@ class PlanStore:
             )
             conn.commit()
 
+    def save_plan(self, plan: PlanResponse) -> None:
+        self._save_plan_local(plan)
+        if self.blob_store.enabled:
+            self.blob_store.put_json(
+                self._plan_blob_path(plan.plan_id),
+                plan.model_dump(mode="json"),
+            )
+
     def get_plan(self, plan_id: str) -> PlanResponse | None:
         cached = self._mem_plans.get(plan_id)
         if cached is not None:
@@ -450,30 +472,78 @@ class PlanStore:
                 "SELECT payload_json FROM plans WHERE plan_id = ?",
                 (plan_id,),
             ).fetchone()
-        if row is None:
-            return None
-        plan = PlanResponse.model_validate_json(row[0])
-        self._mem_plans[plan_id] = plan
-        return plan
+        if row is not None:
+            plan = PlanResponse.model_validate_json(row[0])
+            self._mem_plans[plan_id] = plan
+            return plan
+        if self.blob_store.enabled:
+            remote = self.blob_store.get_json(self._plan_blob_path(plan_id))
+            if isinstance(remote, dict):
+                try:
+                    plan = PlanResponse.model_validate(remote)
+                    self._save_plan_local(plan)
+                    return plan
+                except Exception:
+                    return None
+        return None
+
+    def _save_checklist_local(self, plan_id: str, state: dict[str, Any]) -> None:
+        self._mem_checklists[plan_id] = state
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO plan_checklists (plan_id, checked_json, pantry_json, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(plan_id) DO UPDATE SET
+                    checked_json = excluded.checked_json,
+                    pantry_json = excluded.pantry_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    plan_id,
+                    json.dumps(state["checked_ids"]),
+                    json.dumps(state["pantry_override_ids"]),
+                    state["updated_at"] or datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+            conn.commit()
 
     def get_checklist(self, plan_id: str) -> dict[str, Any]:
-        cached = self._mem_checklists.get(plan_id)
-        if cached is not None:
-            return cached
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT checked_json, pantry_json, updated_at FROM plan_checklists WHERE plan_id = ?",
-                (plan_id,),
-            ).fetchone()
-        if row is None:
-            return {"checked_ids": [], "pantry_override_ids": [], "updated_at": None}
-        state = {
-            "checked_ids": json.loads(row[0]),
-            "pantry_override_ids": json.loads(row[1]),
-            "updated_at": row[2],
-        }
-        self._mem_checklists[plan_id] = state
-        return state
+        local_state: dict[str, Any] | None = self._mem_checklists.get(plan_id)
+        if local_state is None:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT checked_json, pantry_json, updated_at FROM plan_checklists WHERE plan_id = ?",
+                    (plan_id,),
+                ).fetchone()
+            if row is not None:
+                local_state = {
+                    "checked_ids": json.loads(row[0]),
+                    "pantry_override_ids": json.loads(row[1]),
+                    "updated_at": row[2],
+                }
+                self._mem_checklists[plan_id] = local_state
+
+        if self.blob_store.enabled:
+            remote = self.blob_store.get_json(self._checklist_blob_path(plan_id))
+            if isinstance(remote, dict):
+                remote_checked = remote.get("checked_ids")
+                remote_pantry = remote.get("pantry_override_ids")
+                if isinstance(remote_checked, list) and isinstance(remote_pantry, list):
+                    remote_state = {
+                        "checked_ids": list(dict.fromkeys(str(x) for x in remote_checked)),
+                        "pantry_override_ids": list(dict.fromkeys(str(x) for x in remote_pantry)),
+                        "updated_at": remote.get("updated_at"),
+                    }
+                    local_ts = str((local_state or {}).get("updated_at") or "")
+                    remote_ts = str(remote_state.get("updated_at") or "")
+                    if local_state is None or remote_ts >= local_ts:
+                        self._save_checklist_local(plan_id, remote_state)
+                        return remote_state
+
+        if local_state is not None:
+            return local_state
+        return {"checked_ids": [], "pantry_override_ids": [], "updated_at": None}
 
     def save_checklist(
         self,
@@ -489,20 +559,9 @@ class PlanStore:
             "pantry_override_ids": clean_pantry,
             "updated_at": now,
         }
-        self._mem_checklists[plan_id] = state
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO plan_checklists (plan_id, checked_json, pantry_json, updated_at)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(plan_id) DO UPDATE SET
-                    checked_json = excluded.checked_json,
-                    pantry_json = excluded.pantry_json,
-                    updated_at = excluded.updated_at
-                """,
-                (plan_id, json.dumps(clean_checked), json.dumps(clean_pantry), now),
-            )
-            conn.commit()
+        self._save_checklist_local(plan_id, state)
+        if self.blob_store.enabled:
+            self.blob_store.put_json(self._checklist_blob_path(plan_id), state)
         return state
 
     def record_swap(self, plan_id: str, day_number: int, slot: str, recipe_id: str) -> list[str]:

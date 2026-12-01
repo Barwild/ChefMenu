@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppTab } from '../types/api';
-import { colors, radius, shadows, spacing } from '../theme/tokens';
+import { colors, radius, spacing } from '../theme/tokens';
 
 interface BottomTabBarProps {
   activeTab: AppTab;
@@ -35,19 +35,21 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
           <Pressable
             key={tab.id}
             onPress={() => onSelectTab(tab.id)}
-            style={({ pressed }) => [
-              styles.tabItem,
-              active && styles.tabItemActive,
-              pressed && styles.tabPressed,
-            ]}
+            style={({ pressed }) => [styles.tabItem, pressed && styles.tabPressed]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            accessibilityLabel={tab.label}
           >
-            <View style={styles.iconWrap}>
+            <View
+              style={[
+                styles.indicatorPill,
+                active && styles.indicatorPillActive,
+              ]}
+            >
               <Ionicons
                 name={active ? tab.activeIcon : tab.icon}
-                size={21}
-                color={active ? colors.primary : colors.textMuted}
+                size={22}
+                color={active ? colors.onSecondaryContainer : colors.onSurfaceVariant}
               />
               {tab.id === 'shopping' &&
               typeof shoppingBadgeCount === 'number' &&
@@ -59,7 +61,9 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
+            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
+              {tab.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -70,57 +74,63 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    alignItems: 'center',
+    height: 76,
+    backgroundColor: colors.surfaceContainer,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingHorizontal: spacing.sm,
-    paddingTop: spacing.xs + 2,
-    paddingBottom: spacing.sm + 2,
-    ...shadows.elevated,
+    paddingTop: 6,
+    paddingBottom: 8,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.md,
-    gap: 2,
-  },
-  tabItemActive: {
-    backgroundColor: colors.primarySoft,
+    gap: 4,
+    height: '100%',
   },
   tabPressed: {
-    opacity: 0.75,
+    opacity: 0.8,
   },
-  iconWrap: {
+  indicatorPill: {
+    width: 64,
+    height: 32,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
+  },
+  indicatorPillActive: {
+    backgroundColor: colors.secondaryContainer,
   },
   badge: {
     position: 'absolute',
-    top: -5,
-    right: -11,
-    backgroundColor: colors.mint,
+    top: -3,
+    right: 8,
+    backgroundColor: colors.error,
     borderRadius: radius.full,
     minWidth: 18,
     height: 18,
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: colors.surface,
+    borderColor: colors.surfaceContainer,
   },
   badgeText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: colors.textInverse,
+    fontWeight: '700',
+    color: colors.onError,
   },
   label: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.onSurfaceVariant,
+    letterSpacing: 0.2,
   },
   labelActive: {
-    color: colors.primary,
+    color: colors.onSurface,
     fontWeight: '700',
   },
 });

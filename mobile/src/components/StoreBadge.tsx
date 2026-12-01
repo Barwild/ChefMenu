@@ -37,17 +37,17 @@ interface FreshnessBadgeProps {
 
 export const FreshnessBadge: React.FC<FreshnessBadgeProps> = ({ source }) => {
   let label = 'Referencia IE';
-  let bg = colors.surfaceMuted;
-  let fg = colors.textSecondary;
-  let dot = colors.textMuted;
+  let bg = colors.surfaceContainerHigh;
+  let fg = colors.onSurfaceVariant;
+  let dot = colors.outline;
 
   if (source === 'live') {
     label = 'En vivo';
     bg = colors.successBg;
     fg = colors.success;
-    dot = colors.mint;
+    dot = colors.success;
   } else if (source === 'cached' || source === 'hybrid') {
-    label = source === 'hybrid' ? 'Híbrido IE' : 'Caché';
+    label = source === 'hybrid' ? 'Híbrido IE' : 'Caché semanal';
     bg = colors.infoBg;
     fg = colors.info;
     dot = colors.info;
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
     gap: 6,
     alignSelf: 'flex-start',
   },
@@ -82,10 +82,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   text: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
   },
   textSm: {
     fontSize: 11,
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
     gap: 5,
     alignSelf: 'flex-start',
   },
@@ -106,6 +106,6 @@ const styles = StyleSheet.create({
   },
   freshText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

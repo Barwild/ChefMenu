@@ -9,7 +9,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PlannedMeal } from '../types/api';
-import { colors, MAX_SHELL_WIDTH, radius, shadows, spacing } from '../theme/tokens';
+import {
+  colors,
+  MAX_SHELL_WIDTH,
+  radius,
+  shadows,
+  spacing,
+  typography,
+} from '../theme/tokens';
 import { formatEur } from '../services/api';
 import { MacroPill } from './MacroPill';
 
@@ -37,8 +44,13 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.sheet} onPress={() => {}}>
+          {/* Authentic M3 Bottom Sheet Drag Handle */}
+          <View style={styles.dragHandleWrap}>
+            <View style={styles.dragHandle} />
+          </View>
+
           <View style={styles.header}>
             <View style={styles.headerMeta}>
               <View style={styles.slotBadge}>
@@ -48,10 +60,10 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             </View>
             <Pressable
               onPress={onClose}
-              style={styles.closeBtn}
+              style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.75 }]}
               accessibilityLabel="Cerrar receta"
             >
-              <Ionicons name="close" size={22} color={colors.text} />
+              <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
             </Pressable>
           </View>
 
@@ -140,21 +152,21 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                   swapping && { opacity: 0.6 },
                 ]}
               >
-                <Ionicons name="shuffle" size={16} color={colors.primary} />
+                <Ionicons name="shuffle" size={16} color={colors.onSecondaryContainer} />
                 <Text style={styles.swapBtnText}>
-                  {swapping ? 'Cambiando plato...' : 'Cambiar este plato'}
+                  {swapping ? 'Cambiando...' : 'Cambiar plato'}
                 </Text>
               </Pressable>
             ) : null}
             <Pressable
               onPress={onClose}
-              style={({ pressed }) => [styles.doneBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.doneBtn, pressed && { opacity: 0.88 }]}
             >
               <Text style={styles.doneBtnText}>Entendido</Text>
             </Pressable>
           </View>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };
@@ -162,7 +174,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
@@ -171,18 +183,29 @@ const styles = StyleSheet.create({
     maxWidth: MAX_SHELL_WIDTH,
     maxHeight: '88%',
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
     overflow: 'hidden',
-    ...shadows.elevated,
+    ...shadows.level3,
+  },
+  dragHandleWrap: {
+    alignItems: 'center',
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  dragHandle: {
+    width: 32,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.outlineVariant,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -192,26 +215,26 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   slotBadge: {
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.full,
+    backgroundColor: colors.secondaryContainer,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
   },
   slotText: {
-    color: colors.primary,
+    color: colors.onSecondaryContainer,
     fontSize: 12,
     fontWeight: '700',
   },
   costText: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: '700',
   },
   closeBtn: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: radius.full,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceContainer,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -223,10 +246,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   title: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: colors.text,
-    lineHeight: 27,
+    ...typography.titleLarge,
+    color: colors.onSurface,
   },
   infoRow: {
     flexDirection: 'row',
@@ -236,15 +257,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
   },
   infoText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
   },
   macroRow: {
     flexDirection: 'row',
@@ -257,14 +280,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tag: {
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: colors.surfaceContainer,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: radius.sm,
   },
   tagText: {
     fontSize: 11,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     fontWeight: '600',
   },
   section: {
@@ -272,13 +295,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   ingredientsCard: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -286,7 +308,7 @@ const styles = StyleSheet.create({
   ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 11,
     gap: spacing.sm,
   },
   ingredientDivider: {
@@ -297,12 +319,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.mint,
+    backgroundColor: colors.primary,
   },
   ingredientName: {
     flex: 1,
     fontSize: 14,
-    color: colors.text,
+    color: colors.onSurface,
     fontWeight: '500',
   },
   ingredientAmount: {
@@ -319,24 +341,23 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   stepNum: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.primaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
   stepNumText: {
-    color: colors.textInverse,
+    color: colors.onPrimaryContainer,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   stepText: {
     flex: 1,
-    fontSize: 14,
-    color: colors.textSecondary,
-    lineHeight: 20,
+    ...typography.bodyMedium,
+    color: colors.onSurfaceVariant,
   },
   footer: {
     flexDirection: 'row',
@@ -345,36 +366,34 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceContainerLow,
   },
   swapBtn: {
     flex: 1,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    borderRadius: radius.full,
+    backgroundColor: colors.secondaryContainer,
   },
   swapBtnText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: '700',
+    color: colors.onSecondaryContainer,
+    fontSize: 14,
+    fontWeight: '600',
   },
   doneBtn: {
     flex: 1,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     backgroundColor: colors.primary,
   },
   doneBtnText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

@@ -11,9 +11,9 @@ interface ProgressBarProps {
 
 export const ProgressBar: React.FC<ProgressBarProps> = ({
   progress,
-  color = colors.mint,
-  trackColor = colors.surfaceMuted,
-  height = 8,
+  color = colors.primary,
+  trackColor = colors.surfaceContainerHigh,
+  height = 6,
 }) => {
   const clamped = Math.max(0, Math.min(100, progress));
   return (

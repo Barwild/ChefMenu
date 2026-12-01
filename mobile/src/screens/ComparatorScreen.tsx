@@ -10,7 +10,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { PlanResponse, StoreId } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { colors, radius, shadows, spacing, STORE_THEMES } from '../theme/tokens';
+import {
+  colors,
+  radius,
+  shadows,
+  spacing,
+  STORE_THEMES,
+  typography,
+} from '../theme/tokens';
+import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
 
@@ -63,226 +71,293 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   };
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title}>Comparador Irlanda</Text>
-        <Text style={styles.subtitle}>
-          Tu cesta exacta comparada en los 5 principales supermercados irlandeses.
-        </Text>
+    <View style={styles.root}>
+      {/* M3 Top App Bar */}
+      <View style={styles.topAppBar}>
+        <AppLogo size={36} />
+        <View style={styles.topTitleCol}>
+          <Text style={styles.title}>Comparador Irlanda</Text>
+          <Text style={styles.subtitle}>
+            Tu cesta comparada en los 5 supermercados irlandeses
+          </Text>
+        </View>
       </View>
 
-      {/* Savings Summary Card */}
-      <View style={styles.summaryCard}>
-        <View style={styles.summaryRow}>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={styles.summaryLabel}>Supermercado más barato para tu menú</Text>
-            <Text style={styles.summaryStore}>
-              {cheapest?.store_name ?? plan.selected_store_name}
-            </Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Expressive M3 Tonal Savings Summary Card */}
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryRow}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.summaryLabel}>
+                Supermercado más barato para tu menú
+              </Text>
+              <Text style={styles.summaryStore}>
+                {cheapest?.store_name ?? plan.selected_store_name}
+              </Text>
+            </View>
+            <View style={styles.savingsPill}>
+              <Ionicons
+                name="trending-down"
+                size={15}
+                color={colors.onPrimary}
+              />
+              <Text style={styles.savingsPillText}>
+                Ahorra {formatEur(maxSavings)}
+              </Text>
+            </View>
           </View>
-          <View style={styles.savingsPill}>
-            <Ionicons name="trending-down" size={16} color={colors.mintDark} />
-            <Text style={styles.savingsPillText}>
-              Ahorra {formatEur(maxSavings)}
+          <View style={styles.summaryMetaStrip}>
+            <Text style={styles.summaryFoot}>
+              Presupuesto: <Text style={styles.bold}>{formatEur(plan.budget_eur)}</Text>{' '}
+              ({plan.period_days} días) · Activo:{' '}
+              <Text style={styles.bold}>{plan.selected_store_name}</Text>
             </Text>
           </View>
         </View>
-        <Text style={styles.summaryFoot}>
-          Presupuesto objetivo: <Text style={styles.bold}>{formatEur(plan.budget_eur)}</Text>{' '}
-          ({plan.period_days} días) · Activo:{' '}
-          <Text style={styles.bold}>{plan.selected_store_name}</Text>
-        </Text>
-      </View>
 
-      {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+        {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
 
-      {successMsg ? (
-        <View style={styles.successBanner}>
-          <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-          <Text style={styles.successText}>{successMsg}</Text>
-          <Pressable onPress={onGoToShopping} style={styles.goListBtn}>
-            <Text style={styles.goListText}>Ver lista</Text>
-          </Pressable>
-        </View>
-      ) : null}
+        {successMsg ? (
+          <View style={styles.successBanner}>
+            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+            <Text style={styles.successText}>{successMsg}</Text>
+            <Pressable
+              onPress={onGoToShopping}
+              style={({ pressed }) => [styles.goListBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.goListText}>Ver lista</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-      {/* Visual Bar Comparison Chart */}
-      <View style={styles.chartCard}>
-        <Text style={styles.chartTitle}>Comparativa visual de cesta</Text>
-        <View style={styles.barsWrap}>
-          {rankedStores.map((store) => {
-            const pct = Math.max(18, (store.total_eur / maxTotal) * 100);
-            const theme = STORE_THEMES[store.store_id];
-            const isSelected = store.store_id === plan.selected_store;
-            return (
-              <View key={store.store_id} style={styles.barRow}>
-                <Text
-                  style={[styles.barLabel, isSelected && styles.barLabelSelected]}
-                  numberOfLines={1}
-                >
-                  {theme.shortName}
-                </Text>
-                <View style={styles.barTrack}>
-                  <View
+        {/* M3 Linear Progress Comparison Card */}
+        <View style={styles.chartCard}>
+          <View style={styles.chartHeaderRow}>
+            <Text style={styles.chartTitle}>Comparativa visual de cesta</Text>
+            <Text style={styles.chartSub}>Ordenado por precio</Text>
+          </View>
+          <View style={styles.barsWrap}>
+            {rankedStores.map((store) => {
+              const pct = Math.max(18, (store.total_eur / maxTotal) * 100);
+              const theme = STORE_THEMES[store.store_id];
+              const isSelected = store.store_id === plan.selected_store;
+              return (
+                <View key={store.store_id} style={styles.barRow}>
+                  <Text
+                    style={[styles.barLabel, isSelected && styles.barLabelSelected]}
+                    numberOfLines={1}
+                  >
+                    {theme.shortName}
+                  </Text>
+                  <View style={styles.barTrack}>
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${pct}%`,
+                          backgroundColor: store.is_cheapest
+                            ? colors.primary
+                            : theme.brandColor,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text
                     style={[
-                      styles.barFill,
-                      {
-                        width: `${pct}%`,
-                        backgroundColor: store.is_cheapest
-                          ? colors.mint
-                          : theme.brandColor,
-                      },
+                      styles.barAmount,
+                      store.is_cheapest && styles.barAmountCheapest,
                     ]}
-                  />
+                  >
+                    {formatEur(store.total_eur)}
+                  </Text>
                 </View>
-                <Text style={styles.barAmount}>{formatEur(store.total_eur)}</Text>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Ranked M3 Tonal Store Cards */}
+        <View style={styles.cardsWrap}>
+          {rankedStores.map((store, index) => {
+            const isSelected = store.store_id === plan.selected_store;
+            const isSwitching = switchingStore === store.store_id;
+            const theme = STORE_THEMES[store.store_id];
+            const isFilledCta = store.is_cheapest;
+
+            return (
+              <View
+                key={store.store_id}
+                style={[
+                  styles.storeCard,
+                  isSelected && styles.storeCardSelected,
+                ]}
+              >
+                <View
+                  style={[styles.cardAccentStrip, { backgroundColor: theme.brandColor }]}
+                />
+
+                <View style={styles.cardBody}>
+                  <View style={styles.cardTopRow}>
+                    <View style={styles.rankAndBadge}>
+                      <View
+                        style={[
+                          styles.rankCircle,
+                          index === 0 && styles.rankCircleFirst,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.rankText,
+                            index === 0 && styles.rankTextFirst,
+                          ]}
+                        >
+                          #{index + 1}
+                        </Text>
+                      </View>
+                      <StoreBadge storeId={store.store_id} showFullName />
+                    </View>
+                    <Text style={styles.cardPrice}>{formatEur(store.total_eur)}</Text>
+                  </View>
+
+                  {/* M3 Tonal Badge Chips */}
+                  <View style={styles.badgesRow}>
+                    {store.is_cheapest ? (
+                      <View style={styles.cheapestBadge}>
+                        <Ionicons
+                          name="trophy"
+                          size={12}
+                          color={colors.onPrimaryContainer}
+                        />
+                        <Text style={styles.cheapestBadgeText}>Más barato</Text>
+                      </View>
+                    ) : null}
+
+                    <View
+                      style={[
+                        styles.budgetBadge,
+                        store.within_budget
+                          ? styles.budgetBadgeOk
+                          : styles.budgetBadgeOver,
+                      ]}
+                    >
+                      <Ionicons
+                        name={
+                          store.within_budget
+                            ? 'checkmark-circle-outline'
+                            : 'alert-circle-outline'
+                        }
+                        size={12}
+                        color={
+                          store.within_budget
+                            ? colors.onSecondaryContainer
+                            : colors.onTertiaryContainer
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.budgetBadgeText,
+                          store.within_budget
+                            ? styles.budgetBadgeTextOk
+                            : styles.budgetBadgeTextOver,
+                        ]}
+                      >
+                        {store.within_budget ? 'En presupuesto' : 'Sobre presupuesto'}
+                      </Text>
+                    </View>
+
+                    <FreshnessBadge source={store.price_freshness} />
+                  </View>
+
+                  <View style={styles.statsLine}>
+                    <Text style={styles.statText}>
+                      {store.savings_vs_most_expensive_eur > 0
+                        ? `Ahorras ${formatEur(store.savings_vs_most_expensive_eur)} frente al más caro`
+                        : 'Referencia de precio más alto'}
+                    </Text>
+                    <Text style={styles.statItems}>
+                      {store.matched_items}/{store.total_items} prod.
+                    </Text>
+                  </View>
+
+                  {/* Loyalty Tip Tonal Surface */}
+                  <View style={styles.loyaltyBox}>
+                    <Ionicons
+                      name="card-outline"
+                      size={15}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.loyaltyText}>
+                      <Text style={styles.loyaltyProgram}>{theme.loyaltyLabel}: </Text>
+                      {store.loyalty_tip}
+                    </Text>
+                  </View>
+
+                  {/* Full-pill M3 Filled / Filled Tonal Action Button */}
+                  {isSelected ? (
+                    <View style={styles.activeStoreBanner}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={17}
+                        color={colors.primary}
+                      />
+                      <Text style={styles.activeStoreText}>
+                        Supermercado activo en tu lista
+                      </Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      onPress={() => handleSwitchStore(store.store_id)}
+                      disabled={switchingStore !== null}
+                      style={({ pressed }) => [
+                        styles.switchBtn,
+                        isFilledCta ? styles.switchBtnFilled : styles.switchBtnTonal,
+                        pressed && { opacity: 0.88 },
+                        switchingStore !== null && { opacity: 0.65 },
+                      ]}
+                    >
+                      {isSwitching ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={
+                            isFilledCta
+                              ? colors.onPrimary
+                              : colors.onSecondaryContainer
+                          }
+                        />
+                      ) : (
+                        <Ionicons
+                          name="swap-horizontal"
+                          size={16}
+                          color={
+                            isFilledCta
+                              ? colors.onPrimary
+                              : colors.onSecondaryContainer
+                          }
+                        />
+                      )}
+                      <Text
+                        style={[
+                          styles.switchBtnText,
+                          isFilledCta
+                            ? styles.switchBtnTextFilled
+                            : styles.switchBtnTextTonal,
+                        ]}
+                      >
+                        {isSwitching ? 'Recalculando cesta...' : 'Usar este súper'}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
             );
           })}
         </View>
-      </View>
-
-      {/* Ranked Store Cards */}
-      <View style={styles.cardsWrap}>
-        {rankedStores.map((store, index) => {
-          const isSelected = store.store_id === plan.selected_store;
-          const isSwitching = switchingStore === store.store_id;
-          const theme = STORE_THEMES[store.store_id];
-
-          return (
-            <View
-              key={store.store_id}
-              style={[
-                styles.storeCard,
-                isSelected && styles.storeCardSelected,
-              ]}
-            >
-              <View
-                style={[styles.cardAccentStrip, { backgroundColor: theme.brandColor }]}
-              />
-
-              <View style={styles.cardBody}>
-                <View style={styles.cardTopRow}>
-                  <View style={styles.rankAndBadge}>
-                    <View
-                      style={[
-                        styles.rankCircle,
-                        index === 0 && styles.rankCircleFirst,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.rankText,
-                          index === 0 && styles.rankTextFirst,
-                        ]}
-                      >
-                        #{index + 1}
-                      </Text>
-                    </View>
-                    <StoreBadge storeId={store.store_id} showFullName />
-                  </View>
-                  <Text style={styles.cardPrice}>{formatEur(store.total_eur)}</Text>
-                </View>
-
-                <View style={styles.badgesRow}>
-                  {store.is_cheapest ? (
-                    <View style={styles.cheapestBadge}>
-                      <Ionicons name="trophy" size={12} color={colors.mintDark} />
-                      <Text style={styles.cheapestBadgeText}>Más barato</Text>
-                    </View>
-                  ) : null}
-
-                  <View
-                    style={[
-                      styles.budgetBadge,
-                      store.within_budget
-                        ? styles.budgetBadgeOk
-                        : styles.budgetBadgeOver,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.budgetBadgeText,
-                        store.within_budget
-                          ? styles.budgetBadgeTextOk
-                          : styles.budgetBadgeTextOver,
-                      ]}
-                    >
-                      {store.within_budget ? 'En presupuesto' : 'Sobre presupuesto'}
-                    </Text>
-                  </View>
-
-                  <FreshnessBadge source={store.price_freshness} />
-                </View>
-
-                <View style={styles.statsLine}>
-                  <Text style={styles.statText}>
-                    {store.savings_vs_most_expensive_eur > 0
-                      ? `Ahorras ${formatEur(store.savings_vs_most_expensive_eur)} frente al más caro`
-                      : 'Referencia de precio más alto'}
-                  </Text>
-                  <Text style={styles.statItems}>
-                    {store.matched_items}/{store.total_items} prod.
-                  </Text>
-                </View>
-
-                {/* Loyalty Tip */}
-                <View style={styles.loyaltyBox}>
-                  <Ionicons name="card-outline" size={14} color={colors.primary} />
-                  <Text style={styles.loyaltyText}>
-                    <Text style={styles.loyaltyProgram}>{theme.loyaltyLabel}: </Text>
-                    {store.loyalty_tip}
-                  </Text>
-                </View>
-
-                {/* Action Button */}
-                {isSelected ? (
-                  <View style={styles.activeStoreBanner}>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={16}
-                      color={colors.primary}
-                    />
-                    <Text style={styles.activeStoreText}>
-                      Supermercado activo en tu lista
-                    </Text>
-                  </View>
-                ) : (
-                  <Pressable
-                    onPress={() => handleSwitchStore(store.store_id)}
-                    disabled={switchingStore !== null}
-                    style={({ pressed }) => [
-                      styles.switchBtn,
-                      pressed && { opacity: 0.85 },
-                      switchingStore !== null && { opacity: 0.65 },
-                    ]}
-                  >
-                    {isSwitching ? (
-                      <ActivityIndicator size="small" color={colors.textInverse} />
-                    ) : (
-                      <Ionicons
-                        name="swap-horizontal"
-                        size={16}
-                        color={colors.textInverse}
-                      />
-                    )}
-                    <Text style={styles.switchBtnText}>
-                      {isSwitching
-                        ? 'Recalculando cesta...'
-                        : 'Cambiar lista a este súper'}
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 };
 
@@ -291,33 +366,45 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxxl,
+  topAppBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  header: {
-    gap: 3,
+  topTitleCol: {
+    flex: 1,
   },
   title: {
-    fontSize: 23,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.4,
+    ...typography.titleLarge,
+    fontSize: 20,
+    lineHeight: 24,
+    color: colors.onSurface,
   },
   subtitle: {
-    fontSize: 13,
-    color: colors.textMuted,
-    lineHeight: 18,
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
+    marginTop: 1,
+    letterSpacing: 0.1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: 92,
+    gap: spacing.md,
   },
   summaryCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.xl,
     padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-    ...shadows.card,
+    gap: spacing.md,
+    ...shadows.level1,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -328,78 +415,91 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onPrimaryContainer,
+    opacity: 0.78,
   },
   summaryStore: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: colors.text,
+    ...typography.titleLarge,
+    fontSize: 20,
+    color: colors.onPrimaryContainer,
   },
   savingsPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: colors.mintLight,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: radius.full,
   },
   savingsPillText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: colors.mintDark,
+    fontWeight: '700',
+    color: colors.onPrimary,
+  },
+  summaryMetaStrip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.52)',
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   summaryFoot: {
     fontSize: 12,
-    color: colors.textSecondary,
+    color: colors.onPrimaryContainer,
   },
   bold: {
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onPrimaryContainer,
   },
   successBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.successBg,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
   },
   successText: {
     flex: 1,
     fontSize: 13,
     fontWeight: '600',
-    color: '#065F46',
+    color: colors.onPrimaryContainer,
   },
   goListBtn: {
-    backgroundColor: colors.success,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: radius.full,
   },
   goListText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
   chartCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     gap: spacing.md,
-    ...shadows.card,
+    ...shadows.level1,
+  },
+  chartHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   chartTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
+  },
+  chartSub: {
+    ...typography.labelSmall,
+    color: colors.onSurfaceVariant,
   },
   barsWrap: {
-    gap: 10,
+    gap: 12,
   },
   barRow: {
     flexDirection: 'row',
@@ -410,45 +510,49 @@ const styles = StyleSheet.create({
     width: 72,
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
   },
   barLabelSelected: {
     color: colors.primary,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   barTrack: {
     flex: 1,
-    height: 12,
-    backgroundColor: colors.surfaceMuted,
+    height: 10,
+    backgroundColor: colors.surfaceContainerHigh,
     borderRadius: radius.full,
     overflow: 'hidden',
   },
   barFill: {
-    height: 12,
+    height: 10,
     borderRadius: radius.full,
   },
   barAmount: {
-    width: 58,
+    width: 60,
     textAlign: 'right',
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  barAmountCheapest: {
+    color: colors.primary,
   },
   cardsWrap: {
     gap: spacing.md,
   },
   storeCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     overflow: 'hidden',
     flexDirection: 'row',
-    ...shadows.card,
+    ...shadows.level1,
   },
   storeCardSelected: {
     borderColor: colors.primary,
-    borderWidth: 1.5,
+    borderWidth: 2,
+    backgroundColor: colors.surfaceContainerLow,
   },
   cardAccentStrip: {
     width: 6,
@@ -470,28 +574,29 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   rankCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.surfaceMuted,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceContainerHigh,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rankCircleFirst: {
-    backgroundColor: colors.mintLight,
+    backgroundColor: colors.primaryContainer,
   },
   rankText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: colors.textSecondary,
+    fontWeight: '700',
+    color: colors.onSurfaceVariant,
   },
   rankTextFirst: {
-    color: colors.mintDark,
+    color: colors.onPrimaryContainer,
   },
   cardPrice: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: colors.text,
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.onSurface,
+    letterSpacing: -0.3,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -502,36 +607,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.mintLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
   },
   cheapestBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: colors.mintDark,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
   },
   budgetBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
   },
   budgetBadgeOk: {
-    backgroundColor: colors.successBg,
+    backgroundColor: colors.secondaryContainer,
   },
   budgetBadgeOver: {
-    backgroundColor: colors.warningBg,
+    backgroundColor: colors.tertiaryContainer,
   },
   budgetBadgeText: {
     fontSize: 11,
     fontWeight: '700',
   },
   budgetBadgeTextOk: {
-    color: colors.success,
+    color: colors.onSecondaryContainer,
   },
   budgetBadgeTextOver: {
-    color: colors.warning,
+    color: colors.onTertiaryContainer,
   },
   statsLine: {
     flexDirection: 'row',
@@ -543,57 +651,67 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
   },
   statItems: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.textMuted,
   },
   loyaltyBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
-    backgroundColor: colors.background,
-    borderRadius: radius.sm,
+    gap: 7,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.md,
     padding: spacing.sm + 2,
   },
   loyaltyText: {
     flex: 1,
     fontSize: 12,
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
     lineHeight: 17,
   },
   loyaltyProgram: {
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   activeStoreBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.primarySoft,
-    paddingVertical: 10,
-    borderRadius: radius.md,
+    gap: 7,
+    backgroundColor: colors.primaryContainer,
+    height: 44,
+    borderRadius: radius.full,
   },
   activeStoreText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.onPrimaryContainer,
   },
   switchBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+    height: 44,
+    borderRadius: radius.full,
+  },
+  switchBtnFilled: {
     backgroundColor: colors.primary,
-    paddingVertical: 11,
-    borderRadius: radius.md,
+  },
+  switchBtnTonal: {
+    backgroundColor: colors.secondaryContainer,
   },
   switchBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    color: colors.textInverse,
+  },
+  switchBtnTextFilled: {
+    color: colors.onPrimary,
+  },
+  switchBtnTextTonal: {
+    color: colors.onSecondaryContainer,
   },
 });

@@ -27,7 +27,8 @@ import {
   PREFERRED_STORE_OPTIONS,
 } from '../constants/onboardingData';
 import { api, ApiError, getApiBaseUrl, saveApiBaseUrl } from '../services/api';
-import { colors, radius, shadows, spacing } from '../theme/tokens';
+import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
+import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ProgressBar } from '../components/ProgressBar';
 
@@ -240,28 +241,32 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   return (
     <View style={styles.root}>
-      {/* Top Brand Header */}
+      {/* M3 Top Header with AppLogo + Linear Progress Indicator */}
       <View style={styles.topHeader}>
         <View style={styles.brandRow}>
-          <View style={styles.logoMark}>
-            <Ionicons name="leaf" size={20} color={colors.textInverse} />
-          </View>
-          <View style={{ flex: 1 }}>
+          <AppLogo size={42} elevated />
+          <View style={styles.brandTextWrap}>
             <Text style={styles.brandTitle}>ChefMenu Irlanda</Text>
             <Text style={styles.brandSub}>
               Paso {step} de {TOTAL_STEPS} · {stepTitles[step - 1]}
             </Text>
           </View>
           {hasExistingPlan && onCancel ? (
-            <Pressable onPress={onCancel} style={styles.cancelPill}>
+            <Pressable
+              onPress={onCancel}
+              style={({ pressed }) => [
+                styles.cancelPill,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
               <Text style={styles.cancelPillText}>Volver</Text>
             </Pressable>
           ) : null}
         </View>
         <ProgressBar
           progress={(step / TOTAL_STEPS) * 100}
-          color={colors.mint}
-          trackColor="rgba(255,255,255,0.22)"
+          color={colors.primary}
+          trackColor={colors.surfaceContainerHigh}
           height={6}
         />
       </View>
@@ -289,6 +294,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 value={apiUrlInput}
                 onChangeText={setApiUrlInput}
                 placeholder="http://localhost:8000"
+                placeholderTextColor={colors.textLight}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -311,10 +317,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               <View style={styles.stepperRow}>
                 <Pressable
                   onPress={() => setPeople((p) => Math.max(1, p - 1))}
-                  style={[styles.stepCircleBtn, people <= 1 && styles.btnDisabled]}
+                  style={({ pressed }) => [
+                    styles.stepCircleBtn,
+                    people <= 1 && styles.btnDisabled,
+                    pressed && { opacity: 0.8 },
+                  ]}
                   disabled={people <= 1}
+                  accessibilityLabel="Reducir personas"
                 >
-                  <Ionicons name="remove" size={22} color={colors.primary} />
+                  <Ionicons name="remove" size={22} color={colors.onSecondaryContainer} />
                 </Pressable>
                 <View style={styles.stepperCenter}>
                   <Text style={styles.stepperNumber}>{people}</Text>
@@ -324,29 +335,42 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 </View>
                 <Pressable
                   onPress={() => setPeople((p) => Math.min(12, p + 1))}
-                  style={[styles.stepCircleBtn, people >= 12 && styles.btnDisabled]}
+                  style={({ pressed }) => [
+                    styles.stepCircleBtn,
+                    people >= 12 && styles.btnDisabled,
+                    pressed && { opacity: 0.8 },
+                  ]}
                   disabled={people >= 12}
+                  accessibilityLabel="Aumentar personas"
                 >
-                  <Ionicons name="add" size={22} color={colors.primary} />
+                  <Ionicons name="add" size={22} color={colors.onSecondaryContainer} />
                 </Pressable>
               </View>
 
-              <View style={styles.presetRow}>
+              {/* M3 Filter Chips for People Presets */}
+              <View style={styles.chipsWrap}>
                 {PEOPLE_PRESETS.map((n) => {
                   const active = people === n;
                   return (
                     <Pressable
                       key={n}
                       onPress={() => setPeople(n)}
-                      style={[styles.presetPill, active && styles.presetPillActive]}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
                     >
+                      {active ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={15}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
                       <Text
                         style={[
-                          styles.presetPillText,
-                          active && styles.presetPillTextActive,
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
                         ]}
                       >
-                        {n} {n === 1 ? 'pers.' : 'pers.'}
+                        {n} pers.
                       </Text>
                     </Pressable>
                   );
@@ -365,17 +389,28 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       onPress={() => setGoal(item.id)}
                       style={[styles.goalCard, active && styles.goalCardActive]}
                     >
-                      <View
-                        style={[
-                          styles.goalIconWrap,
-                          active && styles.goalIconWrapActive,
-                        ]}
-                      >
-                        <Ionicons
-                          name={item.icon as keyof typeof Ionicons.glyphMap}
-                          size={20}
-                          color={active ? colors.textInverse : colors.primary}
-                        />
+                      <View style={styles.goalCardTop}>
+                        <View
+                          style={[
+                            styles.goalIconWrap,
+                            active && styles.goalIconWrapActive,
+                          ]}
+                        >
+                          <Ionicons
+                            name={item.icon as keyof typeof Ionicons.glyphMap}
+                            size={20}
+                            color={
+                              active ? colors.onPrimary : colors.onSecondaryContainer
+                            }
+                          />
+                        </View>
+                        {active ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={18}
+                            color={colors.primary}
+                          />
+                        ) : null}
                       </View>
                       <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
                         {item.label}
@@ -389,34 +424,60 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Comidas al día</Text>
-              <View style={styles.segmentRow}>
+              {/* Authentic M3 Segmented Button */}
+              <View style={styles.segmentedContainer}>
                 <Pressable
                   onPress={() => setIncludeSnacks(false)}
-                  style={[styles.segmentBtn, !includeSnacks && styles.segmentBtnActive]}
+                  style={[
+                    styles.segmentedItem,
+                    styles.segmentedDivider,
+                    !includeSnacks && styles.segmentedItemActive,
+                  ]}
                 >
-                  <Text
-                    style={[
-                      styles.segmentTitle,
-                      !includeSnacks && styles.segmentTitleActive,
-                    ]}
-                  >
-                    3 comidas
-                  </Text>
-                  <Text style={styles.segmentSub}>Desayuno, comida y cena</Text>
+                  <View style={styles.segmentedLabelRow}>
+                    {!includeSnacks ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.segmentedTitle,
+                        !includeSnacks && styles.segmentedTitleActive,
+                      ]}
+                    >
+                      3 comidas
+                    </Text>
+                  </View>
+                  <Text style={styles.segmentedSub}>Desayuno, comida, cena</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setIncludeSnacks(true)}
-                  style={[styles.segmentBtn, includeSnacks && styles.segmentBtnActive]}
+                  style={[
+                    styles.segmentedItem,
+                    includeSnacks && styles.segmentedItemActive,
+                  ]}
                 >
-                  <Text
-                    style={[
-                      styles.segmentTitle,
-                      includeSnacks && styles.segmentTitleActive,
-                    ]}
-                  >
-                    4 comidas (con snack)
-                  </Text>
-                  <Text style={styles.segmentSub}>Incluye merienda saludable</Text>
+                  <View style={styles.segmentedLabelRow}>
+                    {includeSnacks ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.segmentedTitle,
+                        includeSnacks && styles.segmentedTitleActive,
+                      ]}
+                    >
+                      4 comidas
+                    </Text>
+                  </View>
+                  <Text style={styles.segmentedSub}>Con snack saludable</Text>
                 </Pressable>
               </View>
             </View>
@@ -444,7 +505,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       <Ionicons
                         name={item.icon as keyof typeof Ionicons.glyphMap}
                         size={22}
-                        color={active ? colors.textInverse : colors.primary}
+                        color={active ? colors.onPrimary : colors.onSecondaryContainer}
                       />
                     </View>
                     <View style={styles.dietInfo}>
@@ -465,7 +526,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <Ionicons
                       name={active ? 'checkmark-circle' : 'ellipse-outline'}
                       size={22}
-                      color={active ? colors.primary : colors.borderStrong}
+                      color={active ? colors.primary : colors.outlineVariant}
                     />
                   </Pressable>
                 );
@@ -484,14 +545,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 Los excluiremos por completo de tu menú semanal o mensual.
               </Text>
 
-              <View style={styles.searchRow}>
-                <Ionicons name="search" size={17} color={colors.textMuted} />
+              <View style={styles.searchBar}>
+                <Ionicons name="search" size={18} color={colors.onSurfaceVariant} />
                 <TextInput
                   style={styles.searchInput}
                   value={dislikeSearch}
                   onChangeText={setDislikeSearch}
                   placeholder="Buscar o escribir alimento (ej. brócoli, atún...)"
-                  placeholderTextColor={colors.textLight}
+                  placeholderTextColor={colors.textMuted}
                   onSubmitEditing={addCustomDislike}
                   returnKeyType="done"
                 />
@@ -535,10 +596,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         onPress={() => toggleItem(disliked, setDisliked, id)}
                         style={styles.chipDanger}
                       >
+                        <Ionicons name="checkmark" size={14} color={colors.onErrorContainer} />
                         <Text style={styles.chipDangerText}>
                           {getIngredientLabel(id)}
                         </Text>
-                        <Ionicons name="close" size={14} color={colors.danger} />
+                        <Ionicons name="close" size={14} color={colors.onErrorContainer} />
                       </Pressable>
                     ))}
                   </View>
@@ -553,11 +615,21 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <Pressable
                       key={item.id}
                       onPress={() => toggleItem(disliked, setDisliked, item.id)}
-                      style={[styles.chip, selected && styles.chipSelectedRed]}
+                      style={[
+                        styles.filterChip,
+                        selected && styles.chipSelectedRed,
+                      ]}
                     >
+                      {selected ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={14}
+                          color={colors.onErrorContainer}
+                        />
+                      ) : null}
                       <Text
                         style={[
-                          styles.chipText,
+                          styles.filterChipText,
                           selected && styles.chipTextSelectedRed,
                         ]}
                       >
@@ -579,16 +651,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <Pressable
                       key={item.id}
                       onPress={() => toggleItem(allergies, setAllergies, item.id)}
-                      style={[styles.chip, selected && styles.chipSelectedAmber]}
+                      style={[
+                        styles.filterChip,
+                        selected && styles.chipSelectedAmber,
+                      ]}
                     >
                       <Ionicons
-                        name={selected ? 'warning' : 'shield-outline'}
-                        size={13}
-                        color={selected ? colors.warning : colors.textMuted}
+                        name={selected ? 'checkmark' : 'shield-outline'}
+                        size={14}
+                        color={
+                          selected
+                            ? colors.onTertiaryContainer
+                            : colors.onSurfaceVariant
+                        }
                       />
                       <Text
                         style={[
-                          styles.chipText,
+                          styles.filterChipText,
                           selected && styles.chipTextSelectedAmber,
                         ]}
                       >
@@ -613,17 +692,22 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     <Pressable
                       key={item.id}
                       onPress={() => toggleItem(pantryItems, setPantryItems, item.id)}
-                      style={[styles.chip, selected && styles.chipSelectedGreen]}
+                      style={[
+                        styles.filterChip,
+                        selected && styles.filterChipActive,
+                      ]}
                     >
-                      <Ionicons
-                        name={selected ? 'checkmark-circle' : 'add-circle-outline'}
-                        size={14}
-                        color={selected ? colors.primary : colors.textMuted}
-                      />
+                      {selected ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={15}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
                       <Text
                         style={[
-                          styles.chipText,
-                          selected && styles.chipTextSelectedGreen,
+                          styles.filterChipText,
+                          selected && styles.filterChipTextActive,
                         ]}
                       >
                         {item.label}
@@ -642,40 +726,60 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Periodo y presupuesto en €</Text>
 
-              <View style={styles.segmentRow}>
+              {/* M3 Segmented Button for Budget Period */}
+              <View style={styles.segmentedContainer}>
                 <Pressable
                   onPress={() => handlePeriodChange('weekly')}
                   style={[
-                    styles.segmentBtn,
-                    budgetPeriod === 'weekly' && styles.segmentBtnActive,
+                    styles.segmentedItem,
+                    styles.segmentedDivider,
+                    budgetPeriod === 'weekly' && styles.segmentedItemActive,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.segmentTitle,
-                      budgetPeriod === 'weekly' && styles.segmentTitleActive,
-                    ]}
-                  >
-                    Semanal
-                  </Text>
-                  <Text style={styles.segmentSub}>7 días de menú</Text>
+                  <View style={styles.segmentedLabelRow}>
+                    {budgetPeriod === 'weekly' ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.segmentedTitle,
+                        budgetPeriod === 'weekly' && styles.segmentedTitleActive,
+                      ]}
+                    >
+                      Semanal
+                    </Text>
+                  </View>
+                  <Text style={styles.segmentedSub}>7 días de menú</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handlePeriodChange('monthly')}
                   style={[
-                    styles.segmentBtn,
-                    budgetPeriod === 'monthly' && styles.segmentBtnActive,
+                    styles.segmentedItem,
+                    budgetPeriod === 'monthly' && styles.segmentedItemActive,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.segmentTitle,
-                      budgetPeriod === 'monthly' && styles.segmentTitleActive,
-                    ]}
-                  >
-                    Mensual
-                  </Text>
-                  <Text style={styles.segmentSub}>28 días (4 semanas)</Text>
+                  <View style={styles.segmentedLabelRow}>
+                    {budgetPeriod === 'monthly' ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.segmentedTitle,
+                        budgetPeriod === 'monthly' && styles.segmentedTitleActive,
+                      ]}
+                    >
+                      Mensual
+                    </Text>
+                  </View>
+                  <Text style={styles.segmentedSub}>28 días (4 sem.)</Text>
                 </Pressable>
               </View>
 
@@ -687,25 +791,37 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   onChangeText={setBudgetText}
                   keyboardType="numeric"
                   placeholder="85"
+                  placeholderTextColor={colors.textLight}
                 />
                 <Text style={styles.budgetPeriodSuffix} numberOfLines={1}>
                   / {budgetPeriod === 'weekly' ? 'semana' : 'mes'}
                 </Text>
               </View>
 
-              <View style={styles.presetRow}>
+              <View style={styles.chipsWrap}>
                 {budgetPresets.map((amount) => {
                   const active = Number(budgetText) === amount;
                   return (
                     <Pressable
                       key={amount}
                       onPress={() => setBudgetText(String(amount))}
-                      style={[styles.presetPill, active && styles.presetPillActive]}
+                      style={[
+                        styles.filterChip,
+                        styles.budgetChipFlex,
+                        active && styles.filterChipActive,
+                      ]}
                     >
+                      {active ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={14}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
                       <Text
                         style={[
-                          styles.presetPillText,
-                          active && styles.presetPillTextActive,
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
                         ]}
                       >
                         €{amount}
@@ -746,8 +862,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       </View>
                       <Ionicons
                         name={active ? 'radio-button-on' : 'radio-button-off'}
-                        size={20}
-                        color={active ? colors.primary : colors.borderStrong}
+                        size={21}
+                        color={active ? colors.primary : colors.outline}
                       />
                     </Pressable>
                   );
@@ -768,15 +884,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         ) : null}
       </ScrollView>
 
-      {/* Bottom Wizard Action Bar */}
+      {/* Bottom M3 Wizard Action Bar (Full-pill 52px Filled CTA) */}
       <View style={styles.bottomBar}>
         {step > 1 ? (
           <Pressable
             onPress={() => setStep((s) => Math.max(1, s - 1))}
             disabled={loading}
-            style={styles.backBtn}
+            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.85 }]}
           >
-            <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <Ionicons name="arrow-back" size={18} color={colors.onSecondaryContainer} />
             <Text style={styles.backBtnText}>Atrás</Text>
           </Pressable>
         ) : null}
@@ -787,7 +903,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}
           >
             <Text style={styles.primaryBtnText}>Siguiente</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.textInverse} />
+            <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
           </Pressable>
         ) : (
           <Pressable
@@ -795,19 +911,18 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             disabled={loading}
             style={({ pressed }) => [
               styles.primaryBtn,
-              styles.generateBtn,
               pressed && { opacity: 0.9 },
               loading && { opacity: 0.8 },
             ]}
           >
             {loading ? (
               <>
-                <ActivityIndicator size="small" color={colors.textInverse} />
-                <Text style={styles.primaryBtnText}>Generando dieta y precios...</Text>
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+                <Text style={styles.primaryBtnText}>Generando dieta...</Text>
               </>
             ) : (
               <>
-                <Ionicons name="sparkles" size={18} color={colors.textInverse} />
+                <Ionicons name="sparkles" size={18} color={colors.onPrimary} />
                 <Text style={styles.primaryBtnText}>Generar mi dieta y lista</Text>
               </>
             )}
@@ -824,47 +939,44 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   topHeader: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.lg,
+    backgroundColor: colors.surfaceContainerLow,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
     gap: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  logoMark: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  brandTextWrap: {
+    flex: 1,
   },
   brandTitle: {
-    color: colors.textInverse,
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    ...typography.titleLarge,
+    fontSize: 20,
+    lineHeight: 24,
+    color: colors.onSurface,
   },
   brandSub: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 1,
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
+    marginTop: 2,
+    letterSpacing: 0.1,
   },
   cancelPill: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: colors.secondaryContainer,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: radius.full,
   },
   cancelPillText: {
-    color: colors.textInverse,
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.onSecondaryContainer,
+    fontSize: 13,
+    fontWeight: '600',
   },
   scroll: {
     flex: 1,
@@ -877,29 +989,26 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   sectionLead: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     gap: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.card,
+    borderColor: colors.outlineVariant,
+    ...shadows.level1,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   cardSubtitle: {
-    fontSize: 13,
-    color: colors.textMuted,
+    ...typography.bodyMedium,
+    color: colors.onSurfaceVariant,
     marginTop: -6,
-    lineHeight: 18,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -909,59 +1018,61 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   stepCircleBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1.5,
-    borderColor: colors.primaryLight,
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    backgroundColor: colors.secondaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnDisabled: {
-    opacity: 0.4,
+    opacity: 0.38,
   },
   stepperCenter: {
     alignItems: 'center',
-    minWidth: 80,
+    minWidth: 84,
   },
   stepperNumber: {
-    fontSize: 34,
-    fontWeight: '800',
+    ...typography.displaySmall,
     color: colors.primary,
   },
   stepperLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMuted,
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
   },
-  presetRow: {
+  chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: 8,
   },
-  presetPill: {
-    flex: 1,
-    minWidth: 58,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: radius.full,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
+  // Authentic M3 Filter Chip (8dp radius, outlineVariant border, secondaryContainer active)
+  filterChip: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
   },
-  presetPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  filterChipActive: {
+    backgroundColor: colors.secondaryContainer,
+    borderColor: colors.secondaryContainer,
   },
-  presetPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
   },
-  presetPillTextActive: {
-    color: colors.textInverse,
+  filterChipTextActive: {
+    color: colors.onSecondaryContainer,
+  },
+  budgetChipFlex: {
+    flex: 1,
+    minWidth: 66,
   },
   goalGrid: {
     flexDirection: 'row',
@@ -971,21 +1082,27 @@ const styles = StyleSheet.create({
   goalCard: {
     width: '48%',
     flexGrow: 1,
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
     gap: 6,
   },
   goalCardActive: {
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.secondaryContainer,
     borderColor: colors.primary,
+    borderWidth: 1.5,
+  },
+  goalCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   goalIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -996,44 +1113,57 @@ const styles = StyleSheet.create({
   goalTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   goalTitleActive: {
-    color: colors.primaryDark,
+    color: colors.onSecondaryContainer,
   },
   goalSub: {
-    fontSize: 11,
-    color: colors.textMuted,
-    lineHeight: 15,
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+    lineHeight: 16,
   },
-  segmentRow: {
+  // Authentic M3 Segmented Button
+  segmentedContainer: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.outline,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
   },
-  segmentBtn: {
+  segmentedItem: {
     flex: 1,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    paddingVertical: 11,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
   },
-  segmentBtnActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
+  segmentedDivider: {
+    borderRightWidth: 1,
+    borderRightColor: colors.outline,
   },
-  segmentTitle: {
+  segmentedItemActive: {
+    backgroundColor: colors.secondaryContainer,
+  },
+  segmentedLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  segmentedTitle: {
     fontSize: 14,
+    fontWeight: '600',
+    color: colors.onSurface,
+  },
+  segmentedTitleActive: {
+    color: colors.onSecondaryContainer,
     fontWeight: '700',
-    color: colors.text,
   },
-  segmentTitleActive: {
-    color: colors.primaryDark,
-  },
-  segmentSub: {
+  segmentedSub: {
     fontSize: 11,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
   dietList: {
     gap: spacing.sm,
@@ -1041,23 +1171,24 @@ const styles = StyleSheet.create({
   dietCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     padding: spacing.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
     gap: spacing.md,
-    ...shadows.subtle,
+    ...shadows.level1,
   },
   dietCardActive: {
     borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    borderWidth: 1.5,
+    backgroundColor: colors.surfaceContainerLow,
   },
   dietIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: colors.primarySoft,
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.secondaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1076,171 +1207,138 @@ const styles = StyleSheet.create({
   dietTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   dietTitleActive: {
     color: colors.primaryDark,
   },
   dietBadge: {
-    backgroundColor: colors.mintLight,
-    paddingHorizontal: 7,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: radius.full,
   },
   dietBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: colors.mintDark,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
   },
   dietDesc: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     lineHeight: 17,
   },
-  searchRow: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerHigh,
+    borderRadius: radius.xxl,
     paddingHorizontal: spacing.md,
     gap: spacing.sm,
-    height: 44,
+    height: 48,
   },
   searchInput: {
     flex: 1,
     fontSize: 14,
-    color: colors.text,
+    color: colors.onSurface,
   },
   addBtn: {
     backgroundColor: colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.full,
   },
   addBtnText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   suggestionsBox: {
-    backgroundColor: colors.surfaceTint,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     overflow: 'hidden',
   },
   suggestionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
   suggestionName: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.text,
+    color: colors.onSurface,
   },
   suggestionEn: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
   selectedWrap: {
     gap: 6,
   },
   miniLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textMuted,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: radius.full,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
   },
   chipSelectedRed: {
-    backgroundColor: colors.dangerBg,
-    borderColor: '#FCA5A5',
+    backgroundColor: colors.errorContainer,
+    borderColor: colors.errorContainer,
   },
   chipTextSelectedRed: {
-    color: colors.danger,
+    color: colors.onErrorContainer,
   },
   chipDanger: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: colors.dangerBg,
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
+    height: 32,
+    borderRadius: radius.sm,
+    backgroundColor: colors.errorContainer,
   },
   chipDangerText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.danger,
+    fontWeight: '600',
+    color: colors.onErrorContainer,
   },
   chipSelectedAmber: {
-    backgroundColor: colors.warningBg,
-    borderColor: '#FCD34D',
+    backgroundColor: colors.tertiaryContainer,
+    borderColor: colors.tertiaryContainer,
   },
   chipTextSelectedAmber: {
-    color: '#B45309',
-  },
-  chipSelectedGreen: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  chipTextSelectedGreen: {
-    color: colors.primaryDark,
+    color: colors.onTertiaryContainer,
   },
   budgetInputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     borderWidth: 1.5,
     borderColor: colors.primary,
     paddingHorizontal: spacing.lg,
-    height: 56,
+    height: 58,
     gap: spacing.sm,
   },
   euroSign: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.primary,
   },
   budgetInput: {
     flex: 1,
     minWidth: 0,
     fontSize: 26,
-    fontWeight: '800',
-    color: colors.text,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
   budgetPeriodSuffix: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     flexShrink: 0,
   },
   storeList: {
@@ -1249,16 +1347,17 @@ const styles = StyleSheet.create({
   storeOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
     gap: spacing.md,
   },
   storeOptionActive: {
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.secondaryContainer,
     borderColor: colors.primary,
+    borderWidth: 1.5,
   },
   storeColorBar: {
     width: 6,
@@ -1268,14 +1367,14 @@ const styles = StyleSheet.create({
   storeOptionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   storeOptionTitleActive: {
-    color: colors.primaryDark,
+    color: colors.onSecondaryContainer,
   },
   storeOptionSub: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     marginTop: 1,
   },
   serverLinkBtn: {
@@ -1290,18 +1389,18 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   urlCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.outlineVariant,
     gap: spacing.sm,
   },
   urlTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   urlRow: {
     flexDirection: 'row',
@@ -1309,67 +1408,65 @@ const styles = StyleSheet.create({
   },
   urlInput: {
     flex: 1,
-    backgroundColor: colors.background,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.outlineVariant,
     paddingHorizontal: spacing.md,
-    height: 40,
+    height: 42,
     fontSize: 13,
-    color: colors.text,
+    color: colors.onSurface,
   },
   urlSaveBtn: {
     backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.full,
     justifyContent: 'center',
   },
   urlSaveText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   bottomBar: {
     flexDirection: 'row',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceContainerLow,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    ...shadows.elevated,
   },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
+    height: 52,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.full,
+    backgroundColor: colors.secondaryContainer,
   },
   backBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSecondaryContainer,
   },
   primaryBtn: {
     flex: 1,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     backgroundColor: colors.primary,
-  },
-  generateBtn: {
-    backgroundColor: colors.primaryDark,
+    ...shadows.level1,
   },
   primaryBtnText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
 });

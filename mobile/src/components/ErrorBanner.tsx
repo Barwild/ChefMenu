@@ -16,21 +16,28 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
 }) => {
   return (
     <View style={styles.container}>
-      <Ionicons name="alert-circle" size={20} color={colors.danger} style={styles.icon} />
+      <Ionicons
+        name="alert-circle"
+        size={20}
+        color={colors.error}
+        style={styles.icon}
+      />
       <View style={styles.content}>
         <Text style={styles.text}>{message}</Text>
-        <View style={styles.actions}>
-          {onRetry ? (
-            <Pressable onPress={onRetry} style={styles.retryBtn}>
-              <Text style={styles.retryText}>Reintentar</Text>
-            </Pressable>
-          ) : null}
-          {onDismiss ? (
-            <Pressable onPress={onDismiss} style={styles.dismissBtn}>
-              <Text style={styles.dismissText}>Cerrar</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        {(onRetry || onDismiss) ? (
+          <View style={styles.actions}>
+            {onRetry ? (
+              <Pressable onPress={onRetry} style={styles.retryBtn}>
+                <Text style={styles.retryText}>Reintentar</Text>
+              </Pressable>
+            ) : null}
+            {onDismiss ? (
+              <Pressable onPress={onDismiss} style={styles.dismissBtn}>
+                <Text style={styles.dismissText}>Cerrar</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -39,12 +46,10 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: colors.dangerBg,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    borderRadius: radius.md,
+    backgroundColor: colors.errorContainer,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
@@ -56,34 +61,35 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   text: {
-    color: '#991B1B',
+    color: colors.onErrorContainer,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
   },
   actions: {
     flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: 2,
+    gap: spacing.sm,
+    marginTop: 4,
   },
   retryBtn: {
-    backgroundColor: colors.danger,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
+    backgroundColor: colors.error,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: radius.full,
   },
   retryText: {
-    color: colors.textInverse,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  dismissBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 6,
-  },
-  dismissText: {
-    color: '#991B1B',
+    color: colors.onError,
     fontSize: 12,
     fontWeight: '600',
+  },
+  dismissBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radius.full,
+  },
+  dismissText: {
+    color: colors.onErrorContainer,
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

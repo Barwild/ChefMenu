@@ -273,15 +273,15 @@ class PriceService:
         # Step 1: Try BasketWatch / Apify feed when credentials are configured
         if apify_token or bw_key:
             ext_res = self.external_connector.fetch_prices(
-                apify_token=apify_token,
-                basketwatch_api_key=bw_key,
+                apify_token=apify_token or "",
+                basketwatch_api_key=bw_key or "",
                 stores=stores_to_fetch,
             )
             external_note = ext_res.message
             if ext_res.ok:
                 for sid, items in ext_res.items_by_store.items():
                     if items:
-                        self.cache.save_prices(items)
+                        self.cache.save_prices(items, sync_blob=False)
                         external_items_by_store[sid] = items
 
         # Step 2: Direct Irish supermarket connectors for stores still missing live data
@@ -311,7 +311,7 @@ class PriceService:
                         )
                     direct_results[sid] = conn_res
                     if conn_res.items:
-                        self.cache.save_prices(conn_res.items)
+                        self.cache.save_prices(conn_res.items, sync_blob=False)
 
         # Step 3: Build per-store RefreshStoreResult and persist metadata
         for sid in stores_to_fetch:
@@ -367,8 +367,11 @@ class PriceService:
                         message=fallback_reason,
                     )
 
-            self.cache.save_store_refresh_meta(store_result, refreshed_at=refreshed_at)
+            self.cache.save_store_refresh_meta(store_result, refreshed_at=refreshed_at, sync_blob=False)
             results[sid] = store_result
+
+        # Step 4: Persist consolidated price + refresh metadata snapshot once to Vercel Blob
+        self.cache.persist_snapshot_to_blob()
 
         return RefreshReport(refreshed_at=refreshed_at, results=results)
 

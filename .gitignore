@@ -15,6 +15,7 @@ web-build/
 /public/
 /mobile/android/
 /mobile/ios/
+*.apk
 *.log
 .env
 .env.local

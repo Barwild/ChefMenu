@@ -30,7 +30,12 @@ from app.schemas import StoreId, StoreProductPrice
 
 DEFAULT_TIMEOUT_SECONDS = 4.5
 DEFAULT_CONNECT_TIMEOUT = 3.0
+APIFY_ACTOR_TIMEOUT_SECONDS = 25.0
+APIFY_ACTOR_DEFAULT_LIMIT = 400
 
+DEFAULT_APIFY_ACTOR_SYNC_URL = (
+    "https://api.apify.com/v2/acts/hawkish_gym~basketwatch-irish-grocery-data/run-sync-get-dataset-items"
+)
 DEFAULT_APIFY_DATASET_URL = (
     "https://api.apify.com/v2/acts/basketwatch~ireland-supermarkets-prices/runs/last/dataset/items"
 )
@@ -423,15 +428,22 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
             or node.get("productName")
             or node.get("name")
             or node.get("title")
+            or node.get("item_name")
         )
-        raw_price = (
-            node.get("price_eur")
-            if node.get("price_eur") is not None
-            else (
-                node.get("price")
-                if node.get("price") is not None
-                else node.get("regular_price")
-            )
+        raw_price = next(
+            (
+                node[k]
+                for k in (
+                    "price_eur",
+                    "price",
+                    "current_price",
+                    "currentPrice",
+                    "regular_price",
+                    "regularPrice",
+                )
+                if node.get(k) is not None
+            ),
+            None,
         )
         if isinstance(raw_price, dict):
             raw_price = raw_price.get("value") or raw_price.get("amount") or raw_price.get("eur")
@@ -443,24 +455,55 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
                 or node.get("clubcard_price")
                 or node.get("clubcardPrice")
                 or node.get("offer_price")
+                or node.get("offerPrice")
                 or node.get("sale_price")
+                or node.get("salePrice")
+                or node.get("discount_price")
+                or node.get("member_price")
             )
-            brand = node.get("brand")
+            brand = node.get("brand") or node.get("brandName")
             if isinstance(brand, dict):
                 brand = brand.get("name")
             results.append(
                 {
                     "ingredient_id": node.get("ingredient_id"),
-                    "store": node.get("store_id") or node.get("store") or node.get("supermarket") or node.get("retailer"),
+                    "store": (
+                        node.get("store_id")
+                        or node.get("store")
+                        or node.get("storeName")
+                        or node.get("store_name")
+                        or node.get("supermarket")
+                        or node.get("retailer")
+                        or node.get("shop")
+                        or node.get("chain")
+                    ),
                     "name": name,
                     "brand": str(brand) if brand else None,
                     "price": raw_price,
                     "promo_price": promo,
-                    "loyalty_label": node.get("loyalty_label") or node.get("promo_label") or node.get("offer_label"),
-                    "pack_size": node.get("pack_size") or node.get("packSize") or node.get("size"),
+                    "loyalty_label": (
+                        node.get("loyalty_label")
+                        or node.get("promo_label")
+                        or node.get("offer_label")
+                        or node.get("promotion")
+                        or node.get("promoText")
+                    ),
+                    "pack_size": (
+                        node.get("pack_size")
+                        or node.get("packSize")
+                        or node.get("size")
+                        or node.get("weight")
+                        or node.get("volume")
+                    ),
                     "pack_unit": node.get("pack_unit") or node.get("packUnit") or node.get("unit"),
-                    "url": node.get("product_url") or node.get("url"),
-                    "updated_at": node.get("updated_at") or node.get("scraped_at"),
+                    "url": node.get("product_url") or node.get("productUrl") or node.get("url") or node.get("link"),
+                    "updated_at": (
+                        node.get("updated_at")
+                        or node.get("updatedAt")
+                        or node.get("scraped_at")
+                        or node.get("scrapedAt")
+                        or node.get("timestamp")
+                    ),
                 }
             )
             return
@@ -685,16 +728,29 @@ class DirectIrishStoreConnector:
 
 
 class BasketWatchApifyConnector:
-    """Pluggable connector for BasketWatch Ireland API and Apify dataset runs."""
+    """Pluggable connector for BasketWatch Ireland API and Apify Actor / dataset runs."""
 
     def __init__(
         self,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         apify_dataset_url: Optional[str] = None,
+        apify_actor_url: Optional[str] = None,
+        apify_dataset_id: Optional[str] = None,
+        actor_timeout_seconds: float = APIFY_ACTOR_TIMEOUT_SECONDS,
+        actor_limit: int = APIFY_ACTOR_DEFAULT_LIMIT,
         basketwatch_api_url: Optional[str] = None,
         client: Optional[httpx.Client] = None,
     ) -> None:
         self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.actor_timeout_seconds = max(1.0, float(actor_timeout_seconds))
+        self.actor_limit = max(1, int(actor_limit))
+        self._explicit_apify_dataset_url = apify_dataset_url
+        self._explicit_apify_dataset_id = apify_dataset_id
+        self.apify_actor_url = (
+            apify_actor_url
+            or os.environ.get("APIFY_ACTOR_URL")
+            or DEFAULT_APIFY_ACTOR_SYNC_URL
+        )
         self.apify_dataset_url = (
             apify_dataset_url
             or os.environ.get("APIFY_DATASET_URL")
@@ -720,6 +776,24 @@ class BasketWatchApifyConnector:
         )
         return client, True
 
+    def _resolve_apify_endpoint(self) -> tuple[str, str]:
+        """Return (mode, url) for Apify: 'dataset' when explicit dataset configured, else 'actor'."""
+        dataset_id = (
+            self._explicit_apify_dataset_id
+            or os.environ.get("APIFY_DATASET_ID", "").strip()
+        )
+        if dataset_id:
+            return "dataset", f"https://api.apify.com/v2/datasets/{dataset_id}/items"
+
+        explicit_url = (
+            self._explicit_apify_dataset_url
+            or os.environ.get("APIFY_DATASET_URL", "").strip()
+        )
+        if explicit_url:
+            return "dataset", explicit_url
+
+        return "actor", self.apify_actor_url
+
     def parse_payload(
         self,
         payload: Any,
@@ -742,14 +816,44 @@ class BasketWatchApifyConnector:
             if price_val is None:
                 continue
 
+            expected_unit = INGREDIENTS_BY_ID[ingredient_id].default_unit
             raw_pack_size = item.get("pack_size")
+            raw_pack_unit = item.get("pack_unit")
+            normalized_unit: Optional[str] = None
             parsed_pack_size: Optional[float] = None
+
+            if isinstance(raw_pack_unit, str) and raw_pack_unit.strip():
+                u_low = raw_pack_unit.strip().lower()
+                if u_low in ("g", "gr", "grams", "gram"):
+                    normalized_unit = "g"
+                elif u_low in ("kg", "kilogram", "kilograms"):
+                    normalized_unit = "kg"
+                elif u_low in ("ml", "millilitre", "millilitres", "milliliter", "milliliters"):
+                    normalized_unit = "ml"
+                elif u_low in ("cl",):
+                    normalized_unit = "cl"
+                elif u_low in ("l", "lt", "litre", "litres", "liter", "liters"):
+                    normalized_unit = "l"
+                elif u_low in ("ud", "unit", "units", "pack", "pk", "each", "ea", "pcs"):
+                    normalized_unit = "ud"
+
             if isinstance(raw_pack_size, (int, float)) and raw_pack_size > 0:
-                parsed_pack_size = float(raw_pack_size)
+                val = float(raw_pack_size)
+                if normalized_unit == "kg" and expected_unit == "g":
+                    parsed_pack_size = val * 1000.0
+                    normalized_unit = "g"
+                elif normalized_unit == "l" and expected_unit == "ml":
+                    parsed_pack_size = val * 1000.0
+                    normalized_unit = "ml"
+                elif normalized_unit == "cl" and expected_unit == "ml":
+                    parsed_pack_size = val * 10.0
+                    normalized_unit = "ml"
+                else:
+                    parsed_pack_size = val
             elif isinstance(raw_pack_size, str):
-                parsed_pack_size = parse_pack_size(
-                    raw_pack_size, INGREDIENTS_BY_ID[ingredient_id].default_unit
-                )
+                parsed_pack_size = parse_pack_size(raw_pack_size, expected_unit)
+                if parsed_pack_size is not None:
+                    normalized_unit = expected_unit
 
             built = build_validated_live_price(
                 ingredient_id=ingredient_id,
@@ -760,7 +864,7 @@ class BasketWatchApifyConnector:
                 promo_price_eur=parse_price_eur(item.get("promo_price")),
                 loyalty_label=item.get("loyalty_label"),
                 pack_size=parsed_pack_size,
-                pack_unit=item.get("pack_unit"),
+                pack_unit=normalized_unit,
                 product_url=item.get("url"),
                 updated_at=item.get("updated_at"),
             )
@@ -776,7 +880,18 @@ class BasketWatchApifyConnector:
         basketwatch_api_key: Optional[str] = None,
         stores: Optional[list[StoreId]] = None,
     ) -> ExternalConnectorResult:
-        if not apify_token and not basketwatch_api_key:
+        effective_apify_token = (
+            apify_token.strip()
+            if apify_token is not None
+            else os.environ.get("APIFY_TOKEN", "").strip()
+        ) or None
+        effective_bw_key = (
+            basketwatch_api_key.strip()
+            if basketwatch_api_key is not None
+            else os.environ.get("BASKETWATCH_API_KEY", "").strip()
+        ) or None
+
+        if not effective_apify_token and not effective_bw_key:
             return ExternalConnectorResult(
                 items_by_store={},
                 ok=False,
@@ -789,14 +904,14 @@ class BasketWatchApifyConnector:
 
         try:
             # 1. Try BasketWatch Ireland API first when key is present
-            if basketwatch_api_key:
+            if effective_bw_key:
                 try:
                     resp = client.get(
                         self.basketwatch_api_url,
                         params={"stores": ",".join(target_stores)},
                         headers={
-                            "Authorization": f"Bearer {basketwatch_api_key}",
-                            "X-API-Key": basketwatch_api_key,
+                            "Authorization": f"Bearer {effective_bw_key}",
+                            "X-API-Key": effective_bw_key,
                         },
                     )
                     if resp.status_code == 200:
@@ -815,28 +930,56 @@ class BasketWatchApifyConnector:
                 except (httpx.HTTPError, ValueError) as exc:
                     errors.append(f"BasketWatch error: {exc}")
 
-            # 2. Try Apify dataset API when token is present
-            if apify_token:
+            # 2. Try Apify Actor (BasketWatch Ireland) or explicit Apify Dataset when token is present
+            if effective_apify_token:
+                mode, endpoint_url = self._resolve_apify_endpoint()
                 try:
-                    resp = client.get(
-                        self.apify_dataset_url,
-                        params={"token": apify_token, "clean": "true", "format": "json"},
-                    )
-                    if resp.status_code == 200:
+                    if mode == "actor":
+                        actor_timeout = httpx.Timeout(
+                            self.actor_timeout_seconds,
+                            connect=min(5.0, self.actor_timeout_seconds),
+                        )
+                        resp = client.post(
+                            endpoint_url,
+                            params={
+                                "token": effective_apify_token,
+                                "limit": str(self.actor_limit),
+                                "clean": "true",
+                                "format": "json",
+                            },
+                            json={},
+                            timeout=actor_timeout,
+                        )
+                    else:
+                        resp = client.get(
+                            endpoint_url,
+                            params={
+                                "token": effective_apify_token,
+                                "clean": "true",
+                                "format": "json",
+                            },
+                        )
+
+                    if resp.status_code in (200, 201):
                         parsed = self.parse_payload(resp.json(), target_stores=target_stores)
                         total = sum(len(v) for v in parsed.values())
                         if total > 0:
+                            label = (
+                                "BasketWatch Ireland Apify Actor"
+                                if mode == "actor"
+                                else "Apify dataset"
+                            )
                             return ExternalConnectorResult(
                                 items_by_store=parsed,
-                                provider_used="apify",
+                                provider_used="apify_actor" if mode == "actor" else "apify",
                                 ok=True,
-                                message=f"Ingested {total} live Ireland prices from Apify dataset.",
+                                message=f"Ingested {total} live Ireland prices from {label}.",
                             )
-                        errors.append("Apify dataset returned 0 matched items")
+                        errors.append(f"Apify {mode} returned 0 matched items")
                     else:
-                        errors.append(f"Apify HTTP {resp.status_code}")
+                        errors.append(f"Apify {mode} HTTP {resp.status_code}")
                 except (httpx.HTTPError, ValueError) as exc:
-                    errors.append(f"Apify error: {exc}")
+                    errors.append(f"Apify {mode} error: {exc}")
 
             return ExternalConnectorResult(
                 items_by_store={},

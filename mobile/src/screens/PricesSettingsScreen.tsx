@@ -26,7 +26,15 @@ import {
   saveApiBaseUrl,
 } from '../services/api';
 import { AISLE_LABELS } from '../constants/onboardingData';
-import { colors, radius, shadows, spacing, STORE_THEMES } from '../theme/tokens';
+import {
+  colors,
+  radius,
+  shadows,
+  spacing,
+  STORE_THEMES,
+  typography,
+} from '../theme/tokens';
+import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
 
@@ -206,47 +214,73 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
 
   return (
     <View style={styles.root}>
-      {/* Sub-navigation tabs */}
-      <View style={styles.topTabsWrap}>
-        <Pressable
-          onPress={() => setSection('prices')}
-          style={[styles.topTab, section === 'prices' && styles.topTabActive]}
-        >
-          <Ionicons
-            name="pricetag"
-            size={15}
-            color={section === 'prices' ? colors.textInverse : colors.textSecondary}
-          />
-          <Text
-            style={[
-              styles.topTabText,
-              section === 'prices' && styles.topTabTextActive,
-            ]}
-          >
-            Precios Irlanda
+      {/* M3 Top App Bar */}
+      <View style={styles.topAppBar}>
+        <AppLogo size={36} />
+        <View style={styles.topTitleCol}>
+          <Text style={styles.topTitle}>Precios y Ajustes</Text>
+          <Text style={styles.topSubtitle}>
+            Catálogo Irlanda y sincronización semanal
           </Text>
-        </Pressable>
+        </View>
+      </View>
 
-        <Pressable
-          onPress={() => setSection('settings')}
-          style={[styles.topTab, section === 'settings' && styles.topTabActive]}
-        >
-          <Ionicons
-            name="settings-outline"
-            size={15}
-            color={
-              section === 'settings' ? colors.textInverse : colors.textSecondary
-            }
-          />
-          <Text
+      {/* Authentic M3 Segmented Button (Precios Irlanda / Ajustes) */}
+      <View style={styles.segmentedWrap}>
+        <View style={styles.segmentedContainer}>
+          <Pressable
+            onPress={() => setSection('prices')}
             style={[
-              styles.topTabText,
-              section === 'settings' && styles.topTabTextActive,
+              styles.segmentedBtn,
+              styles.segmentedDivider,
+              section === 'prices' && styles.segmentedBtnActive,
             ]}
           >
-            Ajustes
-          </Text>
-        </Pressable>
+            <Ionicons
+              name={section === 'prices' ? 'checkmark' : 'pricetag-outline'}
+              size={16}
+              color={
+                section === 'prices'
+                  ? colors.onSecondaryContainer
+                  : colors.onSurfaceVariant
+              }
+            />
+            <Text
+              style={[
+                styles.segmentedBtnText,
+                section === 'prices' && styles.segmentedBtnTextActive,
+              ]}
+            >
+              Precios Irlanda
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setSection('settings')}
+            style={[
+              styles.segmentedBtn,
+              section === 'settings' && styles.segmentedBtnActive,
+            ]}
+          >
+            <Ionicons
+              name={section === 'settings' ? 'checkmark' : 'settings-outline'}
+              size={16}
+              color={
+                section === 'settings'
+                  ? colors.onSecondaryContainer
+                  : colors.onSurfaceVariant
+              }
+            />
+            <Text
+              style={[
+                styles.segmentedBtnText,
+                section === 'settings' && styles.segmentedBtnTextActive,
+              ]}
+            >
+              Ajustes
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -259,7 +293,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
 
         {notice ? (
           <View style={styles.noticeBanner}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+            <Ionicons name="checkmark-circle" size={17} color={colors.primary} />
             <Text style={styles.noticeText}>{notice}</Text>
           </View>
         ) : null}
@@ -270,8 +304,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               <View style={{ flex: 1 }}>
                 <Text style={styles.title}>Explorador de Precios IE</Text>
                 <Text style={styles.subtitle}>
-                  {prices.length} productos mostrados en Tesco, Dunnes, SuperValu, Aldi y
-                  Lidl
+                  {prices.length} productos en Tesco, Dunnes, SuperValu, Aldi y Lidl
                 </Text>
               </View>
               <Pressable
@@ -279,17 +312,17 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 disabled={refreshingPrices}
                 style={({ pressed }) => [
                   styles.refreshBtn,
-                  pressed && { opacity: 0.85 },
+                  pressed && { opacity: 0.88 },
                   refreshingPrices && { opacity: 0.65 },
                 ]}
               >
                 {refreshingPrices ? (
-                  <ActivityIndicator size="small" color={colors.textInverse} />
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
-                  <Ionicons name="refresh" size={15} color={colors.textInverse} />
+                  <Ionicons name="refresh" size={15} color={colors.onPrimary} />
                 )}
                 <Text style={styles.refreshBtnText}>
-                  {refreshingPrices ? 'Actualizando...' : 'Actualizar ahora'}
+                  {refreshingPrices ? 'Actualizando...' : 'Actualizar'}
                 </Text>
               </Pressable>
             </View>
@@ -313,24 +346,24 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               </View>
             ) : null}
 
-            {/* Search bar */}
-            <View style={styles.searchBox}>
-              <Ionicons name="search" size={17} color={colors.textMuted} />
+            {/* Authentic M3 Search Bar (28dp pill, surfaceContainerHigh) */}
+            <View style={styles.searchBar}>
+              <Ionicons name="search" size={19} color={colors.onSurfaceVariant} />
               <TextInput
                 style={styles.searchInput}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholder="Buscar producto (pollo, salmon, oats, milk...)"
-                placeholderTextColor={colors.textLight}
+                placeholderTextColor={colors.textMuted}
               />
               {searchQuery.length > 0 ? (
                 <Pressable onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                  <Ionicons name="close-circle" size={19} color={colors.onSurfaceVariant} />
                 </Pressable>
               ) : null}
             </View>
 
-            {/* Store filter chips */}
+            {/* M3 Store Filter Chips */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -342,12 +375,19 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                   <Pressable
                     key={st.id}
                     onPress={() => setSelectedStore(st.id)}
-                    style={[styles.filterPill, active && styles.filterPillActive]}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
                   >
+                    {active ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={14}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
                     <Text
                       style={[
-                        styles.filterPillText,
-                        active && styles.filterPillTextActive,
+                        styles.filterChipText,
+                        active && styles.filterChipTextActive,
                       ]}
                     >
                       {st.label}
@@ -357,7 +397,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               })}
             </ScrollView>
 
-            {/* Aisle filter chips */}
+            {/* M3 Aisle Filter Chips */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -369,15 +409,19 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                   <Pressable
                     key={aisle.id}
                     onPress={() => setSelectedAisle(aisle.id)}
-                    style={[
-                      styles.aislePill,
-                      active && styles.aislePillActive,
-                    ]}
+                    style={[styles.aisleChip, active && styles.aisleChipActive]}
                   >
+                    {active ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={13}
+                        color={colors.onPrimaryContainer}
+                      />
+                    ) : null}
                     <Text
                       style={[
-                        styles.aislePillText,
-                        active && styles.aislePillTextActive,
+                        styles.aisleChipText,
+                        active && styles.aisleChipTextActive,
                       ]}
                     >
                       {aisle.label}
@@ -387,7 +431,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               })}
             </ScrollView>
 
-            {/* Prices List */}
+            {/* M3 Price List Cards */}
             {loadingPrices ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={colors.primary} />
@@ -395,7 +439,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               </View>
             ) : prices.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Ionicons name="search-outline" size={32} color={colors.textLight} />
+                <Ionicons name="search-outline" size={34} color={colors.outline} />
                 <Text style={styles.emptyTitle}>Sin resultados</Text>
                 <Text style={styles.emptyText}>
                   Prueba con otro término o quita los filtros de pasillo/supermercado.
@@ -414,13 +458,20 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     </View>
 
                     <View style={styles.priceCardMain}>
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flex: 1, gap: 3 }}>
                         <Text style={styles.productName}>{item.product_name}</Text>
                         <Text style={styles.productMeta}>
                           {item.brand} · {item.pack_size} {item.pack_unit}
                         </Text>
                         {item.loyalty_label ? (
-                          <Text style={styles.promoLabel}>🏷️ {item.loyalty_label}</Text>
+                          <View style={styles.promoPill}>
+                            <Ionicons
+                              name="pricetag"
+                              size={11}
+                              color={colors.onPrimaryContainer}
+                            />
+                            <Text style={styles.promoLabel}>{item.loyalty_label}</Text>
+                          </View>
                         ) : null}
                       </View>
 
@@ -456,6 +507,103 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
         ) : (
           /* SETTINGS SECTION */
           <View style={styles.settingsWrap}>
+            {/* Informative M3 Tonal Card: Weekly Auto-Sync (€0/mo Apify Free + Vercel Blob) */}
+            <View style={styles.weeklySyncCard}>
+              <View style={styles.weeklySyncTop}>
+                <View style={styles.weeklySyncIcon}>
+                  <Ionicons
+                    name="calendar-outline"
+                    size={22}
+                    color={colors.onPrimary}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.weeklySyncTitle}>
+                    Actualización semanal automática
+                  </Text>
+                  <Text style={styles.weeklySyncSchedule}>
+                    Jueves 06:00 Dublín · €0/mes con Apify Free ($5/mes) + Vercel Blob
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.weeklySyncBody}>
+                Los 5 supermercados de Irlanda se sincronizan automáticamente cada jueves
+                a las 06:00 (hora de Dublín) aprovechando los $5/mes gratuitos de Apify y
+                almacenamiento persistente en Vercel Blob. Introduce tu token gratuito de
+                Apify para activar la sincronización semanal en vivo:
+              </Text>
+
+              <View style={styles.weeklyBadgesRow}>
+                <View style={styles.weeklyBadge}>
+                  <Ionicons
+                    name="time-outline"
+                    size={12}
+                    color={colors.onPrimaryContainer}
+                  />
+                  <Text style={styles.weeklyBadgeText}>Jueves 06:00 IE</Text>
+                </View>
+                <View style={styles.weeklyBadge}>
+                  <Ionicons
+                    name="wallet-outline"
+                    size={12}
+                    color={colors.onPrimaryContainer}
+                  />
+                  <Text style={styles.weeklyBadgeText}>€0/mes · Apify Free $5</Text>
+                </View>
+                <View style={styles.weeklyBadge}>
+                  <Ionicons
+                    name="cloud-done-outline"
+                    size={12}
+                    color={colors.onPrimaryContainer}
+                  />
+                  <Text style={styles.weeklyBadgeText}>Vercel Blob</Text>
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.weeklyFieldLabel}>
+                  Apify Token gratuito ($5/mes incluidos){' '}
+                  {settings?.apify_token_configured ? '· Configurado ✓' : ''}
+                </Text>
+                <TextInput
+                  style={styles.weeklyInput}
+                  value={apifyToken}
+                  onChangeText={setApifyToken}
+                  placeholder="apify_api_..."
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                />
+              </View>
+
+              <Pressable
+                onPress={handleSaveServerSettings}
+                disabled={savingSettings}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && { opacity: 0.88 },
+                  savingSettings && { opacity: 0.65 },
+                ]}
+              >
+                {savingSettings ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Ionicons
+                    name="cloud-upload-outline"
+                    size={16}
+                    color={colors.onPrimary}
+                  />
+                )}
+                <Text style={styles.primaryBtnText}>
+                  {savingSettings
+                    ? 'Guardando token...'
+                    : 'Guardar token Apify gratuito'}
+                </Text>
+              </Pressable>
+            </View>
+
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Conexión con el Backend</Text>
               <Text style={styles.cardSub}>
@@ -466,27 +614,35 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 value={apiUrl}
                 onChangeText={setApiUrl}
                 placeholder="http://localhost:8000"
+                placeholderTextColor={colors.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
               <Pressable
                 onPress={handleSaveAndTestUrl}
                 disabled={testingHealth}
-                style={styles.primaryBtn}
+                style={({ pressed }) => [
+                  styles.tonalBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
               >
                 {testingHealth ? (
-                  <ActivityIndicator size="small" color={colors.textInverse} />
+                  <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
                 ) : (
-                  <Ionicons name="pulse" size={16} color={colors.textInverse} />
+                  <Ionicons
+                    name="pulse"
+                    size={16}
+                    color={colors.onSecondaryContainer}
+                  />
                 )}
-                <Text style={styles.primaryBtnText}>
+                <Text style={styles.tonalBtnText}>
                   {testingHealth ? 'Probando...' : 'Guardar y probar conexión'}
                 </Text>
               </Pressable>
 
               {health ? (
                 <View style={styles.healthPill}>
-                  <Ionicons name="checkmark-circle" size={15} color={colors.success} />
+                  <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
                   <Text style={styles.healthText}>
                     Online · v{health.version} · Modo precios: {health.price_source_mode}
                   </Text>
@@ -500,13 +656,16 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 <View style={{ flex: 1 }}>
                   <Text style={styles.switchLabel}>Activar consulta en vivo</Text>
                   <Text style={styles.switchSub}>
-                    Intenta obtener precios reales con degradación automática a caché/IE
+                    Obtiene precios reales con degradación automática a caché semanal IE
                   </Text>
                 </View>
                 <Switch
                   value={liveScraping}
                   onValueChange={setLiveScraping}
-                  trackColor={{ false: colors.borderStrong, true: colors.mint }}
+                  trackColor={{
+                    false: colors.surfaceContainerHighest,
+                    true: colors.primary,
+                  }}
                   thumbColor={colors.surface}
                 />
               </View>
@@ -520,22 +679,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                   style={styles.input}
                   value={basketwatchKey}
                   onChangeText={setBasketwatchKey}
-                  placeholder="Pegar clave para dejar sin cambios si vacío"
-                  autoCapitalize="none"
-                  secureTextEntry
-                />
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>
-                  Apify Token (opcional){' '}
-                  {settings?.apify_token_configured ? '· Configurado ✓' : ''}
-                </Text>
-                <TextInput
-                  style={styles.input}
-                  value={apifyToken}
-                  onChangeText={setApifyToken}
-                  placeholder="apify_api_..."
+                  placeholder="Pegar clave (dejar vacío para mantener)"
+                  placeholderTextColor={colors.textMuted}
                   autoCapitalize="none"
                   secureTextEntry
                 />
@@ -548,22 +693,33 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 El planificador funciona 100% sin IA. Puedes activar Gemini u OpenAI para
                 consejos extra.
               </Text>
-              <View style={styles.providerRow}>
-                {LLM_PROVIDERS.map((p) => {
+
+              {/* M3 Segmented Button for LLM Provider */}
+              <View style={styles.segmentedContainer}>
+                {LLM_PROVIDERS.map((p, idx) => {
                   const active = llmProvider === p.id;
                   return (
                     <Pressable
                       key={p.id}
                       onPress={() => setLlmProvider(p.id)}
                       style={[
-                        styles.providerBtn,
-                        active && styles.providerBtnActive,
+                        styles.segmentedBtn,
+                        idx < LLM_PROVIDERS.length - 1 && styles.segmentedDivider,
+                        active && styles.segmentedBtnActive,
                       ]}
                     >
+                      {active ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={14}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
                       <Text
                         style={[
-                          styles.providerText,
-                          active && styles.providerTextActive,
+                          styles.segmentedBtnText,
+                          styles.providerSegText,
+                          active && styles.segmentedBtnTextActive,
                         ]}
                       >
                         {p.label}
@@ -584,6 +740,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     value={llmKey}
                     onChangeText={setLlmKey}
                     placeholder="Introduce tu API key..."
+                    placeholderTextColor={colors.textMuted}
                     autoCapitalize="none"
                     secureTextEntry
                   />
@@ -593,21 +750,30 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               <Pressable
                 onPress={handleSaveServerSettings}
                 disabled={savingSettings}
-                style={styles.primaryBtn}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && { opacity: 0.88 },
+                ]}
               >
                 {savingSettings ? (
-                  <ActivityIndicator size="small" color={colors.textInverse} />
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
-                  <Ionicons name="save-outline" size={16} color={colors.textInverse} />
+                  <Ionicons name="save-outline" size={16} color={colors.onPrimary} />
                 )}
                 <Text style={styles.primaryBtnText}>
-                  {savingSettings ? 'Guardando...' : 'Guardar ajustes del servidor'}
+                  {savingSettings ? 'Guardando...' : 'Guardar todos los ajustes'}
                 </Text>
               </Pressable>
             </View>
 
-            <Pressable onPress={onNewQuestionnaire} style={styles.newPlanCardBtn}>
-              <Ionicons name="sparkles" size={18} color={colors.primary} />
+            <Pressable
+              onPress={onNewQuestionnaire}
+              style={({ pressed }) => [
+                styles.newPlanCardBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="sparkles" size={18} color={colors.onSecondaryContainer} />
               <Text style={styles.newPlanCardBtnText}>
                 Nuevo cuestionario y generar otra dieta
               </Text>
@@ -624,37 +790,73 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  topTabsWrap: {
+  topAppBar: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  topTitleCol: {
+    flex: 1,
+  },
+  topTitle: {
+    ...typography.titleLarge,
+    fontSize: 20,
+    lineHeight: 24,
+    color: colors.onSurface,
+  },
+  topSubtitle: {
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
+    marginTop: 1,
+    letterSpacing: 0.1,
+  },
+  segmentedWrap: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
     backgroundColor: colors.background,
   },
-  topTab: {
+  // Authentic M3 Segmented Button
+  segmentedContainer: {
+    flexDirection: 'row',
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.outline,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+  },
+  segmentedBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    height: 40,
+    paddingHorizontal: spacing.sm,
   },
-  topTabActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  segmentedDivider: {
+    borderRightWidth: 1,
+    borderRightColor: colors.outline,
   },
-  topTabText: {
+  segmentedBtnActive: {
+    backgroundColor: colors.secondaryContainer,
+  },
+  segmentedBtnText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSecondary,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
   },
-  topTabTextActive: {
-    color: colors.textInverse,
+  segmentedBtnTextActive: {
+    color: colors.onSecondaryContainer,
+    fontWeight: '700',
+  },
+  providerSegText: {
+    fontSize: 12,
   },
   scroll: {
     flex: 1,
@@ -662,24 +864,22 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xxxl,
+    paddingBottom: 92,
     gap: spacing.md,
   },
   noticeBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.successBg,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: radius.md,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.lg,
     padding: spacing.md,
   },
   noticeText: {
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: '#065F46',
+    color: colors.onPrimaryContainer,
   },
   explorerHeader: {
     flexDirection: 'row',
@@ -688,41 +888,42 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
+    ...typography.titleMedium,
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
   subtitle: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     marginTop: 2,
   },
   refreshBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    height: 38,
     borderRadius: radius.full,
   },
   refreshBtnText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
   reportCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     gap: spacing.sm,
   },
   reportTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   reportGrid: {
     gap: 6,
@@ -736,70 +937,74 @@ const styles = StyleSheet.create({
     width: 82,
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   reportCount: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
-  searchBox: {
+  // Authentic M3 Search Bar (28dp pill, surfaceContainerHigh)
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    paddingHorizontal: spacing.md,
-    height: 44,
+    backgroundColor: colors.surfaceContainerHigh,
+    borderRadius: radius.xxl,
+    paddingHorizontal: spacing.lg,
+    height: 50,
     gap: spacing.sm,
   },
   searchInput: {
     flex: 1,
     fontSize: 14,
-    color: colors.text,
+    color: colors.onSurface,
   },
   filterRow: {
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
-  filterPill: {
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: radius.full,
+    height: 34,
+    borderRadius: radius.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
   },
-  filterPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  filterChipActive: {
+    backgroundColor: colors.secondaryContainer,
+    borderColor: colors.secondaryContainer,
   },
-  filterPillText: {
+  filterChipText: {
     fontSize: 12,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  filterChipTextActive: {
+    color: colors.onSecondaryContainer,
     fontWeight: '700',
-    color: colors.textSecondary,
   },
-  filterPillTextActive: {
-    color: colors.textInverse,
-  },
-  aislePill: {
+  aisleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceMuted,
+    height: 30,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceContainer,
   },
-  aislePillActive: {
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
+  aisleChipActive: {
+    backgroundColor: colors.primaryContainer,
   },
-  aislePillText: {
+  aisleChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
   },
-  aislePillTextActive: {
-    color: colors.primaryDark,
+  aisleChipTextActive: {
+    color: colors.onPrimaryContainer,
     fontWeight: '700',
   },
   loadingBox: {
@@ -809,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 13,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
   emptyBox: {
     alignItems: 'center',
@@ -817,26 +1022,25 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   emptyText: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     textAlign: 'center',
   },
   pricesList: {
     gap: spacing.sm,
   },
   priceCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     gap: spacing.xs + 2,
-    ...shadows.subtle,
+    ...shadows.level1,
   },
   priceCardTop: {
     flexDirection: 'row',
@@ -852,30 +1056,40 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   productMeta: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
+  },
+  promoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primaryContainer,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    marginTop: 2,
   },
   promoLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primaryDark,
-    marginTop: 2,
+    color: colors.onPrimaryContainer,
   },
   priceRight: {
     alignItems: 'flex-end',
   },
   regularPrice: {
     fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
   promoPrice: {
     fontSize: 16,
-    fontWeight: '800',
-    color: colors.success,
+    fontWeight: '700',
+    color: colors.primary,
   },
   originalPrice: {
     fontSize: 11,
@@ -896,35 +1110,106 @@ const styles = StyleSheet.create({
   settingsWrap: {
     gap: spacing.md,
   },
-  card: {
-    backgroundColor: colors.surface,
+  // M3 Tonal Weekly Sync Card
+  weeklySyncCard: {
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...shadows.level1,
+  },
+  weeklySyncTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  weeklySyncIcon: {
+    width: 44,
+    height: 44,
     borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weeklySyncTitle: {
+    ...typography.titleMedium,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  weeklySyncSchedule: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primaryDark,
+    marginTop: 1,
+  },
+  weeklySyncBody: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.onPrimaryContainer,
+    opacity: 0.88,
+  },
+  weeklyBadgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  weeklyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.58)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  weeklyBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  weeklyFieldLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  weeklyInput: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 106, 96, 0.25)',
+    paddingHorizontal: spacing.md,
+    height: 46,
+    fontSize: 13,
+    color: colors.onSurface,
+  },
+  card: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     gap: spacing.md,
-    ...shadows.card,
+    ...shadows.level1,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   cardSub: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     marginTop: -6,
-    lineHeight: 17,
+    lineHeight: 18,
   },
   input: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.outlineVariant,
     paddingHorizontal: spacing.md,
-    height: 44,
+    height: 46,
     fontSize: 13,
-    color: colors.text,
+    color: colors.onSurface,
   },
   primaryBtn: {
     flexDirection: 'row',
@@ -932,27 +1217,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     backgroundColor: colors.primary,
-    paddingVertical: 12,
-    borderRadius: radius.md,
+    height: 44,
+    borderRadius: radius.full,
   },
   primaryBtnText: {
-    color: colors.textInverse,
-    fontSize: 13,
+    color: colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  tonalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: colors.secondaryContainer,
+    height: 44,
+    borderRadius: radius.full,
+  },
+  tonalBtnText: {
+    color: colors.onSecondaryContainer,
+    fontSize: 14,
     fontWeight: '700',
   },
   healthPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.successBg,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
+    gap: 7,
+    backgroundColor: colors.surfaceContainerLow,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.md,
   },
   healthText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#065F46',
+    color: colors.primaryDark,
   },
   switchRow: {
     flexDirection: 'row',
@@ -962,11 +1261,11 @@ const styles = StyleSheet.create({
   switchLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   switchSub: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     marginTop: 2,
   },
   fieldGroup: {
@@ -975,47 +1274,20 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  providerRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  providerBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  providerBtnActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  providerText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  providerTextActive: {
-    color: colors.primaryDark,
+    color: colors.onSurfaceVariant,
   },
   newPlanCardBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    borderRadius: radius.lg,
-    paddingVertical: 15,
+    backgroundColor: colors.secondaryContainer,
+    borderRadius: radius.full,
+    height: 52,
   },
   newPlanCardBtnText: {
     fontSize: 14,
-    fontWeight: '800',
-    color: colors.primaryDark,
+    fontWeight: '700',
+    color: colors.onSecondaryContainer,
   },
 });

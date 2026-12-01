@@ -1,6 +1,7 @@
 """Ireland Supermarket Real-Time Price Engine package."""
 from __future__ import annotations
 
+from app.prices.blob_store import VercelBlobStore
 from app.prices.cache import DEFAULT_DB_PATH, DEFAULT_TTL_SECONDS, PriceCache
 from app.prices.catalog_data import (
     REFERENCE_CATALOG,
@@ -28,6 +29,7 @@ __all__ = [
     "REFERENCE_CATALOG",
     "STORE_IDS",
     "STORE_META_SPECS",
+    "VercelBlobStore",
     "compute_unit_price",
     "get_price_service",
     "reset_price_service",

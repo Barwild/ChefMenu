@@ -15,7 +15,15 @@ import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { PlanResponse, ShoppingItem } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { colors, radius, shadows, spacing } from '../theme/tokens';
+import {
+  colors,
+  MAX_SHELL_WIDTH,
+  radius,
+  shadows,
+  spacing,
+  typography,
+} from '../theme/tokens';
+import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ProgressBar } from '../components/ProgressBar';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
@@ -203,7 +211,6 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         );
       }
     }
-    // UTF-8 BOM so Excel opens Spanish accents cleanly
     return `\uFEFF${rows.join('\r\n')}`;
   };
 
@@ -244,7 +251,6 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         });
       }
     } catch {
-      // User cancelled share dialog or browser blocked popup; fallback to clipboard
       try {
         await Clipboard.setStringAsync(text);
         showSuccess('Lista copiada al portapapeles para pegar donde quieras.');
@@ -341,12 +347,26 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 
   return (
     <View style={styles.root}>
+      {/* M3 Top App Bar */}
+      <View style={styles.topAppBar}>
+        <AppLogo size={36} />
+        <View style={styles.topTitleCol}>
+          <Text style={styles.pageTitle}>Lista de Compra</Text>
+          <Text style={styles.pageSubtitle}>
+            {plan.shopping_list.store_name} · {plan.period_days} días
+          </Text>
+        </View>
+        <View style={styles.periodChip}>
+          <Text style={styles.periodChipText}>{stats.pendingCount} pend.</Text>
+        </View>
+      </View>
+
       <ScrollView
-        style={styles.root}
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Card */}
+        {/* M3 Tonal Header Card */}
         <View style={styles.headerCard}>
           <View style={styles.headerTopRow}>
             <View style={styles.storeGroup}>
@@ -378,8 +398,8 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
             </View>
             <ProgressBar
               progress={stats.progressPct}
-              color={colors.mint}
-              trackColor={colors.surfaceMuted}
+              color={colors.primary}
+              trackColor={colors.surfaceContainerHigh}
               height={8}
             />
           </View>
@@ -389,10 +409,10 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               onPress={() => setExportModalOpen(true)}
               style={({ pressed }) => [
                 styles.actionBtnPrimary,
-                pressed && { opacity: 0.85 },
+                pressed && { opacity: 0.88 },
               ]}
             >
-              <Ionicons name="share-outline" size={16} color={colors.textInverse} />
+              <Ionicons name="share-outline" size={16} color={colors.onPrimary} />
               <Text style={styles.actionBtnPrimaryText}>Exportar / Compartir</Text>
             </Pressable>
 
@@ -401,14 +421,18 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               disabled={refreshing}
               style={({ pressed }) => [
                 styles.actionBtnSecondary,
-                pressed && { opacity: 0.8 },
+                pressed && { opacity: 0.82 },
                 refreshing && { opacity: 0.65 },
               ]}
             >
               {refreshing ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+                <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
               ) : (
-                <Ionicons name="refresh" size={16} color={colors.primary} />
+                <Ionicons
+                  name="refresh"
+                  size={16}
+                  color={colors.onSecondaryContainer}
+                />
               )}
               <Text style={styles.actionBtnSecondaryText}>
                 {refreshing ? 'Actualizando...' : 'Actualizar'}
@@ -417,7 +441,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           </View>
         </View>
 
-        {/* Quick Filter & Reset Bar */}
+        {/* M3 Filter Chips (with leading checkmarks) */}
         <View style={styles.filterBar}>
           <View style={styles.filterPills}>
             {(
@@ -432,12 +456,19 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                 <Pressable
                   key={opt.id}
                   onPress={() => setFilter(opt.id)}
-                  style={[styles.filterPill, active && styles.filterPillActive]}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
                 >
+                  {active ? (
+                    <Ionicons
+                      name="checkmark"
+                      size={14}
+                      color={colors.onSecondaryContainer}
+                    />
+                  ) : null}
                   <Text
                     style={[
-                      styles.filterPillText,
-                      active && styles.filterPillTextActive,
+                      styles.filterChipText,
+                      active && styles.filterChipTextActive,
                     ]}
                   >
                     {opt.label}
@@ -449,7 +480,11 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 
           {stats.tickedCount > 0 ? (
             <Pressable onPress={onClearChecked} style={styles.clearTicksBtn}>
-              <Ionicons name="close-circle-outline" size={14} color={colors.textMuted} />
+              <Ionicons
+                name="close-circle-outline"
+                size={15}
+                color={colors.onSurfaceVariant}
+              />
               <Text style={styles.clearTicksText}>Limpiar tics</Text>
             </Pressable>
           ) : null}
@@ -457,7 +492,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 
         {statusMessage ? (
           <View style={styles.infoBanner}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+            <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
             <Text style={styles.infoBannerText}>{statusMessage}</Text>
           </View>
         ) : null}
@@ -468,8 +503,8 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           <View style={styles.emptyFilterCard}>
             <Ionicons
               name={filter === 'pending' ? 'checkmark-done-circle' : 'cart-outline'}
-              size={34}
-              color={colors.mint}
+              size={36}
+              color={colors.primary}
             />
             <Text style={styles.emptyFilterTitle}>
               {filter === 'pending'
@@ -484,7 +519,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           </View>
         ) : null}
 
-        {/* Aisles */}
+        {/* M3 Aisles & List Items */}
         {visibleAisles.map((aisle) => {
           const dynamicSubtotal = aisle.items.reduce(
             (sum, item) => sum + (isItemInPantry(item) ? 0 : item.line_total_eur),
@@ -515,7 +550,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                       ]}
                     >
                       <View style={styles.itemTopLine}>
-                        {/* Checkbox + tappable header area for easy one-handed ticking */}
+                        {/* Authentic 24x24 M3 Rounded-Square Checkbox */}
                         <Pressable
                           onPress={() => onToggleChecked(item.ingredient_id)}
                           disabled={inPantry}
@@ -531,7 +566,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                             <Ionicons
                               name="checkmark"
                               size={15}
-                              color={colors.textInverse}
+                              color={colors.onPrimary}
                             />
                           ) : null}
                         </Pressable>
@@ -593,7 +628,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                               <Ionicons
                                 name="pricetag"
                                 size={11}
-                                color={colors.primary}
+                                color={colors.onPrimaryContainer}
                               />
                               <Text style={styles.loyaltyTagText}>
                                 {item.loyalty_note}
@@ -608,7 +643,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                             </Text>
                           ) : null}
 
-                          {/* Bottom row: Pantry toggle */}
+                          {/* Bottom row: Freshness & M3 Tonal "Ya lo tengo" Chip */}
                           <View style={styles.itemFooterRow}>
                             <FreshnessBadge source={item.price_source} />
 
@@ -616,27 +651,29 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                               onPress={() => onTogglePantry(item.ingredient_id)}
                               disabled={item.in_pantry}
                               style={[
-                                styles.pantryToggle,
-                                inPantry && styles.pantryToggleActive,
+                                styles.pantryChip,
+                                inPantry && styles.pantryChipActive,
                               ]}
                             >
                               <Ionicons
-                                name={inPantry ? 'home' : 'home-outline'}
+                                name={inPantry ? 'checkmark' : 'home-outline'}
                                 size={13}
                                 color={
-                                  inPantry ? colors.textInverse : colors.primary
+                                  inPantry
+                                    ? colors.onPrimaryContainer
+                                    : colors.onSecondaryContainer
                                 }
                               />
                               <Text
                                 style={[
-                                  styles.pantryToggleText,
-                                  inPantry && styles.pantryToggleTextActive,
+                                  styles.pantryChipText,
+                                  inPantry && styles.pantryChipTextActive,
                                 ]}
                               >
                                 {item.in_pantry
                                   ? 'En despensa inicial'
                                   : inPantry
-                                  ? 'Ya lo tengo ✓'
+                                  ? 'Ya lo tengo'
                                   : 'Ya lo tengo'}
                               </Text>
                             </Pressable>
@@ -652,11 +689,11 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         })}
       </ScrollView>
 
-      {/* Export & Share Modal */}
+      {/* Authentic M3 Modal Bottom Sheet (Drag Handle + 28dp Top Radius) */}
       <Modal
         visible={exportModalOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setExportModalOpen(false)}
       >
         <Pressable
@@ -664,8 +701,12 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           onPress={() => setExportModalOpen(false)}
         >
           <Pressable style={styles.exportSheet} onPress={() => {}}>
+            <View style={styles.dragHandleWrap}>
+              <View style={styles.dragHandle} />
+            </View>
+
             <View style={styles.exportHeader}>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.exportTitle}>Exportar lista de compra</Text>
                 <Text style={styles.exportSub}>
                   {plan.shopping_list.store_name} · {stats.pendingCount} pendientes ·{' '}
@@ -675,18 +716,28 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               <Pressable
                 onPress={() => setExportModalOpen(false)}
                 style={styles.closeBtn}
+                accessibilityLabel="Cerrar menú de exportación"
               >
-                <Ionicons name="close" size={20} color={colors.textSecondary} />
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
               </Pressable>
             </View>
 
             <View style={styles.exportActions}>
               <Pressable
                 onPress={() => handleCopyText(false)}
-                style={styles.exportOption}
+                style={({ pressed }) => [
+                  styles.exportOption,
+                  pressed && styles.exportOptionPressed,
+                ]}
               >
-                <View style={[styles.exportIcon, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name="copy-outline" size={20} color={colors.primary} />
+                <View
+                  style={[styles.exportIcon, { backgroundColor: colors.primaryContainer }]}
+                >
+                  <Ionicons
+                    name="copy-outline"
+                    size={20}
+                    color={colors.onPrimaryContainer}
+                  />
                 </View>
                 <View style={styles.exportTextCol}>
                   <Text style={styles.exportOptionTitle}>Copiar lista completa</Text>
@@ -694,15 +745,24 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     Texto con tics ✅/⬜, medidas exactas y envases
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
 
               <Pressable
                 onPress={() => handleCopyText(true)}
-                style={styles.exportOption}
+                style={({ pressed }) => [
+                  styles.exportOption,
+                  pressed && styles.exportOptionPressed,
+                ]}
               >
-                <View style={[styles.exportIcon, { backgroundColor: '#FEF3C7' }]}>
-                  <Ionicons name="checkbox-outline" size={20} color="#B45309" />
+                <View
+                  style={[styles.exportIcon, { backgroundColor: colors.tertiaryContainer }]}
+                >
+                  <Ionicons
+                    name="checkbox-outline"
+                    size={20}
+                    color={colors.onTertiaryContainer}
+                  />
                 </View>
                 <View style={styles.exportTextCol}>
                   <Text style={styles.exportOptionTitle}>Copiar solo pendientes</Text>
@@ -710,12 +770,18 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     Solo los {stats.pendingCount} productos que te faltan por comprar
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
 
-              <Pressable onPress={handleShareList} style={styles.exportOption}>
-                <View style={[styles.exportIcon, { backgroundColor: '#DCFCE7' }]}>
-                  <Ionicons name="logo-whatsapp" size={20} color="#15803D" />
+              <Pressable
+                onPress={handleShareList}
+                style={({ pressed }) => [
+                  styles.exportOption,
+                  pressed && styles.exportOptionPressed,
+                ]}
+              >
+                <View style={[styles.exportIcon, { backgroundColor: colors.successBg }]}>
+                  <Ionicons name="logo-whatsapp" size={20} color={colors.success} />
                 </View>
                 <View style={styles.exportTextCol}>
                   <Text style={styles.exportOptionTitle}>
@@ -725,12 +791,22 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     Envía la lista a tu móvil o a otra persona
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
 
-              <Pressable onPress={handleDownloadTxt} style={styles.exportOption}>
-                <View style={[styles.exportIcon, { backgroundColor: '#E0F2FE' }]}>
-                  <Ionicons name="document-text-outline" size={20} color="#0369A1" />
+              <Pressable
+                onPress={handleDownloadTxt}
+                style={({ pressed }) => [
+                  styles.exportOption,
+                  pressed && styles.exportOptionPressed,
+                ]}
+              >
+                <View style={[styles.exportIcon, { backgroundColor: colors.infoBg }]}>
+                  <Ionicons
+                    name="document-text-outline"
+                    size={20}
+                    color={colors.info}
+                  />
                 </View>
                 <View style={styles.exportTextCol}>
                   <Text style={styles.exportOptionTitle}>Descargar checklist (.txt)</Text>
@@ -738,12 +814,18 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     Archivo listo para guardar o imprimir
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
 
-              <Pressable onPress={handleDownloadCsv} style={styles.exportOption}>
-                <View style={[styles.exportIcon, { backgroundColor: '#EDE9FE' }]}>
-                  <Ionicons name="grid-outline" size={20} color="#6D28D9" />
+              <Pressable
+                onPress={handleDownloadCsv}
+                style={({ pressed }) => [
+                  styles.exportOption,
+                  pressed && styles.exportOptionPressed,
+                ]}
+              >
+                <View style={[styles.exportIcon, { backgroundColor: colors.fatBg }]}>
+                  <Ionicons name="grid-outline" size={20} color={colors.fat} />
                 </View>
                 <View style={styles.exportTextCol}>
                   <Text style={styles.exportOptionTitle}>
@@ -753,12 +835,24 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     Tabla con pasillos, precios unitarios y estado
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
 
-              <Pressable onPress={handleCopyShareLink} style={styles.exportOption}>
-                <View style={[styles.exportIcon, { backgroundColor: colors.surfaceMuted }]}>
-                  <Ionicons name="link-outline" size={20} color={colors.text} />
+              <Pressable
+                onPress={handleCopyShareLink}
+                style={({ pressed }) => [
+                  styles.exportOption,
+                  pressed && styles.exportOptionPressed,
+                ]}
+              >
+                <View
+                  style={[styles.exportIcon, { backgroundColor: colors.secondaryContainer }]}
+                >
+                  <Ionicons
+                    name="link-outline"
+                    size={20}
+                    color={colors.onSecondaryContainer}
+                  />
                 </View>
                 <View style={styles.exportTextCol}>
                   <Text style={styles.exportOptionTitle}>Copiar enlace directo</Text>
@@ -766,7 +860,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     Abre esta lista en cualquier navegador o móvil
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
             </View>
           </Pressable>
@@ -781,19 +875,58 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  topAppBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  topTitleCol: {
+    flex: 1,
+  },
+  pageTitle: {
+    ...typography.titleLarge,
+    fontSize: 20,
+    lineHeight: 24,
+    color: colors.onSurface,
+  },
+  pageSubtitle: {
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
+    marginTop: 1,
+    letterSpacing: 0.1,
+  },
+  periodChip: {
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  periodChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  scroll: {
+    flex: 1,
+  },
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xxxl,
     gap: spacing.md,
   },
   headerCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.xl,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     gap: spacing.md,
-    ...shadows.card,
+    ...shadows.level1,
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -810,8 +943,8 @@ const styles = StyleSheet.create({
   periodTag: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.textMuted,
-    backgroundColor: colors.surfaceMuted,
+    color: colors.onSecondaryContainer,
+    backgroundColor: colors.secondaryContainer,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.full,
@@ -824,30 +957,32 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
   totalValue: {
+    ...typography.displaySmall,
     fontSize: 30,
-    fontWeight: '800',
-    color: colors.text,
+    lineHeight: 36,
+    color: colors.onSurface,
     marginTop: 2,
   },
   savingsBox: {
     alignItems: 'flex-end',
-    backgroundColor: colors.successBg,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: radius.md,
   },
   savingsLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.success,
+    color: colors.onPrimaryContainer,
+    opacity: 0.78,
   },
   savingsValue: {
     fontSize: 15,
-    fontWeight: '800',
-    color: colors.success,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
   },
   progressSection: {
     gap: 6,
@@ -860,7 +995,7 @@ const styles = StyleSheet.create({
   progressText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
   },
   progressCount: {
     fontSize: 12,
@@ -873,33 +1008,33 @@ const styles = StyleSheet.create({
   },
   actionBtnPrimary: {
     flex: 1.35,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
     backgroundColor: colors.primary,
-    paddingVertical: 11,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
   },
   actionBtnPrimaryText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.textInverse,
+    color: colors.onPrimary,
   },
   actionBtnSecondary: {
     flex: 0.9,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colors.primarySoft,
-    paddingVertical: 11,
-    borderRadius: radius.md,
+    backgroundColor: colors.secondaryContainer,
+    borderRadius: radius.full,
   },
   actionBtnSecondaryText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.onSecondaryContainer,
   },
   filterBar: {
     flexDirection: 'row',
@@ -911,27 +1046,32 @@ const styles = StyleSheet.create({
   filterPills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
-  filterPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: radius.full,
+  // Authentic M3 Filter Chips
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: radius.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
   },
-  filterPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  filterChipActive: {
+    backgroundColor: colors.secondaryContainer,
+    borderColor: colors.secondaryContainer,
   },
-  filterPillText: {
+  filterChipText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
   },
-  filterPillTextActive: {
-    color: colors.textInverse,
+  filterChipTextActive: {
+    color: colors.onSecondaryContainer,
+    fontWeight: '700',
   },
   clearTicksBtn: {
     flexDirection: 'row',
@@ -943,14 +1083,14 @@ const styles = StyleSheet.create({
   clearTicksText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
   infoBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.successBg,
-    borderRadius: radius.md,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
   },
@@ -958,25 +1098,24 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: colors.primaryDark,
+    color: colors.onPrimaryContainer,
   },
   emptyFilterCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     padding: spacing.xl,
     alignItems: 'center',
     gap: spacing.xs + 2,
   },
   emptyFilterTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   emptyFilterSub: {
-    fontSize: 13,
-    color: colors.textMuted,
+    ...typography.bodyMedium,
+    color: colors.onSurfaceVariant,
     textAlign: 'center',
   },
   aisleSection: {
@@ -989,24 +1128,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   aisleTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.onSurfaceVariant,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   aisleSubtotal: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.primary,
   },
   aisleCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     overflow: 'hidden',
-    ...shadows.card,
+    ...shadows.level1,
   },
   itemRow: {
     padding: spacing.md,
@@ -1016,34 +1155,35 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   itemRowPantry: {
-    backgroundColor: '#F5FAF8',
+    backgroundColor: colors.surfaceContainerLow,
   },
   itemRowChecked: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F6FAF8',
   },
   itemTopLine: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
   },
+  // Authentic 24x24 M3 Rounded-Square Checkbox
   checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 6,
     borderWidth: 2,
-    borderColor: colors.borderStrong,
+    borderColor: colors.outline,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
     backgroundColor: colors.surface,
   },
   checkboxChecked: {
-    backgroundColor: colors.mint,
-    borderColor: colors.mint,
-  },
-  checkboxPantry: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
+  },
+  checkboxPantry: {
+    backgroundColor: colors.secondary,
+    borderColor: colors.secondary,
   },
   itemMainInfo: {
     flex: 1,
@@ -1058,8 +1198,8 @@ const styles = StyleSheet.create({
   itemName: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
+    fontWeight: '600',
+    color: colors.onSurface,
   },
   itemNameDone: {
     textDecorationLine: 'line-through',
@@ -1070,20 +1210,20 @@ const styles = StyleSheet.create({
   },
   itemPrice: {
     fontSize: 15,
-    fontWeight: '800',
-    color: colors.text,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
   itemPriceStriked: {
-    color: colors.success,
+    color: colors.primary,
   },
   unitPrice: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     color: colors.textMuted,
   },
   measuresBox: {
-    backgroundColor: colors.background,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.md,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs + 3,
     gap: 3,
@@ -1095,8 +1235,8 @@ const styles = StyleSheet.create({
   },
   measureKey: {
     fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMuted,
+    fontWeight: '500',
+    color: colors.onSurfaceVariant,
   },
   measureVal: {
     fontSize: 12,
@@ -1106,19 +1246,19 @@ const styles = StyleSheet.create({
   packVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
     flexShrink: 1,
   },
   leftoverText: {
     fontSize: 11,
-    color: colors.textSecondary,
+    color: colors.onSurfaceVariant,
     fontWeight: '500',
   },
   loyaltyTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primaryContainer,
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1127,7 +1267,7 @@ const styles = StyleSheet.create({
   loyaltyTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.onPrimaryContainer,
   },
   mealsUsed: {
     fontSize: 11,
@@ -1141,44 +1281,54 @@ const styles = StyleSheet.create({
     marginTop: 2,
     gap: spacing.sm,
   },
-  pantryToggle: {
+  pantryChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 11,
+    height: 30,
+    borderRadius: radius.sm,
+    backgroundColor: colors.secondaryContainer,
   },
-  pantryToggleActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  pantryChipActive: {
+    backgroundColor: colors.primaryContainer,
   },
-  pantryToggleText: {
+  pantryChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.primary,
+    color: colors.onSecondaryContainer,
   },
-  pantryToggleTextActive: {
-    color: colors.textInverse,
+  pantryChipTextActive: {
+    color: colors.onPrimaryContainer,
   },
+  // Authentic M3 Modal Bottom Sheet
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
     alignItems: 'center',
-    padding: spacing.md,
   },
   exportSheet: {
     width: '100%',
-    maxWidth: 480,
+    maxWidth: MAX_SHELL_WIDTH,
     backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xl,
     gap: spacing.md,
-    ...shadows.elevated,
+    ...shadows.level3,
+  },
+  dragHandleWrap: {
+    alignItems: 'center',
+    paddingTop: 12,
+    paddingBottom: 2,
+  },
+  dragHandle: {
+    width: 32,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.outlineVariant,
   },
   exportHeader: {
     flexDirection: 'row',
@@ -1187,40 +1337,41 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   exportTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
+    ...typography.titleLarge,
+    fontSize: 19,
+    color: colors.onSurface,
   },
   exportSub: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     marginTop: 2,
   },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surfaceMuted,
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceContainer,
     alignItems: 'center',
     justifyContent: 'center',
   },
   exportActions: {
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
   exportOption: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+  },
+  exportOptionPressed: {
+    backgroundColor: colors.surfaceContainerHigh,
   },
   exportIcon: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1231,11 +1382,11 @@ const styles = StyleSheet.create({
   exportOptionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onSurface,
   },
   exportOptionSub: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
     marginTop: 1,
   },
 });

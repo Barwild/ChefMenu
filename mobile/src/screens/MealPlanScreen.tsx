@@ -10,7 +10,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { colors, radius, shadows, spacing } from '../theme/tokens';
+import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
+import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { MacroPill } from '../components/MacroPill';
 import { ProgressBar } from '../components/ProgressBar';
@@ -110,43 +111,58 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     }
   };
 
-  const budgetBarColor = plan.within_budget ? colors.mint : colors.warning;
+  const budgetBarColor = plan.within_budget ? colors.primary : colors.tertiary;
 
   return (
     <View style={styles.root}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Top Row */}
-        <View style={styles.topRow}>
-          <View>
-            <Text style={styles.pageTitle}>Tu Plan de Dieta</Text>
-            <Text style={styles.pageSubtitle}>
+      {/* M3 Top App Bar */}
+      <View style={styles.topAppBar}>
+        <View style={styles.topBrandLeft}>
+          <AppLogo size={38} />
+          <View style={styles.topTitleCol}>
+            <Text style={styles.pageTitle} numberOfLines={1}>
+              Tu Plan de Dieta
+            </Text>
+            <Text style={styles.pageSubtitle} numberOfLines={1}>
               {plan.request.people}{' '}
               {plan.request.people === 1 ? 'persona' : 'personas'} · {plan.period_days}{' '}
               días · {DIET_LABELS[plan.request.diet_type] ?? plan.request.diet_type}
             </Text>
           </View>
-          <Pressable onPress={onOpenOnboarding} style={styles.newPlanBtn}>
-            <Ionicons name="options-outline" size={16} color={colors.primary} />
-            <Text style={styles.newPlanText}>Editar</Text>
-          </Pressable>
         </View>
+        <Pressable
+          onPress={onOpenOnboarding}
+          style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="options-outline" size={16} color={colors.onSecondaryContainer} />
+          <Text style={styles.editBtnText}>Editar</Text>
+        </Pressable>
+      </View>
 
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
 
-        {/* Budget Summary Hero Card */}
+        {/* Expressive M3 Tonal Budget Hero Card (primaryContainer) */}
         <View style={styles.heroCard}>
           <View style={styles.heroHeader}>
             <View style={styles.heroStoreGroup}>
               <StoreBadge storeId={plan.selected_store} showFullName />
               <FreshnessBadge source={plan.shopping_list.price_freshness} />
             </View>
-            <Pressable onPress={onGoToComparator} style={styles.compareLink}>
-              <Text style={styles.compareLinkText}>Comparar</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.primaryLight} />
+            <Pressable
+              onPress={onGoToComparator}
+              style={({ pressed }) => [styles.compareChip, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.compareChipText}>Comparar</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color={colors.onPrimaryContainer}
+              />
             </Pressable>
           </View>
 
@@ -167,10 +183,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Ionicons
                 name={plan.within_budget ? 'checkmark-circle' : 'alert-circle'}
                 size={14}
-                color={plan.within_budget ? colors.mintLight : '#FEF3C7'}
+                color={
+                  plan.within_budget ? colors.onPrimary : colors.onTertiaryContainer
+                }
               />
-              <Text style={styles.statusBadgeText}>
-                {plan.within_budget ? 'En presupuesto' : 'Ajustar presupuesto'}
+              <Text
+                style={[
+                  styles.statusBadgeText,
+                  !plan.within_budget && styles.statusBadgeTextWarn,
+                ]}
+              >
+                {plan.within_budget ? 'En presupuesto' : 'Ajustar'}
               </Text>
             </View>
           </View>
@@ -178,7 +201,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           <ProgressBar
             progress={plan.budget_utilization_pct}
             color={budgetBarColor}
-            trackColor="rgba(255,255,255,0.2)"
+            trackColor="rgba(0, 32, 28, 0.14)"
             height={8}
           />
 
@@ -199,7 +222,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
               <Text style={styles.metricVal}>
-                {plan.nutrition_summary.avg_protein_g}g / {plan.nutrition_summary.avg_carbs_g}g /{' '}
+                {plan.nutrition_summary.avg_protein_g}g /{' '}
+                {plan.nutrition_summary.avg_carbs_g}g /{' '}
                 {plan.nutrition_summary.avg_fat_g}g
               </Text>
               <Text style={styles.metricKey}>P / C / G</Text>
@@ -207,11 +231,11 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </View>
         </View>
 
-        {/* Smart Tips Banner */}
+        {/* M3 Tertiary Container Tips Card */}
         {plan.tips.length > 0 ? (
           <View style={styles.tipsBanner}>
             <View style={styles.tipsHeader}>
-              <Ionicons name="bulb" size={16} color={colors.warning} />
+              <Ionicons name="bulb-outline" size={17} color={colors.tertiary} />
               <Text style={styles.tipsTitle}>Consejos de ahorro en Irlanda</Text>
             </View>
             {plan.tips.slice(0, 3).map((tip, idx) => (
@@ -222,7 +246,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </View>
         ) : null}
 
-        {/* Week Switcher for monthly plans */}
+        {/* M3 Filter Chip Week Switcher (Monthly plans) */}
         {totalWeeks > 1 ? (
           <ScrollView
             horizontal
@@ -235,10 +259,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 <Pressable
                   key={weekNum}
                   onPress={() => handleSelectWeek(weekNum)}
-                  style={[styles.weekPill, active && styles.weekPillActive]}
+                  style={[styles.weekChip, active && styles.weekChipActive]}
                 >
+                  {active ? (
+                    <Ionicons
+                      name="checkmark"
+                      size={14}
+                      color={colors.onSecondaryContainer}
+                    />
+                  ) : null}
                   <Text
-                    style={[styles.weekPillText, active && styles.weekPillTextActive]}
+                    style={[styles.weekChipText, active && styles.weekChipTextActive]}
                   >
                     Semana {weekNum}
                   </Text>
@@ -248,7 +279,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </ScrollView>
         ) : null}
 
-        {/* Day Selector Pills */}
+        {/* M3 Day Selector Chips */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -261,15 +292,15 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Pressable
                 key={day.day_number}
                 onPress={() => setSelectedDayNumber(day.day_number)}
-                style={[styles.dayPill, active && styles.dayPillActive]}
+                style={[styles.dayChip, active && styles.dayChipActive]}
               >
-                <Text style={[styles.dayPillName, active && styles.dayPillNameActive]}>
+                <Text style={[styles.dayChipName, active && styles.dayChipNameActive]}>
                   {shortDay}
                 </Text>
-                <Text style={[styles.dayPillNum, active && styles.dayPillNumActive]}>
+                <Text style={[styles.dayChipNum, active && styles.dayChipNumActive]}>
                   D{day.day_number}
                 </Text>
-                <Text style={[styles.dayPillCost, active && styles.dayPillCostActive]}>
+                <Text style={[styles.dayChipCost, active && styles.dayChipCostActive]}>
                   {formatEur(day.total_cost_eur)}
                 </Text>
               </Pressable>
@@ -289,7 +320,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </View>
         ) : null}
 
-        {/* Meal Cards */}
+        {/* Elevated M3 Meal Cards */}
         <View style={styles.mealsList}>
           {activeDay?.meals.map((meal) => {
             const key = `${activeDay.day_number}:${meal.slot}`;
@@ -310,13 +341,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     <Ionicons
                       name={SLOT_ICONS[meal.slot]}
                       size={14}
-                      color={colors.primary}
+                      color={colors.onSecondaryContainer}
                     />
                     <Text style={styles.slotLabel}>{meal.slot_label}</Text>
                   </View>
                   <View style={styles.mealMetaRight}>
                     <View style={styles.timeBadge}>
-                      <Ionicons name="time-outline" size={12} color={colors.textMuted} />
+                      <Ionicons
+                        name="time-outline"
+                        size={13}
+                        color={colors.onSurfaceVariant}
+                      />
                       <Text style={styles.timeText}>{meal.prep_minutes} min</Text>
                     </View>
                     <Text style={styles.mealPrice}>
@@ -356,12 +391,13 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
 
                 <View style={styles.mealFooter}>
                   <View style={styles.recipeLink}>
-                    <Ionicons name="book-outline" size={14} color={colors.primary} />
+                    <Ionicons name="book-outline" size={15} color={colors.primary} />
                     <Text style={styles.recipeLinkText}>
                       Ver receta ({meal.ingredients.length} ingr.)
                     </Text>
                   </View>
 
+                  {/* M3 Filled Tonal Pill Button */}
                   <Pressable
                     onPress={(e) => {
                       e.stopPropagation();
@@ -370,16 +406,20 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     disabled={isSwapping}
                     style={({ pressed }) => [
                       styles.swapBtn,
-                      pressed && { opacity: 0.75 },
+                      pressed && { opacity: 0.8 },
                     ]}
                   >
                     {isSwapping ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
+                      <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
                     ) : (
-                      <Ionicons name="shuffle" size={14} color={colors.primary} />
+                      <Ionicons
+                        name="shuffle"
+                        size={14}
+                        color={colors.onSecondaryContainer}
+                      />
                     )}
                     <Text style={styles.swapBtnText}>
-                      {isSwapping ? 'Cambiando...' : 'Cambiar plato'}
+                      {isSwapping ? 'Cambiando...' : 'Cambiar'}
                     </Text>
                   </Pressable>
                 </View>
@@ -418,54 +458,67 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  topAppBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  topBrandLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    flex: 1,
+  },
+  topTitleCol: {
+    flex: 1,
+  },
+  pageTitle: {
+    ...typography.titleLarge,
+    fontSize: 20,
+    lineHeight: 24,
+    color: colors.onSurface,
+  },
+  pageSubtitle: {
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
+    textTransform: 'capitalize',
+    marginTop: 1,
+    letterSpacing: 0.1,
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.secondaryContainer,
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: radius.full,
+  },
+  editBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.onSecondaryContainer,
+  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,
-    paddingBottom: spacing.xxxl,
+    paddingBottom: 92,
     gap: spacing.md,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  pageTitle: {
-    fontSize: 23,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.4,
-  },
-  pageSubtitle: {
-    fontSize: 13,
-    color: colors.textMuted,
-    textTransform: 'capitalize',
-    marginTop: 2,
-  },
-  newPlanBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.subtle,
-  },
-  newPlanText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primary,
-  },
   heroCard: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryContainer,
     borderRadius: radius.xl,
     padding: spacing.lg,
     gap: spacing.md,
-    ...shadows.elevated,
+    ...shadows.level1,
   },
   heroHeader: {
     flexDirection: 'row',
@@ -479,13 +532,17 @@ const styles = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
   },
-  compareLink: {
+  compareChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
+    backgroundColor: 'rgba(0, 106, 96, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
   },
-  compareLinkText: {
-    color: colors.primaryLight,
+  compareChipText: {
+    color: colors.onPrimaryContainer,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -496,7 +553,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   budgetLabel: {
-    color: 'rgba(255,255,255,0.78)',
+    color: colors.onPrimaryContainer,
+    opacity: 0.78,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -504,15 +562,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
+    marginTop: 2,
   },
   priceBig: {
-    color: colors.textInverse,
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    ...typography.displaySmall,
+    fontSize: 32,
+    lineHeight: 38,
+    color: colors.onPrimaryContainer,
   },
   priceOf: {
-    color: 'rgba(255,255,255,0.75)',
+    color: colors.onPrimaryContainer,
+    opacity: 0.72,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -525,21 +585,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   statusBadgeOk: {
-    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+    backgroundColor: colors.primary,
   },
   statusBadgeWarn: {
-    backgroundColor: 'rgba(217, 119, 6, 0.35)',
+    backgroundColor: colors.tertiaryContainer,
   },
   statusBadgeText: {
-    color: colors.textInverse,
+    color: colors.onPrimary,
     fontSize: 11,
     fontWeight: '700',
+  },
+  statusBadgeTextWarn: {
+    color: colors.onTertiaryContainer,
   },
   metricsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: radius.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
+    borderRadius: radius.lg,
     paddingVertical: 10,
     paddingHorizontal: spacing.sm,
   },
@@ -549,25 +612,24 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   metricVal: {
-    color: colors.textInverse,
+    color: colors.onPrimaryContainer,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   metricKey: {
-    color: 'rgba(255,255,255,0.75)',
+    color: colors.onPrimaryContainer,
+    opacity: 0.7,
     fontSize: 10,
     fontWeight: '600',
   },
   metricDivider: {
     width: 1,
     height: 24,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(0, 32, 28, 0.14)',
   },
   tipsBanner: {
-    backgroundColor: colors.warningBg,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: radius.md,
+    backgroundColor: colors.tertiaryContainer,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: 4,
   },
@@ -580,80 +642,85 @@ const styles = StyleSheet.create({
   tipsTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#92400E',
+    color: colors.onTertiaryContainer,
   },
   tipItem: {
     fontSize: 12,
-    color: '#78350F',
-    lineHeight: 17,
+    color: colors.onTertiaryContainer,
+    opacity: 0.88,
+    lineHeight: 18,
   },
   weekRow: {
     gap: spacing.sm,
     paddingVertical: 2,
   },
-  weekPill: {
+  weekChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: radius.full,
+    height: 34,
+    borderRadius: radius.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
   },
-  weekPillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  weekChipActive: {
+    backgroundColor: colors.secondaryContainer,
+    borderColor: colors.secondaryContainer,
   },
-  weekPillText: {
-    fontSize: 12,
+  weekChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  weekChipTextActive: {
+    color: colors.onSecondaryContainer,
     fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  weekPillTextActive: {
-    color: colors.textInverse,
   },
   dayRow: {
     gap: spacing.sm,
     paddingVertical: 2,
   },
-  dayPill: {
-    width: 62,
-    paddingVertical: 9,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+  dayChip: {
+    width: 64,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLow,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     gap: 2,
-    ...shadows.subtle,
   },
-  dayPillActive: {
+  dayChipActive: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
+    ...shadows.level1,
   },
-  dayPillName: {
+  dayChipName: {
     fontSize: 12,
-    fontWeight: '800',
-    color: colors.text,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
-  dayPillNameActive: {
-    color: colors.textInverse,
+  dayChipNameActive: {
+    color: colors.onPrimary,
   },
-  dayPillNum: {
+  dayChipNum: {
     fontSize: 10,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
-  dayPillNumActive: {
-    color: colors.primaryLight,
+  dayChipNumActive: {
+    color: colors.primaryContainer,
   },
-  dayPillCost: {
+  dayChipCost: {
     fontSize: 10,
     fontWeight: '700',
     color: colors.primary,
     marginTop: 1,
   },
-  dayPillCostActive: {
-    color: colors.mintLight,
+  dayChipCostActive: {
+    color: colors.primaryContainer,
   },
   daySummaryRow: {
     flexDirection: 'row',
@@ -662,26 +729,25 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dayHeading: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
+    ...typography.titleMedium,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
   dayMeta: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMuted,
+    ...typography.labelMedium,
+    color: colors.onSurfaceVariant,
   },
   mealsList: {
     gap: spacing.md,
   },
   mealCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.outlineVariant,
     gap: spacing.sm + 2,
-    ...shadows.card,
+    ...shadows.level1,
   },
   mealTopRow: {
     flexDirection: 'row',
@@ -692,15 +758,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.secondaryContainer,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
   },
   slotLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.onSecondaryContainer,
   },
   mealMetaRight: {
     flexDirection: 'row',
@@ -715,18 +781,16 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: colors.onSurfaceVariant,
   },
   mealPrice: {
     fontSize: 15,
-    fontWeight: '800',
-    color: colors.text,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
   mealTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-    lineHeight: 22,
+    ...typography.titleMedium,
+    color: colors.onSurface,
   },
   macroRow: {
     flexDirection: 'row',
@@ -737,7 +801,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
@@ -747,22 +811,22 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   recipeLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     color: colors.primary,
   },
   swapBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    backgroundColor: colors.secondaryContainer,
+    paddingHorizontal: 14,
+    height: 34,
     borderRadius: radius.full,
   },
   swapBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.primaryDark,
+    color: colors.onSecondaryContainer,
   },
 });
