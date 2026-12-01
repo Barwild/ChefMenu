@@ -13,6 +13,8 @@ node_modules/
 dist/
 web-build/
 /public/
+/mobile/android/
+/mobile/ios/
 *.log
 .env
 .env.local
