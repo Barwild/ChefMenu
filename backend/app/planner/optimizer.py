@@ -6,10 +6,11 @@ import math
 import os
 import sqlite3
 import uuid
+import zlib
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from app.catalog_ids import INGREDIENTS_BY_ID
 from app.prices.blob_store import VercelBlobStore
@@ -30,6 +31,7 @@ from app.planner.shopping import (
     resolve_ingredient_ids,
 )
 from app.schemas import (
+    DietType,
     MealIngredient,
     MealSlot,
     NutritionSummary,
@@ -124,35 +126,71 @@ def active_slots_for_request(request: PlanRequest) -> list[MealSlot]:
     return ["desayuno", "comida", "cena", "snack"]
 
 
+_VALID_DIET_TYPES: set[str] = set(get_args(DietType))
+_HARD_RESTRICTION_DIETS: set[str] = {
+    "vegana",
+    "vegetariana",
+    "sin_gluten",
+    "sin_lactosa",
+    "keto",
+}
+
+
+def effective_diet_types(request: PlanRequest) -> list[DietType]:
+    """Resolve effective active diet types from diet_types, diet_type, and diet_options."""
+    raw: list[DietType] = []
+    if request.diet_types:
+        raw.extend(request.diet_types)
+    else:
+        raw.append(request.diet_type)
+    for opt in request.diet_options:
+        if opt in _VALID_DIET_TYPES:
+            raw.append(opt)  # type: ignore[arg-type]
+    return list(dict.fromkeys(raw))
+
+
 def filter_recipes_for_slot(
     slot: MealSlot,
     request: PlanRequest,
     excluded_ing_ids: set[str],
     excluded_allergens: set[str],
 ) -> list[RecipeDef]:
-    """Return strictly safe recipes matching slot, diet, dislikes, and allergies."""
+    """Return strictly safe recipes matching slot, active diets, dislikes, and allergies."""
+    active_diets = effective_diet_types(request)
+    hard_diets = [d for d in active_diets if d in _HARD_RESTRICTION_DIETS]
 
-    def _is_safe(recipe: RecipeDef, require_diet_tag: bool) -> bool:
+    def _passes_hard_exclusions(recipe: RecipeDef) -> bool:
         if recipe.slot != slot:
-            return False
-        if require_diet_tag and request.diet_type not in recipe.diets:
             return False
         for ing in recipe.ingredients:
             if ing.ingredient_id in excluded_ing_ids:
                 return False
             meta = INGREDIENTS_BY_ID[ing.ingredient_id]
-            if request.diet_type in meta.diet_exclusions:
+            if any(d in meta.diet_exclusions for d in active_diets):
                 return False
             if excluded_allergens.intersection(meta.allergens):
                 return False
         return True
 
-    strict = [r for r in RECIPES if _is_safe(r, require_diet_tag=True)]
-    if strict:
-        return strict
-    # Fallback only if user excluded an extreme combination: still strictly honors
-    # dislikes, allergies, and hard ingredient diet_exclusions.
-    return [r for r in RECIPES if _is_safe(r, require_diet_tag=False)]
+    safe_recipes = [r for r in RECIPES if _passes_hard_exclusions(r)]
+    if not safe_recipes:
+        return []
+
+    tier1 = [r for r in safe_recipes if all(d in r.diets for d in active_diets)]
+    if len(tier1) >= 3:
+        return tier1
+
+    tier2 = [
+        r
+        for r in safe_recipes
+        if all(d in r.diets for d in hard_diets)
+        and (not active_diets or any(d in r.diets for d in active_diets))
+    ]
+    if tier2:
+        return tier2
+
+    # Tier 3 extreme fallback: still strictly honors dislikes, allergies, and hard ingredient diet_exclusions.
+    return safe_recipes
 
 
 def _fast_basket_total(
@@ -741,6 +779,11 @@ class DietPlannerService:
             s: daily_kcal_target * (_SLOT_KCAL_SHARE[s] / total_share) for s in slots
         }
 
+        active_diets = effective_diet_types(request)
+        diet_opts = set(request.diet_options)
+        exclude_recipe_ids = set(request.exclude_recipe_ids)
+        variation_seed = request.variation_seed or 0
+
         budget_per_person_day = request.budget_eur / (period_days * request.people)
         tight_budget = budget_per_person_day < 6.5 or request.goal == "ahorro"
         very_tight = budget_per_person_day < 4.5
@@ -777,12 +820,35 @@ class DietPlannerService:
                     kcal_diff = abs(cand.kcal_per_serving - target_kcal) / max(150.0, target_kcal)
                     score -= 0.75 * kcal_diff
 
-                    if request.goal == "ganar_musculo" or request.diet_type == "alta_proteina":
+                    if request.goal == "ganar_musculo" or "alta_proteina" in active_diets:
                         score += 0.03 * cand.protein_g
                     elif request.goal == "perder_peso":
                         score += 0.02 * cand.protein_g - 0.0015 * cand.kcal_per_serving
                     elif request.goal == "ahorro" and "economico" in cand.tags:
                         score += 0.65
+
+                    # Diet-options scoring
+                    if "rapido" in diet_opts and (cand.prep_minutes <= 15 or "rapido" in cand.tags):
+                        score += 0.85
+                    if "economico" in diet_opts and "economico" in cand.tags:
+                        score += 0.75
+                    if "batch_cooking" in diet_opts and any(
+                        t in cand.tags for t in ("batch_cooking", "saciante", "legumbres")
+                    ):
+                        score += 0.45
+                    if "alta_proteina" in active_diets or "alta_proteina" in diet_opts:
+                        score += 0.6 * (cand.protein_g / 35.0)
+                    if "bajo_carbohidratos" in diet_opts:
+                        score -= 0.5 * (cand.carbs_g / 60.0)
+
+                    # Exclude recipes from previous week(s) when regenerating
+                    if rid in exclude_recipe_ids:
+                        score -= 4.5
+
+                    # Deterministic variation jitter when variation_seed > 0
+                    if variation_seed > 0:
+                        jitter = ((zlib.crc32(f"{rid}:{variation_seed}".encode("utf-8")) % 100) / 100.0) * 0.35
+                        score += jitter
 
                     # Ingredient overlap bonus (rewards sharing packs already in basket)
                     ings = recipe_ings[rid]
@@ -976,6 +1042,21 @@ class DietPlannerService:
         )
         self.store.save_plan(updated)
         return updated
+
+    def generate_new_week(self, plan_id: str) -> PlanResponse:
+        """Generate a fresh week plan avoiding recipes from the existing plan."""
+        existing = self.store.get_plan(plan_id)
+        if existing is None:
+            raise KeyError(f"Plan '{plan_id}' no encontrado")
+
+        prev_recipes = list({m.recipe_id for d in existing.days for m in d.meals})
+        new_req = existing.request.model_copy(
+            update={
+                "exclude_recipe_ids": prev_recipes,
+                "variation_seed": (existing.request.variation_seed or 0) + 1,
+            }
+        )
+        return self.generate_plan(new_req)
 
 
 _planner_singleton: DietPlannerService | None = None

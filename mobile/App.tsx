@@ -143,6 +143,19 @@ export default function App() {
     await saveCurrentPlan(updatedPlan);
   };
 
+  const handleNewWeekGenerated = async (newPlan: PlanResponse) => {
+    setPlan(newPlan);
+    setCheckedIds([]);
+    setPantryOverrideIds([]);
+    await saveCurrentPlan(newPlan);
+  };
+
+  const handleNewWeek = async () => {
+    if (!plan) return;
+    const nextPlan = await api.newWeek(plan.plan_id);
+    await handleNewWeekGenerated(nextPlan);
+  };
+
   const handleToggleChecked = async (ingredientId: string) => {
     if (!plan) return;
     const next = checkedIds.includes(ingredientId)
@@ -219,6 +232,7 @@ export default function App() {
             <MealPlanScreen
               plan={plan}
               onPlanUpdated={handlePlanUpdated}
+              onNewWeekGenerated={handleNewWeekGenerated}
               onOpenOnboarding={() => setShowOnboarding(true)}
               onGoToComparator={() => setActiveTab('comparator')}
             />
@@ -241,6 +255,7 @@ export default function App() {
               onClearChecked={handleClearChecked}
               onTogglePantry={handleTogglePantry}
               onPlanUpdated={handlePlanUpdated}
+              onNewWeek={handleNewWeek}
             />
           ) : null}
 

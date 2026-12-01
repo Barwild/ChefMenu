@@ -226,6 +226,17 @@ def swap_plan_meal(plan_id: str, payload: SwapMealRequest) -> PlanResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.post("/plans/{plan_id}/new-week", response_model=PlanResponse)
+def generate_new_week(plan_id: str) -> PlanResponse:
+    planner = _planner()
+    try:
+        return planner.generate_new_week(plan_id=plan_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/ingredients", response_model=list[IngredientMeta])
 def list_ingredients() -> list[IngredientMeta]:
     return get_price_service().get_ingredient_catalog()

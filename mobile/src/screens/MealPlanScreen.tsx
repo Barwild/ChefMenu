@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +12,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
+import { DIET_EXTRA_OPTIONS } from '../constants/onboardingData';
+import {
+  colors,
+  MAX_SHELL_WIDTH,
+  radius,
+  shadows,
+  spacing,
+  typography,
+} from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { MacroPill } from '../components/MacroPill';
@@ -21,6 +31,7 @@ import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
 interface MealPlanScreenProps {
   plan: PlanResponse;
   onPlanUpdated: (updated: PlanResponse) => void;
+  onNewWeekGenerated: (newPlan: PlanResponse) => Promise<void> | void;
   onOpenOnboarding: () => void;
   onGoToComparator: () => void;
 }
@@ -46,6 +57,7 @@ const SLOT_ICONS: Record<MealSlot, keyof typeof Ionicons.glyphMap> = {
 export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   plan,
   onPlanUpdated,
+  onNewWeekGenerated,
   onOpenOnboarding,
   onGoToComparator,
 }) => {
@@ -58,7 +70,25 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     meal: PlannedMeal;
   } | null>(null);
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
+  const [newWeekModalOpen, setNewWeekModalOpen] = useState(false);
+  const [creatingNewWeek, setCreatingNewWeek] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const dietTypesList = useMemo(() => {
+    const list = plan.request.diet_types?.length
+      ? plan.request.diet_types
+      : [plan.request.diet_type];
+    return list.map((d) => DIET_LABELS[d] ?? d);
+  }, [plan.request.diet_types, plan.request.diet_type]);
+
+  const dietOptionsList = useMemo(() => {
+    const opts = plan.request.diet_options ?? [];
+    return opts.map((id) => {
+      const found = DIET_EXTRA_OPTIONS.find((o) => o.id === id);
+      return found ? found.label : id.replace(/_/g, ' ');
+    });
+  }, [plan.request.diet_options]);
 
   const totalWeeks = useMemo(() => {
     const maxWeek = plan.days.reduce((acc, d) => Math.max(acc, d.week_number || 1), 1);
@@ -111,6 +141,32 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     }
   };
 
+  const handleCreateNewWeek = async () => {
+    setCreatingNewWeek(true);
+    setError(null);
+    try {
+      const nextPlan = await api.newWeek(plan.plan_id);
+      await onNewWeekGenerated(nextPlan);
+      setSelectedWeek(1);
+      setSelectedDayNumber(nextPlan.days[0]?.day_number ?? 1);
+      setNewWeekModalOpen(false);
+      const msg = '¡Nueva semana creada con recetas diferentes!';
+      setStatusMessage(msg);
+      setTimeout(() => {
+        setStatusMessage((prev) => (prev === msg ? null : prev));
+      }, 4500);
+    } catch (err: unknown) {
+      setNewWeekModalOpen(false);
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo generar una nueva semana. Inténtalo de nuevo.'
+      );
+    } finally {
+      setCreatingNewWeek(false);
+    }
+  };
+
   const budgetBarColor = plan.within_budget ? colors.primary : colors.tertiary;
 
   return (
@@ -126,17 +182,27 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             <Text style={styles.pageSubtitle} numberOfLines={1}>
               {plan.request.people}{' '}
               {plan.request.people === 1 ? 'persona' : 'personas'} · {plan.period_days}{' '}
-              días · {DIET_LABELS[plan.request.diet_type] ?? plan.request.diet_type}
+              días · {dietTypesList.join(' + ')}
             </Text>
           </View>
         </View>
-        <Pressable
-          onPress={onOpenOnboarding}
-          style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.8 }]}
-        >
-          <Ionicons name="options-outline" size={16} color={colors.onSecondaryContainer} />
-          <Text style={styles.editBtnText}>Editar</Text>
-        </Pressable>
+        <View style={styles.topActions}>
+          <Pressable
+            onPress={() => setNewWeekModalOpen(true)}
+            style={({ pressed }) => [styles.newWeekTopBtn, pressed && { opacity: 0.8 }]}
+            accessibilityLabel="Nueva semana o reiniciar"
+          >
+            <Ionicons name="refresh-outline" size={15} color={colors.primary} />
+            <Text style={styles.newWeekTopBtnText}>Nueva</Text>
+          </Pressable>
+          <Pressable
+            onPress={onOpenOnboarding}
+            style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="options-outline" size={16} color={colors.onSecondaryContainer} />
+            <Text style={styles.editBtnText}>Editar</Text>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -144,7 +210,30 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {statusMessage ? (
+          <View style={styles.infoBanner}>
+            <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+            <Text style={styles.infoBannerText}>{statusMessage}</Text>
+          </View>
+        ) : null}
+
         {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+
+        {dietTypesList.length > 1 || dietOptionsList.length > 0 ? (
+          <View style={styles.dietSummaryRow}>
+            {dietTypesList.map((label) => (
+              <View key={`diet-${label}`} style={styles.dietSummaryChip}>
+                <Ionicons name="leaf-outline" size={12} color={colors.onSecondaryContainer} />
+                <Text style={styles.dietSummaryChipText}>{label}</Text>
+              </View>
+            ))}
+            {dietOptionsList.map((label) => (
+              <View key={`opt-${label}`} style={styles.dietOptionChip}>
+                <Text style={styles.dietOptionChipText}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {/* Expressive M3 Tonal Budget Hero Card (primaryContainer) */}
         <View style={styles.heroCard}>
@@ -427,7 +516,133 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             );
           })}
         </View>
+
+        {/* M3 Tonal Card: End of Week / Restart */}
+        <View style={styles.newWeekCard}>
+          <View style={styles.newWeekCardHeader}>
+            <View style={styles.newWeekIconCircle}>
+              <Ionicons name="calendar-outline" size={20} color={colors.onPrimaryContainer} />
+            </View>
+            <View style={styles.newWeekCopy}>
+              <Text style={styles.newWeekTitle}>¿Terminaste esta semana?</Text>
+              <Text style={styles.newWeekSubtitle}>
+                Crea una semana nueva con recetas diferentes o reinicia el cuestionario.
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            onPress={() => setNewWeekModalOpen(true)}
+            style={({ pressed }) => [
+              styles.newWeekCardBtn,
+              pressed && { opacity: 0.88 },
+            ]}
+          >
+            <Ionicons name="refresh-outline" size={17} color={colors.onPrimary} />
+            <Text style={styles.newWeekCardBtnText}>
+              Reiniciar y crear semana nueva
+            </Text>
+          </Pressable>
+        </View>
       </ScrollView>
+
+      {/* M3 Modal Bottom Sheet: New Week or Restart */}
+      <Modal
+        visible={newWeekModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => !creatingNewWeek && setNewWeekModalOpen(false)}
+      >
+        <View style={styles.modalRoot}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => !creatingNewWeek && setNewWeekModalOpen(false)}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleCol}>
+                <Text style={styles.modalTitle}>Nueva semana o reiniciar</Text>
+                <Text style={styles.modalSubtitle}>
+                  Elige cómo quieres continuar con tu menú
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => !creatingNewWeek && setNewWeekModalOpen(false)}
+                style={styles.modalCloseBtn}
+                accessibilityLabel="Cerrar"
+              >
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={handleCreateNewWeek}
+              disabled={creatingNewWeek}
+              style={({ pressed }) => [
+                styles.sheetOptionPrimary,
+                pressed && { opacity: 0.9 },
+                creatingNewWeek && { opacity: 0.75 },
+              ]}
+            >
+              <View style={styles.sheetOptionIconPrimary}>
+                {creatingNewWeek ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Ionicons name="sparkles-outline" size={20} color={colors.onPrimary} />
+                )}
+              </View>
+              <View style={styles.sheetOptionBody}>
+                <Text style={styles.sheetOptionTitle}>
+                  {creatingNewWeek
+                    ? 'Creando nueva semana...'
+                    : 'Crear semana nueva (misma dieta)'}
+                </Text>
+                <Text style={styles.sheetOptionDesc}>
+                  Genera recetas distintas manteniendo tu dieta, presupuesto y lista limpia.
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.onPrimaryContainer}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setNewWeekModalOpen(false);
+                onOpenOnboarding();
+              }}
+              disabled={creatingNewWeek}
+              style={({ pressed }) => [
+                styles.sheetOptionSecondary,
+                pressed && { opacity: 0.88 },
+              ]}
+            >
+              <View style={styles.sheetOptionIconSecondary}>
+                <Ionicons
+                  name="options-outline"
+                  size={20}
+                  color={colors.onSecondaryContainer}
+                />
+              </View>
+              <View style={styles.sheetOptionBody}>
+                <Text style={styles.sheetOptionTitle}>
+                  Reiniciar cuestionario (cambiar dieta/presupuesto)
+                </Text>
+                <Text style={styles.sheetOptionDesc}>
+                  Modifica personas, estilos de dieta, alergias o presupuesto.
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.onSurfaceVariant}
+              />
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <RecipeModal
         meal={activeModalMeal?.meal ?? null}
@@ -491,6 +706,27 @@ const styles = StyleSheet.create({
     marginTop: 1,
     letterSpacing: 0.1,
   },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  newWeekTopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    paddingHorizontal: 11,
+    height: 36,
+    borderRadius: radius.full,
+  },
+  newWeekTopBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
   editBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -504,6 +740,53 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.onSecondaryContainer,
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  infoBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  dietSummaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  dietSummaryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.secondaryContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+  },
+  dietSummaryChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onSecondaryContainer,
+  },
+  dietOptionChip: {
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+  },
+  dietOptionChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
   },
   scroll: {
     flex: 1,
@@ -828,5 +1111,160 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.onSecondaryContainer,
+  },
+  newWeekCard: {
+    marginTop: spacing.xs,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    gap: spacing.md,
+  },
+  newWeekCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  newWeekIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newWeekCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  newWeekTitle: {
+    ...typography.titleMedium,
+    color: colors.onSurface,
+  },
+  newWeekSubtitle: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.onSurfaceVariant,
+  },
+  newWeekCardBtn: {
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  newWeekCardBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.onPrimary,
+  },
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+  },
+  modalSheet: {
+    width: '100%',
+    maxWidth: MAX_SHELL_WIDTH,
+    backgroundColor: colors.surfaceContainerLow,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: Platform.OS === 'ios' ? 32 : spacing.xl,
+    gap: spacing.md,
+    ...shadows.level3,
+  },
+  modalHandle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.outlineVariant,
+    marginBottom: spacing.xs,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  modalTitleCol: {
+    flex: 1,
+    gap: 2,
+  },
+  modalTitle: {
+    ...typography.titleLarge,
+    fontSize: 19,
+    color: colors.onSurface,
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+  },
+  modalCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceContainerHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetOptionPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.xl,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 106, 96, 0.16)',
+  },
+  sheetOptionIconPrimary: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetOptionSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  sheetOptionIconSecondary: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: colors.secondaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetOptionBody: {
+    flex: 1,
+    gap: 2,
+  },
+  sheetOptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  sheetOptionDesc: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.onSurfaceVariant,
   },
 });

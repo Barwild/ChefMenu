@@ -38,6 +38,7 @@ interface ShoppingListScreenProps {
   onClearChecked: () => void;
   onTogglePantry: (ingredientId: string) => void;
   onPlanUpdated: (updated: PlanResponse) => void;
+  onNewWeek?: () => Promise<void> | void;
 }
 
 function escapeCsvField(value: string | number): string {
@@ -72,9 +73,11 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   onClearChecked,
   onTogglePantry,
   onPlanUpdated,
+  onNewWeek,
 }) => {
   const [filter, setFilter] = useState<ListFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -329,6 +332,24 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
     }
   };
 
+  const handleTriggerNewWeek = async () => {
+    if (!onNewWeek || creatingNewWeek) return;
+    setCreatingNewWeek(true);
+    setError(null);
+    try {
+      await onNewWeek();
+      showSuccess('¡Nueva semana creada con recetas diferentes!');
+    } catch (err: unknown) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo generar una nueva semana. Inténtalo de nuevo.'
+      );
+    } finally {
+      setCreatingNewWeek(false);
+    }
+  };
+
   const visibleAisles = useMemo(() => {
     return plan.shopping_list.aisles
       .map((aisle) => {
@@ -493,6 +514,60 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                 ? 'Todos los productos de tu lista ya están marcados o en despensa.'
                 : 'Pulsa sobre cualquier producto para marcarlo con un tic.'}
             </Text>
+            {filter === 'pending' && onNewWeek ? (
+              <Pressable
+                onPress={handleTriggerNewWeek}
+                disabled={creatingNewWeek}
+                style={({ pressed }) => [
+                  styles.newWeekQuickBtn,
+                  pressed && { opacity: 0.88 },
+                  creatingNewWeek && { opacity: 0.75 },
+                ]}
+              >
+                {creatingNewWeek ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Ionicons name="refresh-outline" size={16} color={colors.onPrimary} />
+                )}
+                <Text style={styles.newWeekQuickBtnText}>
+                  {creatingNewWeek
+                    ? 'Creando semana nueva...'
+                    : 'Terminé · Crear semana nueva'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {visibleAisles.length > 0 &&
+        stats.pendingCount === 0 &&
+        stats.totalItemsCount > 0 &&
+        onNewWeek ? (
+          <View style={styles.completedBanner}>
+            <View style={styles.completedBannerCopy}>
+              <Text style={styles.completedBannerTitle}>¡Compra completada!</Text>
+              <Text style={styles.completedBannerSub}>
+                ¿Listo para la siguiente semana?
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleTriggerNewWeek}
+              disabled={creatingNewWeek}
+              style={({ pressed }) => [
+                styles.newWeekQuickBtnCompact,
+                pressed && { opacity: 0.88 },
+                creatingNewWeek && { opacity: 0.75 },
+              ]}
+            >
+              {creatingNewWeek ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Ionicons name="refresh-outline" size={15} color={colors.onPrimary} />
+              )}
+              <Text style={styles.newWeekQuickBtnText}>
+                {creatingNewWeek ? 'Creando...' : 'Terminé · Crear semana nueva'}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -1094,6 +1169,54 @@ const styles = StyleSheet.create({
     ...typography.bodyMedium,
     color: colors.onSurfaceVariant,
     textAlign: 'center',
+  },
+  newWeekQuickBtn: {
+    marginTop: spacing.xs,
+    height: 42,
+    paddingHorizontal: 18,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  newWeekQuickBtnCompact: {
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+  },
+  newWeekQuickBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onPrimary,
+  },
+  completedBanner: {
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radius.xl,
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 106, 96, 0.14)',
+  },
+  completedBannerCopy: {
+    gap: 2,
+  },
+  completedBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  completedBannerSub: {
+    fontSize: 12,
+    color: colors.onPrimaryContainer,
+    opacity: 0.85,
   },
   aisleSection: {
     gap: spacing.xs + 2,

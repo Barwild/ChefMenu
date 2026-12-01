@@ -555,3 +555,76 @@ def test_get_plan_and_checklist_sync(client: TestClient):
     reloaded = client.get(f"/api/v1/plans/{plan.plan_id}/checklist")
     assert reloaded.status_code == 200
     assert reloaded.json()["checked_ids"] == ["platano", "avena"]
+
+
+# ---------------------------------------------------------------------------
+# 8. Multi-Diet Combination, Diet Options & New-Week Regeneration Tests
+# ---------------------------------------------------------------------------
+def test_multi_diet_combination_and_diet_options(client: TestClient):
+    resp = client.post(
+        "/api/v1/plans/generate",
+        json={
+            "people": 2,
+            "diet_type": "mediterranea",
+            "diet_types": ["mediterranea", "alta_proteina"],
+            "diet_options": ["sin_gluten", "rapido"],
+            "goal": "equilibrada",
+            "budget_eur": 120.0,
+            "budget_period": "weekly",
+            "preferred_store": "auto",
+            "meals_per_day": 3,
+            "include_snacks": True,
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    plan = PlanResponse.model_validate(resp.json())
+    assert len(plan.days) == 7
+
+    for day in plan.days:
+        for meal in day.meals:
+            recipe = RECIPES_BY_ID[meal.recipe_id]
+            assert "sin_gluten" in recipe.diets
+            assert "mediterranea" in recipe.diets or "alta_proteina" in recipe.diets
+            for ing in meal.ingredients:
+                meta = INGREDIENTS_BY_ID[ing.ingredient_id]
+                assert "gluten" not in meta.allergens
+                assert "sin_gluten" not in meta.diet_exclusions
+                assert "mediterranea" not in meta.diet_exclusions
+                assert "alta_proteina" not in meta.diet_exclusions
+
+
+def test_new_week_endpoint_generates_fresh_meals_and_shopping_list(client: TestClient):
+    gen = client.post(
+        "/api/v1/plans/generate",
+        json={
+            "people": 2,
+            "diet_type": "mediterranea",
+            "diet_types": ["mediterranea"],
+            "diet_options": ["economico"],
+            "goal": "equilibrada",
+            "budget_eur": 110.0,
+            "budget_period": "weekly",
+            "preferred_store": "auto",
+            "meals_per_day": 3,
+            "include_snacks": True,
+        },
+    )
+    assert gen.status_code == 200, gen.text
+    first_plan = PlanResponse.model_validate(gen.json())
+    first_recipe_ids = {m.recipe_id for d in first_plan.days for m in d.meals}
+
+    regen = client.post(f"/api/v1/plans/{first_plan.plan_id}/new-week")
+    assert regen.status_code == 200, regen.text
+    second_plan = PlanResponse.model_validate(regen.json())
+
+    assert second_plan.plan_id != first_plan.plan_id
+    assert second_plan.request.variation_seed == 1
+    assert set(second_plan.request.exclude_recipe_ids) == first_recipe_ids
+    second_recipe_ids = {m.recipe_id for d in second_plan.days for m in d.meals}
+    assert second_recipe_ids != first_recipe_ids
+    assert second_plan.shopping_list.total_eur > 0
+    assert second_plan.shopping_list.total_items > 0
+    assert len(second_plan.store_comparison) == 5
+
+    # Missing plan returns 404
+    assert client.post("/api/v1/plans/nonexistent-plan-id/new-week").status_code == 404

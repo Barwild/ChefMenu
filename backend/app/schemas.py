@@ -179,6 +179,8 @@ class NutritionSummary(BaseModel):
 class PlanRequest(BaseModel):
     people: int = Field(default=2, ge=1, le=12)
     diet_type: DietType = "mediterranea"
+    diet_types: list[DietType] = Field(default_factory=list)
+    diet_options: list[str] = Field(default_factory=list)
     goal: NutritionGoal = "equilibrada"
     disliked_ingredients: list[str] = Field(default_factory=list)
     allergies: list[str] = Field(default_factory=list)
@@ -189,6 +191,8 @@ class PlanRequest(BaseModel):
     include_snacks: bool = True
     pantry_items: list[str] = Field(default_factory=list)
     use_ai_recipes: bool = False
+    exclude_recipe_ids: list[str] = Field(default_factory=list)
+    variation_seed: int = Field(default=0, ge=0)
 
 
 class PlanResponse(BaseModel):

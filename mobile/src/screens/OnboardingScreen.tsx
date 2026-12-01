@@ -22,6 +22,7 @@ import {
   ALLERGY_OPTIONS,
   COMMON_DISLIKES,
   DEFAULT_PANTRY_OPTIONS,
+  DIET_EXTRA_OPTIONS,
   DIET_OPTIONS,
   GOAL_OPTIONS,
   PREFERRED_STORE_OPTIONS,
@@ -58,8 +59,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   );
 
   // Step 2
-  const [dietType, setDietType] = useState<DietType>(
-    initialRequest?.diet_type ?? 'mediterranea'
+  const [dietTypes, setDietTypes] = useState<DietType[]>(() =>
+    initialRequest?.diet_types?.length
+      ? initialRequest.diet_types
+      : [initialRequest?.diet_type ?? 'mediterranea']
+  );
+  const [dietOptions, setDietOptions] = useState<string[]>(
+    initialRequest?.diet_options ?? []
   );
 
   // Step 3
@@ -147,6 +153,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     }
   };
 
+  const toggleDietType = (id: DietType) => {
+    setDietTypes((prev) => {
+      if (prev.includes(id)) {
+        return prev.length > 1 ? prev.filter((item) => item !== id) : prev;
+      }
+      return [...prev, id];
+    });
+  };
+
   const addCustomDislike = () => {
     const raw = dislikeSearch.trim();
     if (!raw) return;
@@ -194,7 +209,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     try {
       const payload: PlanRequest = {
         people,
-        diet_type: dietType,
+        diet_type: dietTypes[0],
+        diet_types: dietTypes,
+        diet_options: dietOptions,
         goal,
         disliked_ingredients: disliked,
         allergies,
@@ -487,17 +504,27 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         {/* STEP 2 */}
         {step === 2 ? (
           <View style={styles.stepWrap}>
-            <Text style={styles.sectionLead}>
-              Elige el estilo de dieta que mejor encaja contigo
-            </Text>
+            <View style={styles.stepLeadRow}>
+              <Text style={[styles.sectionLead, styles.stepLeadFlex]}>
+                Elige uno o más estilos de dieta que encajen contigo
+              </Text>
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>
+                  {dietTypes.length}{' '}
+                  {dietTypes.length === 1 ? 'seleccionada' : 'seleccionadas'}
+                </Text>
+              </View>
+            </View>
             <View style={styles.dietList}>
               {DIET_OPTIONS.map((item) => {
-                const active = dietType === item.id;
+                const active = dietTypes.includes(item.id);
                 return (
                   <Pressable
                     key={item.id}
-                    onPress={() => setDietType(item.id)}
+                    onPress={() => toggleDietType(item.id)}
                     style={[styles.dietCard, active && styles.dietCardActive]}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: active }}
                   >
                     <View
                       style={[styles.dietIconBox, active && styles.dietIconBoxActive]}
@@ -531,6 +558,65 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   </Pressable>
                 );
               })}
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>
+                  Opciones de dieta adicionales (opcional)
+                </Text>
+                {dietOptions.length > 0 ? (
+                  <View style={styles.countBadge}>
+                    <Text style={styles.countBadgeText}>
+                      {dietOptions.length}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={styles.cardSubtitle}>
+                Combina restricciones o preferencias extra para afinar tus recetas.
+              </Text>
+              <View style={styles.chipsWrap}>
+                {DIET_EXTRA_OPTIONS.map((opt) => {
+                  const selected = dietOptions.includes(opt.id);
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() =>
+                        toggleItem(dietOptions, setDietOptions, opt.id)
+                      }
+                      style={[
+                        styles.filterChip,
+                        selected && styles.filterChipActive,
+                      ]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                    >
+                      <Ionicons
+                        name={
+                          (selected
+                            ? 'checkmark'
+                            : opt.icon) as keyof typeof Ionicons.glyphMap
+                        }
+                        size={15}
+                        color={
+                          selected
+                            ? colors.onSecondaryContainer
+                            : colors.onSurfaceVariant
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          selected && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           </View>
         ) : null}
@@ -991,6 +1077,32 @@ const styles = StyleSheet.create({
   sectionLead: {
     ...typography.titleMedium,
     color: colors.onSurface,
+  },
+  stepLeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  stepLeadFlex: {
+    flex: 1,
+  },
+  countBadge: {
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   card: {
     backgroundColor: colors.surfaceContainerLowest,

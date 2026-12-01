@@ -184,6 +184,8 @@ export interface NutritionSummary {
 export interface PlanRequest {
   people: number;
   diet_type: DietType;
+  diet_types?: DietType[];
+  diet_options?: string[];
   goal: NutritionGoal;
   disliked_ingredients: string[];
   allergies: string[];
@@ -194,6 +196,8 @@ export interface PlanRequest {
   include_snacks: boolean;
   pantry_items: string[];
   use_ai_recipes: boolean;
+  exclude_recipe_ids?: string[];
+  variation_seed?: number;
 }
 
 export interface PlanResponse {

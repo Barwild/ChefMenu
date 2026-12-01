@@ -61,6 +61,22 @@ export const DIET_OPTIONS: DietOption[] = [
   },
 ];
 
+export interface DietExtraOption {
+  id: string;
+  label: string;
+  icon: string;
+}
+
+export const DIET_EXTRA_OPTIONS: DietExtraOption[] = [
+  { id: 'sin_gluten', label: 'Sin gluten', icon: 'ban-outline' },
+  { id: 'sin_lactosa', label: 'Sin lactosa', icon: 'water-outline' },
+  { id: 'alta_proteina', label: 'Extra proteína', icon: 'barbell-outline' },
+  { id: 'rapido', label: 'Recetas rápidas (≤15 min)', icon: 'flash-outline' },
+  { id: 'economico', label: 'Máximo ahorro', icon: 'wallet-outline' },
+  { id: 'bajo_carbohidratos', label: 'Bajo en carbohidratos', icon: 'flame-outline' },
+  { id: 'batch_cooking', label: 'Ideal para táper', icon: 'cube-outline' },
+];
+
 export interface GoalOption {
   id: NutritionGoal;
   label: string;

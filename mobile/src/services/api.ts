@@ -300,6 +300,13 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  newWeek: (planId: string): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(
+      `/api/v1/plans/${encodeURIComponent(planId)}/new-week`,
+      { method: 'POST' },
+      30000
+    ),
+
   getSettings: (): Promise<RuntimeSettings> =>
     fetchJson<RuntimeSettings>('/api/v1/settings'),
 
