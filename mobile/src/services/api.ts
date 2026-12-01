@@ -17,6 +17,8 @@ import {
   UpdateSettingsRequest,
 } from '../types/api';
 
+export const PRODUCTION_API_BASE_URL = 'https://chefmenu-irlanda.vercel.app';
+
 function resolveDefaultApiBaseUrl(): string {
   const envUrl =
     typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL
@@ -35,8 +37,10 @@ function resolveDefaultApiBaseUrl(): string {
     if (port === '8000') {
       return origin.replace(/\/+$/, '');
     }
+    return 'http://localhost:8000';
   }
-  return 'http://localhost:8000';
+  // Native Android / iOS builds connect directly to the live Vercel server
+  return PRODUCTION_API_BASE_URL;
 }
 
 export const DEFAULT_API_BASE_URL = resolveDefaultApiBaseUrl();

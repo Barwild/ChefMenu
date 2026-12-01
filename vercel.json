@@ -1,23 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd mobile && npm install --no-audit --no-fund --legacy-peer-deps && npx expo export --platform web && cp public/manifest.json dist/manifest.json",
-  "outputDirectory": "mobile/dist",
+  "buildCommand": "cd mobile && npm install --no-audit --no-fund --legacy-peer-deps && npx expo export --platform web && rm -rf ../public && mkdir -p ../public && cp -r dist/* ../public/ && cp public/manifest.json ../public/manifest.json",
   "functions": {
     "api/index.py": {
       "maxDuration": 30,
       "includeFiles": "backend/**"
     }
   },
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
-    },
-    {
-      "source": "/((?!_expo|assets|manifest\\.json|favicon\\.ico|api).*)",
-      "destination": "/index.html"
-    }
-  ],
   "headers": [
     {
       "source": "/manifest.json",
