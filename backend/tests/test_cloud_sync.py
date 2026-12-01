@@ -386,7 +386,8 @@ def test_vercel_json_weekly_schedule_config() -> None:
     assert "buildCommand" in vercel_cfg
     assert "cp -r public/* ../public/" in vercel_cfg["buildCommand"]
     assert "api/index.py" in vercel_cfg["functions"]
-    assert vercel_cfg["headers"][0]["source"] == "/manifest.json"
+    assert any(h["source"] == "/manifest.json" for h in vercel_cfg["headers"])
+    assert any(h["source"] == "/" for h in vercel_cfg["headers"])
 
     schedule = vercel_cfg["schedules"]["weekly-ireland-prices"]
     assert schedule == {

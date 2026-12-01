@@ -91,7 +91,15 @@ def favicon() -> Any:
 def root() -> Any:
     web_dist = _find_web_dist()
     if web_dist is not None and (web_dist / "index.html").is_file():
-        return FileResponse(str(web_dist / "index.html"), media_type="text/html")
+        return FileResponse(
+            str(web_dist / "index.html"),
+            media_type="text/html",
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )
     return {
         "service": "ChefMenu Ireland API",
         "version": API_VERSION,
