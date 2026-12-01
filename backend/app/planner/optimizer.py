@@ -157,10 +157,37 @@ _GOAL_LABELS_ES: dict[str, str] = {
 }
 
 
+_OPT_LABELS_ES: dict[str, str] = {
+    "sin_gluten": "Sin gluten",
+    "sin_lactosa": "Sin lactosa",
+    "alta_proteina": "Extra proteína",
+    "rapido": "Recetas rápidas (≤15 min)",
+    "economico": "Máximo ahorro",
+    "bajo_carbohidratos": "Bajo en carbohidratos",
+    "batch_cooking": "Ideal para táper",
+}
+
+
 def effective_goals(request: PlanRequest) -> list[str]:
     """Resolve active nutrition goals from goals (multi-select) or fallback goal."""
     raw = list(request.goals) if request.goals else [request.goal]
     return list(dict.fromkeys(raw))
+
+
+def _matches_diet_option(recipe: RecipeDef, opt: str) -> bool:
+    if opt == "rapido":
+        return recipe.prep_minutes <= 15 or "rapido" in recipe.tags
+    if opt == "economico":
+        return "economico" in recipe.tags
+    if opt == "batch_cooking":
+        return any(t in recipe.tags for t in ("meal_prep", "para_llevar", "batch_cooking", "saciante"))
+    if opt == "bajo_carbohidratos":
+        return "keto" in recipe.diets or recipe.carbs_g <= 28
+    if opt == "alta_proteina":
+        return "alta_proteina" in recipe.diets or recipe.protein_g >= 24
+    if opt in _VALID_DIET_TYPES:
+        return opt in recipe.diets
+    return True
 
 
 def filter_recipes_for_slot(
@@ -169,9 +196,10 @@ def filter_recipes_for_slot(
     excluded_ing_ids: set[str],
     excluded_allergens: set[str],
 ) -> list[RecipeDef]:
-    """Return strictly safe recipes matching slot, active diets, dislikes, and allergies."""
+    """Return strictly safe recipes matching slot, active diets, diet_options, dislikes, and allergies."""
     active_diets = effective_diet_types(request)
     hard_diets = [d for d in active_diets if d in _HARD_RESTRICTION_DIETS]
+    extra_opts = [o for o in request.diet_options if o not in _VALID_DIET_TYPES]
 
     def _passes_hard_exclusions(recipe: RecipeDef) -> bool:
         if recipe.slot != slot:
@@ -192,19 +220,34 @@ def filter_recipes_for_slot(
 
     tier1 = [r for r in safe_recipes if all(d in r.diets for d in active_diets)]
     if len(tier1) >= 3:
-        return tier1
+        base_pool = tier1
+    else:
+        tier2 = [
+            r
+            for r in safe_recipes
+            if all(d in r.diets for d in hard_diets)
+            and (not active_diets or any(d in r.diets for d in active_diets))
+        ]
+        base_pool = tier2 if tier2 else safe_recipes
 
-    tier2 = [
-        r
-        for r in safe_recipes
-        if all(d in r.diets for d in hard_diets)
-        and (not active_diets or any(d in r.diets for d in active_diets))
-    ]
-    if tier2:
-        return tier2
+    if extra_opts:
+        opt_matched = [r for r in base_pool if all(_matches_diet_option(r, o) for o in extra_opts)]
+        if len(opt_matched) >= 3:
+            return opt_matched
+        # If "rapido" has < 3 strict <=15m dishes in a slot (e.g. lunch), allow <=20m fast dishes
+        if "rapido" in extra_opts and len(opt_matched) < 3:
+            fast_20 = [
+                r
+                for r in base_pool
+                if r.prep_minutes <= 20
+                and all(_matches_diet_option(r, o) for o in extra_opts if o != "rapido")
+            ]
+            if len(fast_20) >= 3:
+                return fast_20
+        if len(opt_matched) >= 2:
+            return opt_matched
 
-    # Tier 3 extreme fallback: still strictly honors dislikes, allergies, and hard ingredient diet_exclusions.
-    return safe_recipes
+    return base_pool
 
 
 def _fast_basket_total(
@@ -423,6 +466,10 @@ def _generate_tips(
         tips.append(
             f"Mix saludable ({goal_names}): menú equilibrado a ~{avg_kcal} kcal/día combinando tus objetivos."
         )
+
+    if request.diet_options:
+        opt_names = " · ".join(_OPT_LABELS_ES.get(o, o) for o in request.diet_options)
+        tips.append(f"Preferencias aplicadas en tu menú: {opt_names}.")
 
     if request.budget_period == "monthly":
         tips.append(
@@ -863,19 +910,27 @@ class DietPlannerService:
                     if "alta_proteina" in active_diets and "ganar_musculo" not in active_goals:
                         score += 0.025 * cand.protein_g
 
-                    # Diet-options scoring
-                    if "rapido" in diet_opts and (cand.prep_minutes <= 15 or "rapido" in cand.tags):
-                        score += 0.85
+                    # Diet-options scoring (strong preference even if fallback pool was needed)
+                    if "rapido" in diet_opts:
+                        if cand.prep_minutes <= 15 or "rapido" in cand.tags:
+                            score += 3.2
+                        elif cand.prep_minutes <= 20:
+                            score += 1.4
+                        else:
+                            score -= 2.2
                     if "economico" in diet_opts and "economico" in cand.tags:
-                        score += 0.75
+                        score += 2.2
                     if "batch_cooking" in diet_opts and any(
-                        t in cand.tags for t in ("batch_cooking", "saciante", "legumbres")
+                        t in cand.tags for t in ("meal_prep", "para_llevar", "batch_cooking", "saciante")
                     ):
-                        score += 0.45
+                        score += 2.4
                     if "alta_proteina" in active_diets or "alta_proteina" in diet_opts:
-                        score += 0.6 * (cand.protein_g / 35.0)
+                        score += 0.9 * (cand.protein_g / 35.0)
                     if "bajo_carbohidratos" in diet_opts:
-                        score -= 0.5 * (cand.carbs_g / 60.0)
+                        if "keto" in cand.diets or cand.carbs_g <= 28:
+                            score += 2.4
+                        else:
+                            score -= 1.2 * (cand.carbs_g / 50.0)
 
                     # Exclude recipes from previous week(s) when regenerating
                     if rid in exclude_recipe_ids:

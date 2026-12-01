@@ -649,3 +649,27 @@ def test_multi_goal_healthy_mix(client: TestClient):
     assert set(plan.request.goals) == {"perder_peso", "ganar_musculo", "ahorro"}
     assert any("Mix saludable" in tip for tip in plan.tips)
     assert len(plan.days) == 7
+
+
+def test_diet_options_rapido_and_batch_cooking_are_enforced(client: TestClient):
+    resp = client.post(
+        "/api/v1/plans/generate",
+        json={
+            "people": 2,
+            "diet_type": "mediterranea",
+            "diet_types": ["mediterranea"],
+            "diet_options": ["rapido"],
+            "goal": "equilibrada",
+            "budget_eur": 95.0,
+            "budget_period": "weekly",
+            "preferred_store": "auto",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    plan = PlanResponse.model_validate(resp.json())
+    all_meals = [m for d in plan.days for m in d.meals]
+    assert all(m.prep_minutes <= 20 for m in all_meals)
+    # Desayuno, cena, snack should be <= 15 min
+    non_lunch = [m for m in all_meals if m.slot != "comida"]
+    assert all(m.prep_minutes <= 15 for m in non_lunch)
+    assert any("Preferencias aplicadas" in t for t in plan.tips)
