@@ -1,0 +1,929 @@
+"""Deterministic diet planner, budget optimizer, and plan persistence for ChefMenu Ireland."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sqlite3
+import uuid
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from app.catalog_ids import INGREDIENTS_BY_ID
+from app.planner.recipes import (
+    DAY_NAMES_ES,
+    RECIPES,
+    RECIPES_BY_ID,
+    SLOT_LABELS,
+    RecipeDef,
+)
+from app.planner.shopping import (
+    ALL_STORE_IDS,
+    build_store_comparison,
+    compute_recipe_cost_eur,
+    effective_pack_price,
+    format_meal_measure,
+    normalize_text,
+    resolve_ingredient_ids,
+)
+from app.schemas import (
+    MealIngredient,
+    MealSlot,
+    NutritionSummary,
+    PlanRequest,
+    PlanResponse,
+    PlannedDay,
+    PlannedMeal,
+    StoreComparisonItem,
+    StoreId,
+    StoreProductPrice,
+)
+
+_ALLERGY_ALIASES: dict[str, tuple[str, ...]] = {
+    "frutos secos": ("frutos_secos",),
+    "frutos_secos": ("frutos_secos",),
+    "nuts": ("frutos_secos",),
+    "tree nuts": ("frutos_secos",),
+    "cacahuete": ("cacahuete",),
+    "cacahuetes": ("cacahuete",),
+    "peanut": ("cacahuete",),
+    "peanuts": ("cacahuete",),
+    "lactosa": ("lactosa",),
+    "lacteos": ("lactosa",),
+    "leche": ("lactosa",),
+    "dairy": ("lactosa",),
+    "milk": ("lactosa",),
+    "gluten": ("gluten",),
+    "trigo": ("gluten",),
+    "wheat": ("gluten",),
+    "huevo": ("huevo",),
+    "huevos": ("huevo",),
+    "egg": ("huevo",),
+    "eggs": ("huevo",),
+    "pescado": ("pescado",),
+    "fish": ("pescado",),
+    "marisco": ("marisco",),
+    "mariscos": ("marisco",),
+    "crustaceos": ("marisco",),
+    "shellfish": ("marisco",),
+    "soja": ("soja",),
+    "soy": ("soja",),
+    "sesamo": ("sesamo",),
+    "sesame": ("sesamo",),
+}
+
+_GOAL_DAILY_KCAL: dict[str, int] = {
+    "ahorro": 1950,
+    "equilibrada": 2050,
+    "perder_peso": 1620,
+    "ganar_musculo": 2480,
+}
+
+_SLOT_KCAL_SHARE: dict[MealSlot, float] = {
+    "desayuno": 0.22,
+    "comida": 0.35,
+    "cena": 0.28,
+    "snack": 0.15,
+}
+
+
+def resolve_allergies(allergies: list[str]) -> tuple[set[str], set[str]]:
+    """Return (canonical_allergen_tags, extra_excluded_ingredient_ids)."""
+    allergen_tags: set[str] = set()
+    extra_ing_ids: set[str] = set()
+    for raw in allergies:
+        norm = normalize_text(raw)
+        if not norm:
+            continue
+        space_norm = norm.replace("_", " ")
+        if norm in _ALLERGY_ALIASES:
+            allergen_tags.update(_ALLERGY_ALIASES[norm])
+        elif space_norm in _ALLERGY_ALIASES:
+            allergen_tags.update(_ALLERGY_ALIASES[space_norm])
+        else:
+            allergen_tags.add(norm.replace(" ", "_"))
+            extra_ing_ids.update(resolve_ingredient_ids([raw]))
+    return allergen_tags, extra_ing_ids
+
+
+def active_slots_for_request(request: PlanRequest) -> list[MealSlot]:
+    """Resolve daily meal slots from meals_per_day and include_snacks."""
+    if request.meals_per_day == 2:
+        slots: list[MealSlot] = ["comida", "cena"]
+        if request.include_snacks:
+            slots.append("snack")
+        return slots
+    if request.meals_per_day == 3:
+        slots = ["desayuno", "comida", "cena"]
+        if request.include_snacks:
+            slots.append("snack")
+        return slots
+    return ["desayuno", "comida", "cena", "snack"]
+
+
+def filter_recipes_for_slot(
+    slot: MealSlot,
+    request: PlanRequest,
+    excluded_ing_ids: set[str],
+    excluded_allergens: set[str],
+) -> list[RecipeDef]:
+    """Return strictly safe recipes matching slot, diet, dislikes, and allergies."""
+
+    def _is_safe(recipe: RecipeDef, require_diet_tag: bool) -> bool:
+        if recipe.slot != slot:
+            return False
+        if require_diet_tag and request.diet_type not in recipe.diets:
+            return False
+        for ing in recipe.ingredients:
+            if ing.ingredient_id in excluded_ing_ids:
+                return False
+            meta = INGREDIENTS_BY_ID[ing.ingredient_id]
+            if request.diet_type in meta.diet_exclusions:
+                return False
+            if excluded_allergens.intersection(meta.allergens):
+                return False
+        return True
+
+    strict = [r for r in RECIPES if _is_safe(r, require_diet_tag=True)]
+    if strict:
+        return strict
+    # Fallback only if user excluded an extreme combination: still strictly honors
+    # dislikes, allergies, and hard ingredient diet_exclusions.
+    return [r for r in RECIPES if _is_safe(r, require_diet_tag=False)]
+
+
+def _fast_basket_total(
+    grid: list[list[RecipeDef]],
+    people: int,
+    store_prices: dict[str, StoreProductPrice],
+    pantry_ids: set[str],
+) -> tuple[float, dict[str, float]]:
+    """Fast pack-rounded basket total (excluding pantry) for local search optimization."""
+    totals: dict[str, float] = {}
+    for day_recipes in grid:
+        for recipe in day_recipes:
+            for ing in recipe.ingredients:
+                if ing.ingredient_id in pantry_ids:
+                    continue
+                totals[ing.ingredient_id] = totals.get(ing.ingredient_id, 0.0) + (ing.amount * people)
+
+    basket_total = 0.0
+    for ing_id, needed in totals.items():
+        price = store_prices.get(ing_id)
+        if price is None or price.pack_size <= 0:
+            continue
+        packs = max(1, math.ceil((needed - 1e-9) / price.pack_size))
+        basket_total += packs * effective_pack_price(price)
+    return round(basket_total, 2), totals
+
+
+def _build_planned_meal(
+    recipe: RecipeDef,
+    people: int,
+    store_prices: dict[str, StoreProductPrice],
+) -> PlannedMeal:
+    ingredients: list[MealIngredient] = []
+    for ing in recipe.ingredients:
+        meta = INGREDIENTS_BY_ID[ing.ingredient_id]
+        scaled_amount = round(ing.amount * people, 2)
+        ingredients.append(
+            MealIngredient(
+                ingredient_id=ing.ingredient_id,
+                name=meta.name_es,
+                amount=scaled_amount,
+                unit=ing.unit,
+                display_measure=format_meal_measure(scaled_amount, ing.unit),
+            )
+        )
+    est_cost = compute_recipe_cost_eur(recipe, people, store_prices)
+    return PlannedMeal(
+        slot=recipe.slot,
+        slot_label=SLOT_LABELS[recipe.slot],
+        recipe_id=recipe.recipe_id,
+        title=recipe.title,
+        prep_minutes=recipe.prep_minutes,
+        servings=people,
+        estimated_cost_eur=est_cost,
+        kcal_per_serving=recipe.kcal_per_serving,
+        protein_g=recipe.protein_g,
+        carbs_g=recipe.carbs_g,
+        fat_g=recipe.fat_g,
+        tags=list(recipe.tags),
+        ingredients=ingredients,
+        steps=list(recipe.steps),
+    )
+
+
+def _build_days_from_grid(
+    grid: list[list[RecipeDef]],
+    people: int,
+    store_prices: dict[str, StoreProductPrice],
+) -> list[PlannedDay]:
+    days: list[PlannedDay] = []
+    for day_idx, day_recipes in enumerate(grid):
+        meals = [_build_planned_meal(r, people, store_prices) for r in day_recipes]
+        day_cost = round(sum(m.estimated_cost_eur for m in meals), 2)
+        day_kcal = sum(m.kcal_per_serving for m in meals)
+        days.append(
+            PlannedDay(
+                day_number=day_idx + 1,
+                day_name=DAY_NAMES_ES[day_idx % 7],
+                week_number=(day_idx // 7) + 1,
+                total_cost_eur=day_cost,
+                kcal_per_person=day_kcal,
+                meals=meals,
+            )
+        )
+    return days
+
+
+def _reprice_days(
+    days: list[PlannedDay],
+    people: int,
+    store_prices: dict[str, StoreProductPrice],
+) -> list[PlannedDay]:
+    updated: list[PlannedDay] = []
+    for day in days:
+        new_meals: list[PlannedMeal] = []
+        for meal in day.meals:
+            recipe = RECIPES_BY_ID.get(meal.recipe_id)
+            if recipe is not None:
+                cost = compute_recipe_cost_eur(recipe, people, store_prices)
+            else:
+                cost = meal.estimated_cost_eur
+            new_meals.append(meal.model_copy(update={"estimated_cost_eur": cost}))
+        updated.append(
+            day.model_copy(
+                update={
+                    "meals": new_meals,
+                    "total_cost_eur": round(sum(m.estimated_cost_eur for m in new_meals), 2),
+                }
+            )
+        )
+    return updated
+
+
+def _compute_nutrition_summary(days: list[PlannedDay]) -> NutritionSummary:
+    n = max(1, len(days))
+    total_kcal = sum(m.kcal_per_serving for d in days for m in d.meals)
+    total_p = sum(m.protein_g for d in days for m in d.meals)
+    total_c = sum(m.carbs_g for d in days for m in d.meals)
+    total_f = sum(m.fat_g for d in days for m in d.meals)
+    return NutritionSummary(
+        avg_kcal_per_person_day=round(total_kcal / n),
+        avg_protein_g=round(total_p / n),
+        avg_carbs_g=round(total_c / n),
+        avg_fat_g=round(total_f / n),
+    )
+
+
+def _generate_tips(
+    request: PlanRequest,
+    selected_store: StoreId,
+    selected_store_name: str,
+    estimated_total_eur: float,
+    weekly_equivalent_eur: float,
+    pantry_savings_eur: float,
+    comparison: list[StoreComparisonItem],
+    shopping_items_reused: list[str],
+) -> list[str]:
+    tips: list[str] = []
+
+    selected_comp = next((c for c in comparison if c.store_id == selected_store), comparison[0])
+    cheapest_comp = comparison[0]
+    most_expensive = max(comparison, key=lambda c: c.total_eur)
+
+    if selected_comp.savings_vs_most_expensive_eur >= 0.50:
+        tips.append(
+            f"Comprar en {selected_store_name} ahorra €{selected_comp.savings_vs_most_expensive_eur:.2f} "
+            f"frente a {most_expensive.store_name} para este mismo menú."
+        )
+    elif cheapest_comp.store_id != selected_store:
+        diff = round(selected_comp.total_eur - cheapest_comp.total_eur, 2)
+        if diff >= 0.50:
+            tips.append(
+                f"Si cambias tu lista a {cheapest_comp.store_name} ahorrarías €{diff:.2f} adicionales."
+            )
+
+    if estimated_total_eur <= request.budget_eur:
+        margin = round(request.budget_eur - estimated_total_eur, 2)
+        if margin >= 1.0:
+            tips.append(
+                f"Menú dentro de presupuesto con €{margin:.2f} de margen sobre tu límite de €{request.budget_eur:.2f}."
+            )
+    else:
+        over = round(estimated_total_eur - request.budget_eur, 2)
+        tips.append(
+            f"Tu presupuesto es muy ajustado (€{over:.2f} sobre el objetivo): marca básicos que ya tengas en despensa "
+            f"o elige el objetivo 'Ahorro' para reducir envases."
+        )
+
+    if shopping_items_reused:
+        sample = ", ".join(shopping_items_reused[:4])
+        tips.append(
+            f"Se han reutilizado ingredientes clave ({sample}) en varias recetas para aprovechar mejor cada envase."
+        )
+
+    if pantry_savings_eur >= 0.50:
+        tips.append(
+            f"Has ahorrado €{pantry_savings_eur:.2f} gracias a los ingredientes marcados en tu despensa."
+        )
+
+    # Ireland supermarket loyalty tips
+    dunnes_comp = next((c for c in comparison if c.store_id == "dunnes"), None)
+    if selected_store == "dunnes" and estimated_total_eur >= 50.0:
+        vouchers = int(estimated_total_eur // 50)
+        tips.append(
+            f"Tip Dunnes Stores: con €{estimated_total_eur:.2f} puedes aplicar {vouchers} vale(s) de €10 off €50 "
+            f"y rebajar tu cesta a ~€{estimated_total_eur - (vouchers * 10):.2f}."
+        )
+    elif selected_store == "aldi":
+        tips.append(
+            "Tip Aldi Ireland: aprovecha el Super 6 semanal en frutas y verduras para ahorrar €2–€4 extra en tienda."
+        )
+    elif selected_store == "lidl":
+        tips.append(
+            "Tip Lidl Ireland: activa los cupones semanales de la app Lidl Plus antes de pasar por caja."
+        )
+    elif selected_store == "tesco":
+        tips.append(
+            "Tip Tesco Ireland: escanea tu Tesco Clubcard para aplicar todos los precios promocionales señalados."
+        )
+    elif selected_store == "supervalu":
+        tips.append(
+            "Tip SuperValu: usa tu tarjeta Real Rewards para canjear vales semanales en tu compra."
+        )
+
+    if selected_store != "dunnes" and dunnes_comp is not None and dunnes_comp.total_eur >= 50.0:
+        effective_dunnes = round(dunnes_comp.total_eur - (int(dunnes_comp.total_eur // 50) * 10), 2)
+        if effective_dunnes < estimated_total_eur - 1.0:
+            tips.append(
+                f"Dato ahorro Irlanda: con el vale €10 off €50 de Dunnes Stores, esta cesta podría bajar a ~€{effective_dunnes:.2f}."
+            )
+
+    if request.budget_period == "monthly":
+        tips.append(
+            f"Plan mensual de 28 días: equivale a ~€{weekly_equivalent_eur:.2f}/semana; compra frescos cada semana y secos en formato ahorro."
+        )
+
+    return tips
+
+
+class PlanStore:
+    """SQLite + in-memory store for generated plans and planner LLM settings."""
+
+    def __init__(self, db_path: Path | None = None) -> None:
+        if db_path is None:
+            custom_dir = os.environ.get("CHEFMENU_DATA_DIR")
+            if custom_dir:
+                db_path = Path(custom_dir) / "plans.db"
+            elif os.environ.get("VERCEL"):
+                db_path = Path("/tmp/chefmenu/plans.db")
+            else:
+                backend_dir = Path(__file__).resolve().parents[2]
+                db_path = backend_dir / "data" / "plans.db"
+        self.db_path = db_path
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._mem_plans: dict[str, PlanResponse] = {}
+        self._mem_checklists: dict[str, dict[str, Any]] = {}
+        self._swap_history: dict[tuple[str, int, str], list[str]] = {}
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        return sqlite3.connect(str(self.db_path))
+
+    def _init_db(self) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS plans (
+                    plan_id TEXT PRIMARY KEY,
+                    payload_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS plan_checklists (
+                    plan_id TEXT PRIMARY KEY,
+                    checked_json TEXT NOT NULL,
+                    pantry_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS planner_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+
+    def save_plan(self, plan: PlanResponse) -> None:
+        self._mem_plans[plan.plan_id] = plan
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO plans (plan_id, payload_json, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(plan_id) DO UPDATE SET
+                    payload_json = excluded.payload_json,
+                    updated_at = excluded.updated_at
+                """,
+                (plan.plan_id, plan.model_dump_json(), now),
+            )
+            conn.commit()
+
+    def get_plan(self, plan_id: str) -> PlanResponse | None:
+        cached = self._mem_plans.get(plan_id)
+        if cached is not None:
+            return cached
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM plans WHERE plan_id = ?",
+                (plan_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        plan = PlanResponse.model_validate_json(row[0])
+        self._mem_plans[plan_id] = plan
+        return plan
+
+    def get_checklist(self, plan_id: str) -> dict[str, Any]:
+        cached = self._mem_checklists.get(plan_id)
+        if cached is not None:
+            return cached
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT checked_json, pantry_json, updated_at FROM plan_checklists WHERE plan_id = ?",
+                (plan_id,),
+            ).fetchone()
+        if row is None:
+            return {"checked_ids": [], "pantry_override_ids": [], "updated_at": None}
+        state = {
+            "checked_ids": json.loads(row[0]),
+            "pantry_override_ids": json.loads(row[1]),
+            "updated_at": row[2],
+        }
+        self._mem_checklists[plan_id] = state
+        return state
+
+    def save_checklist(
+        self,
+        plan_id: str,
+        checked_ids: list[str],
+        pantry_override_ids: list[str],
+    ) -> dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        clean_checked = list(dict.fromkeys(checked_ids))
+        clean_pantry = list(dict.fromkeys(pantry_override_ids))
+        state = {
+            "checked_ids": clean_checked,
+            "pantry_override_ids": clean_pantry,
+            "updated_at": now,
+        }
+        self._mem_checklists[plan_id] = state
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO plan_checklists (plan_id, checked_json, pantry_json, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(plan_id) DO UPDATE SET
+                    checked_json = excluded.checked_json,
+                    pantry_json = excluded.pantry_json,
+                    updated_at = excluded.updated_at
+                """,
+                (plan_id, json.dumps(clean_checked), json.dumps(clean_pantry), now),
+            )
+            conn.commit()
+        return state
+
+    def record_swap(self, plan_id: str, day_number: int, slot: str, recipe_id: str) -> list[str]:
+        key = (plan_id, day_number, slot)
+        history = self._swap_history.setdefault(key, [])
+        if recipe_id not in history:
+            history.append(recipe_id)
+        return history
+
+    def get_llm_settings(self) -> dict[str, str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT key, value FROM planner_settings").fetchall()
+        data = dict(rows)
+        return {
+            "llm_provider": data.get("llm_provider", "none"),
+            "llm_api_key": data.get("llm_api_key", ""),
+        }
+
+    def update_llm_settings(
+        self,
+        llm_provider: str | None = None,
+        llm_api_key: str | None = None,
+    ) -> dict[str, str]:
+        updates: dict[str, str] = {}
+        if llm_provider is not None:
+            updates["llm_provider"] = llm_provider
+        if llm_api_key is not None:
+            updates["llm_api_key"] = llm_api_key.strip()
+        if updates:
+            with self._connect() as conn:
+                for k, v in updates.items():
+                    conn.execute(
+                        """
+                        INSERT INTO planner_settings (key, value)
+                        VALUES (?, ?)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                        """,
+                        (k, v),
+                    )
+                conn.commit()
+        return self.get_llm_settings()
+
+
+class DietPlannerService:
+    """Generates, optimizes, stores, and updates meal plans using live Ireland prices."""
+
+    def __init__(self, price_service: Any, store: PlanStore | None = None) -> None:
+        self.price_service = price_service
+        self.store = store or PlanStore()
+
+    def _choose_working_store(self, request: PlanRequest) -> StoreId:
+        if request.preferred_store != "auto":
+            return request.preferred_store
+        # Pick the store with lowest average base catalog price (typically Aldi or Lidl)
+        best_store: StoreId = "aldi"
+        best_avg = float("inf")
+        for sid in ALL_STORE_IDS:
+            pmap = self.price_service.get_store_prices_map(sid)
+            if not pmap:
+                continue
+            avg_price = sum(effective_pack_price(p) for p in pmap.values()) / len(pmap)
+            if avg_price < best_avg:
+                best_avg = avg_price
+                best_store = sid
+        return best_store
+
+    def _assemble_plan_response(
+        self,
+        plan_id: str,
+        created_at: str,
+        request: PlanRequest,
+        days: list[PlannedDay],
+        forced_store: StoreId | None = None,
+        ai_enhanced: bool = False,
+    ) -> PlanResponse:
+        period_days = len(days)
+        comparison, lists_by_store = build_store_comparison(
+            days=days,
+            price_service=self.price_service,
+            pantry_items=request.pantry_items,
+            budget_eur=request.budget_eur,
+        )
+
+        if forced_store is not None:
+            selected_store: StoreId = forced_store
+        elif request.preferred_store == "auto":
+            selected_store = comparison[0].store_id
+        else:
+            selected_store = request.preferred_store
+
+        selected_prices = self.price_service.get_store_prices_map(selected_store)
+        priced_days = _reprice_days(days, request.people, selected_prices)
+        shopping_list = lists_by_store[selected_store]
+
+        estimated_total = shopping_list.total_eur
+        weeks = max(1.0, period_days / 7.0)
+        weekly_equiv = round(estimated_total / weeks, 2)
+        cost_per_person_day = round(estimated_total / max(1, period_days * request.people), 2)
+        within_budget = estimated_total <= request.budget_eur + 1e-6
+        utilization_pct = round((estimated_total / request.budget_eur) * 100.0, 1)
+
+        reused_items = [
+            item.name
+            for aisle in shopping_list.aisles
+            for item in aisle.items
+            if not item.in_pantry and len(item.used_in_meals) >= 2
+        ]
+
+        tips = _generate_tips(
+            request=request,
+            selected_store=selected_store,
+            selected_store_name=shopping_list.store_name,
+            estimated_total_eur=estimated_total,
+            weekly_equivalent_eur=weekly_equiv,
+            pantry_savings_eur=shopping_list.pantry_savings_eur,
+            comparison=comparison,
+            shopping_items_reused=reused_items,
+        )
+
+        return PlanResponse(
+            plan_id=plan_id,
+            created_at=created_at,
+            request=request,
+            selected_store=selected_store,
+            selected_store_name=shopping_list.store_name,
+            period_days=period_days,
+            budget_eur=request.budget_eur,
+            estimated_total_eur=estimated_total,
+            weekly_equivalent_eur=weekly_equiv,
+            cost_per_person_day_eur=cost_per_person_day,
+            within_budget=within_budget,
+            budget_utilization_pct=utilization_pct,
+            nutrition_summary=_compute_nutrition_summary(priced_days),
+            days=priced_days,
+            shopping_list=shopping_list,
+            store_comparison=comparison,
+            tips=tips,
+            ai_enhanced=ai_enhanced,
+        )
+
+    def generate_plan(self, request: PlanRequest) -> PlanResponse:
+        """Generate a deterministic, budget- & preference-optimized weekly or monthly plan."""
+        period_days = 7 if request.budget_period == "weekly" else 28
+        slots = active_slots_for_request(request)
+        excluded_ing_ids = resolve_ingredient_ids(request.disliked_ingredients)
+        excluded_allergens, extra_allergy_ings = resolve_allergies(request.allergies)
+        excluded_ing_ids = excluded_ing_ids | extra_allergy_ings
+        pantry_ids = resolve_ingredient_ids(request.pantry_items)
+
+        candidates_by_slot: dict[MealSlot, list[RecipeDef]] = {}
+        for slot in slots:
+            cands = filter_recipes_for_slot(slot, request, excluded_ing_ids, excluded_allergens)
+            if not cands:
+                raise ValueError(
+                    f"No hay recetas disponibles para '{SLOT_LABELS[slot]}' con tus filtros actuales. "
+                    "Prueba a reducir el número de ingredientes excluidos."
+                )
+            candidates_by_slot[slot] = cands
+
+        working_store = self._choose_working_store(request)
+        store_prices = self.price_service.get_store_prices_map(working_store)
+
+        # Precompute per-recipe proportional costs & non-pantry ingredient sets
+        recipe_cost: dict[str, float] = {}
+        recipe_ings: dict[str, set[str]] = {}
+        for slot in slots:
+            for r in candidates_by_slot[slot]:
+                recipe_cost[r.recipe_id] = compute_recipe_cost_eur(r, request.people, store_prices)
+                recipe_ings[r.recipe_id] = {
+                    i.ingredient_id for i in r.ingredients if i.ingredient_id not in pantry_ids
+                }
+
+        # Normalize slot target kcal for the chosen nutrition goal
+        total_share = sum(_SLOT_KCAL_SHARE[s] for s in slots)
+        daily_kcal_target = _GOAL_DAILY_KCAL.get(request.goal, 2050)
+        slot_kcal_target = {
+            s: daily_kcal_target * (_SLOT_KCAL_SHARE[s] / total_share) for s in slots
+        }
+
+        budget_per_person_day = request.budget_eur / (period_days * request.people)
+        tight_budget = budget_per_person_day < 6.5 or request.goal == "ahorro"
+        very_tight = budget_per_person_day < 4.5
+        cost_weight = 4.2 if very_tight else (2.6 if tight_budget else 1.1)
+        overlap_weight = 1.6 if very_tight else (1.0 if tight_budget else 0.55)
+
+        grid: list[list[RecipeDef]] = []
+        used_ingredients: Counter[str] = Counter()
+        total_recipe_usage: Counter[str] = Counter()
+
+        for day_idx in range(period_days):
+            week_idx = day_idx // 7
+            week_start = week_idx * 7
+            week_usage: Counter[str] = Counter(
+                r.recipe_id for prev_day in grid[week_start:] for r in prev_day
+            )
+            prev_day_recipes = {r.slot: r.recipe_id for r in grid[-1]} if grid else {}
+
+            day_selected: list[RecipeDef] = []
+            for slot in slots:
+                cands = candidates_by_slot[slot]
+                max_slot_cost = max((recipe_cost[r.recipe_id] for r in cands), default=1.0) or 1.0
+                target_kcal = slot_kcal_target[slot]
+
+                best_recipe = cands[0]
+                best_score = -1e9
+
+                for cand in cands:
+                    rid = cand.recipe_id
+                    cost_norm = recipe_cost[rid] / max_slot_cost
+                    score = -cost_weight * cost_norm
+
+                    # Goal nutrition fit
+                    kcal_diff = abs(cand.kcal_per_serving - target_kcal) / max(150.0, target_kcal)
+                    score -= 0.75 * kcal_diff
+
+                    if request.goal == "ganar_musculo" or request.diet_type == "alta_proteina":
+                        score += 0.03 * cand.protein_g
+                    elif request.goal == "perder_peso":
+                        score += 0.02 * cand.protein_g - 0.0015 * cand.kcal_per_serving
+                    elif request.goal == "ahorro" and "economico" in cand.tags:
+                        score += 0.65
+
+                    # Ingredient overlap bonus (rewards sharing packs already in basket)
+                    ings = recipe_ings[rid]
+                    if ings:
+                        shared = sum(1 for ing_id in ings if used_ingredients[ing_id] > 0)
+                        new_ings = len(ings) - shared
+                        score += overlap_weight * (shared / len(ings)) - (0.18 * new_ings if tight_budget else 0.06 * new_ings)
+
+                    # Strict consecutive-day diversity penalty
+                    if prev_day_recipes.get(slot) == rid and len(cands) > 1:
+                        score -= 10.0
+
+                    # Weekly & overall variety penalties (relaxed slightly on very tight budgets)
+                    w_count = week_usage[rid]
+                    if w_count > 0:
+                        score -= (1.3 if very_tight else 2.8) * w_count
+                    score -= 0.25 * total_recipe_usage[rid]
+
+                    # Deterministic subtle tie-breaker based on day + recipe_id
+                    if score > best_score + 1e-9 or (
+                        abs(score - best_score) <= 1e-9 and rid < best_recipe.recipe_id
+                    ):
+                        best_score = score
+                        best_recipe = cand
+
+                day_selected.append(best_recipe)
+                total_recipe_usage[best_recipe.recipe_id] += 1
+                for ing_id in recipe_ings[best_recipe.recipe_id]:
+                    used_ingredients[ing_id] += 1
+
+            grid.append(day_selected)
+
+        # Pack-aware local search refinement if real basket exceeds budget
+        current_total, _ = _fast_basket_total(grid, request.people, store_prices, pantry_ids)
+        if current_total > request.budget_eur + 1e-6:
+            max_iters = 28 if period_days == 7 else 36
+            for _ in range(max_iters):
+                if current_total <= request.budget_eur + 1e-6:
+                    break
+                best_swap: tuple[int, int, RecipeDef, float] | None = None
+                best_new_total = current_total
+
+                # Inspect slots ordered by highest proportional cost first
+                slot_positions = [
+                    (d_idx, s_idx, recipe_cost[grid[d_idx][s_idx].recipe_id])
+                    for d_idx in range(period_days)
+                    for s_idx in range(len(slots))
+                ]
+                slot_positions.sort(key=lambda t: (-t[2], t[0], t[1]))
+
+                # Check top 12 highest-cost positions per pass
+                for d_idx, s_idx, _ in slot_positions[:12]:
+                    slot = slots[s_idx]
+                    cands = candidates_by_slot[slot]
+                    if len(cands) <= 1:
+                        continue
+                    orig = grid[d_idx][s_idx]
+                    prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
+                    next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
+
+                    # Test cheapest 6 alternatives for this slot
+                    cheaper_cands = sorted(cands, key=lambda r: (recipe_cost[r.recipe_id], r.recipe_id))[:6]
+                    for cand in cheaper_cands:
+                        if cand.recipe_id == orig.recipe_id:
+                            continue
+                        if len(cands) > 2 and cand.recipe_id in (prev_rid, next_rid):
+                            continue
+                        grid[d_idx][s_idx] = cand
+                        cand_total, _ = _fast_basket_total(grid, request.people, store_prices, pantry_ids)
+                        if cand_total < best_new_total - 0.01:
+                            best_new_total = cand_total
+                            best_swap = (d_idx, s_idx, cand, cand_total)
+                    grid[d_idx][s_idx] = orig
+
+                if best_swap is None:
+                    break
+                d_idx, s_idx, chosen, new_total = best_swap
+                grid[d_idx][s_idx] = chosen
+                current_total = new_total
+
+        days = _build_days_from_grid(grid, request.people, store_prices)
+        plan_id = str(uuid.uuid4())
+        created_at = datetime.now(timezone.utc).isoformat()
+        plan = self._assemble_plan_response(
+            plan_id=plan_id,
+            created_at=created_at,
+            request=request,
+            days=days,
+            forced_store=None,
+            ai_enhanced=False,
+        )
+        self.store.save_plan(plan)
+        return plan
+
+    def switch_store(self, plan_id: str, store_id: StoreId) -> PlanResponse:
+        """Recalculate all shopping list costs & meal costs for another Irish supermarket."""
+        existing = self.store.get_plan(plan_id)
+        if existing is None:
+            raise KeyError(f"Plan '{plan_id}' no encontrado")
+
+        updated = self._assemble_plan_response(
+            plan_id=existing.plan_id,
+            created_at=existing.created_at,
+            request=existing.request,
+            days=existing.days,
+            forced_store=store_id,
+            ai_enhanced=existing.ai_enhanced,
+        )
+        self.store.save_plan(updated)
+        return updated
+
+    def swap_meal(self, plan_id: str, day_number: int, slot: MealSlot) -> PlanResponse:
+        """Replace one meal slot with another valid recipe and recalculate everything."""
+        existing = self.store.get_plan(plan_id)
+        if existing is None:
+            raise KeyError(f"Plan '{plan_id}' no encontrado")
+
+        day_idx = day_number - 1
+        if day_idx < 0 or day_idx >= len(existing.days):
+            raise ValueError(f"Día {day_number} fuera de rango para este plan ({len(existing.days)} días)")
+
+        target_day = existing.days[day_idx]
+        meal_idx = next((i for i, m in enumerate(target_day.meals) if m.slot == slot), None)
+        if meal_idx is None:
+            raise ValueError(f"El plan no incluye el turno '{slot}' en el día {day_number}")
+
+        current_meal = target_day.meals[meal_idx]
+        excluded_ing_ids = resolve_ingredient_ids(existing.request.disliked_ingredients)
+        excluded_allergens, extra_allergy_ings = resolve_allergies(existing.request.allergies)
+        excluded_ing_ids = excluded_ing_ids | extra_allergy_ings
+
+        candidates = filter_recipes_for_slot(slot, existing.request, excluded_ing_ids, excluded_allergens)
+        alternatives = [r for r in candidates if r.recipe_id != current_meal.recipe_id]
+        if not alternatives:
+            raise ValueError(
+                f"No hay otra receta alternativa disponible para '{SLOT_LABELS[slot]}' con tus restricciones actuales."
+            )
+
+        history = self.store.record_swap(plan_id, day_number, slot, current_meal.recipe_id)
+        fresh_alts = [r for r in alternatives if r.recipe_id not in history]
+        pool = fresh_alts if fresh_alts else alternatives
+
+        # Prefer alternatives not used on adjacent days and sharing current basket ingredients
+        adjacent_ids: set[str] = set()
+        if day_idx > 0:
+            for m in existing.days[day_idx - 1].meals:
+                if m.slot == slot:
+                    adjacent_ids.add(m.recipe_id)
+        if day_idx + 1 < len(existing.days):
+            for m in existing.days[day_idx + 1].meals:
+                if m.slot == slot:
+                    adjacent_ids.add(m.recipe_id)
+
+        store_prices = self.price_service.get_store_prices_map(existing.selected_store)
+        existing_ings = {
+            ing.ingredient_id
+            for d in existing.days
+            for m in d.meals
+            for ing in m.ingredients
+        }
+
+        def _alt_rank(r: RecipeDef) -> tuple[int, float, str]:
+            adj_pen = 1 if r.recipe_id in adjacent_ids else 0
+            cost = compute_recipe_cost_eur(r, existing.request.people, store_prices)
+            overlap = sum(1 for i in r.ingredients if i.ingredient_id in existing_ings)
+            return (adj_pen, cost - (0.15 * overlap), r.recipe_id)
+
+        pool.sort(key=_alt_rank)
+        chosen = pool[0]
+        self.store.record_swap(plan_id, day_number, slot, chosen.recipe_id)
+
+        new_meal = _build_planned_meal(chosen, existing.request.people, store_prices)
+        new_days = list(existing.days)
+        new_meals = list(target_day.meals)
+        new_meals[meal_idx] = new_meal
+        new_days[day_idx] = target_day.model_copy(
+            update={
+                "meals": new_meals,
+                "total_cost_eur": round(sum(m.estimated_cost_eur for m in new_meals), 2),
+                "kcal_per_person": sum(m.kcal_per_serving for m in new_meals),
+            }
+        )
+
+        updated = self._assemble_plan_response(
+            plan_id=existing.plan_id,
+            created_at=existing.created_at,
+            request=existing.request,
+            days=new_days,
+            forced_store=existing.selected_store,
+            ai_enhanced=existing.ai_enhanced,
+        )
+        self.store.save_plan(updated)
+        return updated
+
+
+_planner_singleton: DietPlannerService | None = None
+
+
+def get_planner_service(price_service: Any) -> DietPlannerService:
+    global _planner_singleton
+    if _planner_singleton is None:
+        _planner_singleton = DietPlannerService(price_service=price_service)
+    return _planner_singleton

@@ -1,0 +1,199 @@
+"""FastAPI v1 routes for ChefMenu Ireland."""
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import APIRouter, Body, HTTPException, Query
+
+from app.planner.ai_enhancer import enhance_plan_with_ai
+from app.planner.optimizer import get_planner_service
+from app.prices.service import get_price_service
+from app.schemas import (
+    ChecklistState,
+    HealthResponse,
+    IngredientMeta,
+    PlanRequest,
+    PlanResponse,
+    RefreshReport,
+    RefreshRequest,
+    RuntimeSettings,
+    StoreId,
+    StoreInfo,
+    StoreProductPrice,
+    SwapMealRequest,
+    SwitchStoreRequest,
+    UpdateSettingsRequest,
+)
+
+API_VERSION = "1.0.0"
+
+router = APIRouter(prefix="/api/v1", tags=["ChefMenu Ireland"])
+
+
+def _planner():
+    price_service = get_price_service()
+    planner = get_planner_service(price_service)
+    planner.price_service = price_service
+    return planner
+
+
+@router.get("/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    price_service = get_price_service()
+    planner = _planner()
+    meta = price_service.get_health_meta()
+    llm = planner.store.get_llm_settings()
+    ai_enabled = llm["llm_provider"] in ("gemini", "openai") and bool(llm["llm_api_key"])
+    return HealthResponse(
+        status="ok",
+        version=API_VERSION,
+        stores=meta["stores"],
+        price_source_mode=meta["price_source_mode"],
+        ai_enhancer_enabled=ai_enabled,
+        last_price_refresh=meta.get("last_price_refresh"),
+    )
+
+
+@router.get("/stores", response_model=list[StoreInfo])
+def list_stores() -> list[StoreInfo]:
+    return get_price_service().get_stores()
+
+
+@router.get("/prices", response_model=list[StoreProductPrice])
+def list_prices(
+    store: Optional[StoreId] = Query(default=None, description="Irish supermarket ID"),
+    q: Optional[str] = Query(default=None, description="Search query in ES or EN"),
+    category: Optional[str] = Query(default=None, description="Aisle/category ID or name"),
+) -> list[StoreProductPrice]:
+    try:
+        return get_price_service().get_all_prices(
+            store_id=store,
+            query=q,
+            category=category,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/prices/refresh", response_model=RefreshReport)
+def refresh_prices(
+    payload: Optional[RefreshRequest] = Body(default=None),
+) -> RefreshReport:
+    req = payload or RefreshRequest()
+    try:
+        return get_price_service().refresh_prices(
+            stores=list(req.stores) if req.stores else None,
+            force=req.force,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/plans/generate", response_model=PlanResponse)
+async def generate_plan(request: PlanRequest) -> PlanResponse:
+    planner = _planner()
+    try:
+        plan = planner.generate_plan(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if request.use_ai_recipes:
+        llm = planner.store.get_llm_settings()
+        enhanced = await enhance_plan_with_ai(
+            plan=plan,
+            provider=llm["llm_provider"],
+            api_key=llm["llm_api_key"],
+        )
+        if enhanced.ai_enhanced:
+            planner.store.save_plan(enhanced)
+            plan = enhanced
+
+    return plan
+
+
+@router.get("/plans/{plan_id}", response_model=PlanResponse)
+def get_plan(plan_id: str) -> PlanResponse:
+    planner = _planner()
+    plan = planner.store.get_plan(plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail=f"Plan '{plan_id}' no encontrado")
+    return plan
+
+
+@router.get("/plans/{plan_id}/checklist", response_model=ChecklistState)
+def get_plan_checklist(plan_id: str) -> ChecklistState:
+    planner = _planner()
+    state = planner.store.get_checklist(plan_id)
+    return ChecklistState(**state)
+
+
+@router.put("/plans/{plan_id}/checklist", response_model=ChecklistState)
+def update_plan_checklist(plan_id: str, payload: ChecklistState) -> ChecklistState:
+    planner = _planner()
+    state = planner.store.save_checklist(
+        plan_id=plan_id,
+        checked_ids=payload.checked_ids,
+        pantry_override_ids=payload.pantry_override_ids,
+    )
+    return ChecklistState(**state)
+
+
+@router.post("/plans/{plan_id}/switch-store", response_model=PlanResponse)
+def switch_plan_store(plan_id: str, payload: SwitchStoreRequest) -> PlanResponse:
+    planner = _planner()
+    try:
+        return planner.switch_store(plan_id=plan_id, store_id=payload.store_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/plans/{plan_id}/swap-meal", response_model=PlanResponse)
+def swap_plan_meal(plan_id: str, payload: SwapMealRequest) -> PlanResponse:
+    planner = _planner()
+    try:
+        return planner.swap_meal(
+            plan_id=plan_id,
+            day_number=payload.day_number,
+            slot=payload.slot,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/ingredients", response_model=list[IngredientMeta])
+def list_ingredients() -> list[IngredientMeta]:
+    return get_price_service().get_ingredient_catalog()
+
+
+@router.get("/settings", response_model=RuntimeSettings)
+def get_settings() -> RuntimeSettings:
+    price_settings = get_price_service().get_runtime_settings()
+    llm = _planner().store.get_llm_settings()
+    provider = llm["llm_provider"] if llm["llm_provider"] in ("none", "gemini", "openai") else "none"
+    return RuntimeSettings(
+        live_scraping_enabled=price_settings["live_scraping_enabled"],
+        apify_token_configured=price_settings["apify_token_configured"],
+        basketwatch_key_configured=price_settings["basketwatch_key_configured"],
+        llm_provider=provider,  # type: ignore[arg-type]
+        llm_key_configured=bool(llm["llm_api_key"]),
+    )
+
+
+@router.put("/settings", response_model=RuntimeSettings)
+def update_settings(payload: UpdateSettingsRequest) -> RuntimeSettings:
+    price_service = get_price_service()
+    price_service.configure_external_provider(
+        apify_token=payload.apify_token,
+        basketwatch_api_key=payload.basketwatch_api_key,
+        live_scraping_enabled=payload.live_scraping_enabled,
+    )
+    planner = _planner()
+    planner.store.update_llm_settings(
+        llm_provider=payload.llm_provider,
+        llm_api_key=payload.llm_api_key,
+    )
+    return get_settings()

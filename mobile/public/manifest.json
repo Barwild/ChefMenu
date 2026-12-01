@@ -1,0 +1,11 @@
+{
+  "name": "ChefMenu Irlanda",
+  "short_name": "ChefMenu",
+  "description": "Dietas personalizadas y lista de la compra con precios de supermercados de Irlanda",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F5F0",
+  "theme_color": "#0F766E",
+  "orientation": "portrait-primary",
+  "lang": "es"
+}

@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "ChefMenu Irlanda",
+    "slug": "chefmenu-ireland",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F6F5F0",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ie.chefmenu.app"
+    },
+    "android": {
+      "package": "ie.chefmenu.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F766E"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "ChefMenu Irlanda — Dietas y Lista de Compra",
+      "shortName": "ChefMenu IE",
+      "themeColor": "#0F766E",
+      "backgroundColor": "#F6F5F0"
+    }
+  }
+}

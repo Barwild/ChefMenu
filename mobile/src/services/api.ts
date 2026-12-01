@@ -1,0 +1,330 @@
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  ChecklistState,
+  HealthResponse,
+  IngredientMeta,
+  PlanRequest,
+  PlanResponse,
+  RefreshReport,
+  RefreshRequest,
+  RuntimeSettings,
+  StoreId,
+  StoreInfo,
+  StoreProductPrice,
+  SwapMealRequest,
+  SwitchStoreRequest,
+  UpdateSettingsRequest,
+} from '../types/api';
+
+function resolveDefaultApiBaseUrl(): string {
+  const envUrl =
+    typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL
+      ? process.env.EXPO_PUBLIC_API_URL.trim().replace(/\/+$/, '')
+      : '';
+  if (envUrl) return envUrl;
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const { hostname, port, origin } = window.location;
+    const isLocal =
+      hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+    if (!isLocal) {
+      // Deployed (e.g. Vercel): API is served on the same origin under /api/v1
+      return origin.replace(/\/+$/, '');
+    }
+    if (port === '8000') {
+      return origin.replace(/\/+$/, '');
+    }
+  }
+  return 'http://localhost:8000';
+}
+
+export const DEFAULT_API_BASE_URL = resolveDefaultApiBaseUrl();
+const REQUEST_TIMEOUT_MS = 18000;
+
+const STORAGE_KEYS = {
+  API_URL: '@chefmenu:api_url',
+  CURRENT_PLAN: '@chefmenu:current_plan',
+  CHECKED_ITEMS: '@chefmenu:checked_items',
+  PANTRY_OVERRIDES: '@chefmenu:pantry_overrides',
+} as const;
+
+export class ApiError extends Error {
+  status?: number;
+  isNetworkError: boolean;
+
+  constructor(message: string, status?: number, isNetworkError = false) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.isNetworkError = isNetworkError;
+  }
+}
+
+export function normalizeBaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return DEFAULT_API_BASE_URL;
+  return trimmed.replace(/\/+$/, '');
+}
+
+let cachedBaseUrl: string = DEFAULT_API_BASE_URL;
+
+export async function loadApiBaseUrl(): Promise<string> {
+  try {
+    const saved = await AsyncStorage.getItem(STORAGE_KEYS.API_URL);
+    if (saved) {
+      const normalized = normalizeBaseUrl(saved);
+      // Avoid stale localhost URL when running on a deployed HTTPS origin
+      if (
+        Platform.OS === 'web' &&
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.hostname !== 'localhost' &&
+        window.location.hostname !== '127.0.0.1' &&
+        /^http:\/\/(localhost|127\.0\.0\.1)/i.test(normalized)
+      ) {
+        cachedBaseUrl = DEFAULT_API_BASE_URL;
+      } else {
+        cachedBaseUrl = normalized;
+      }
+    }
+  } catch {
+    // Fallback to default
+  }
+  return cachedBaseUrl;
+}
+
+export async function saveApiBaseUrl(url: string): Promise<string> {
+  const normalized = normalizeBaseUrl(url);
+  cachedBaseUrl = normalized;
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.API_URL, normalized);
+  } catch {
+    // Ignore storage quota errors
+  }
+  return normalized;
+}
+
+export function getApiBaseUrl(): string {
+  return cachedBaseUrl;
+}
+
+async function fetchJson<T>(
+  path: string,
+  options: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<T> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const url = `${cachedBaseUrl}${path}`;
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(options.headers || {}),
+      },
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+    let data: unknown = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+    }
+
+    if (!response.ok) {
+      const detail =
+        typeof data === 'object' && data !== null && 'detail' in data
+          ? String((data as { detail: unknown }).detail)
+          : `Error del servidor (${response.status})`;
+      throw new ApiError(detail, response.status, false);
+    }
+
+    return data as T;
+  } catch (err: unknown) {
+    if (err instanceof ApiError) {
+      throw err;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new ApiError(
+        `Tiempo de espera agotado al conectar con ${cachedBaseUrl}. Comprueba que el backend está activo.`,
+        undefined,
+        true
+      );
+    }
+    throw new ApiError(
+      `No se pudo conectar con el servidor (${cachedBaseUrl}). Verifica la URL en Ajustes o inicia el backend.`,
+      undefined,
+      true
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export const api = {
+  getHealth: (): Promise<HealthResponse> => fetchJson<HealthResponse>('/api/v1/health'),
+
+  getStores: (): Promise<StoreInfo[]> => fetchJson<StoreInfo[]>('/api/v1/stores'),
+
+  getIngredients: (): Promise<IngredientMeta[]> =>
+    fetchJson<IngredientMeta[]>('/api/v1/ingredients'),
+
+  getPrices: (params?: {
+    store?: StoreId | 'all';
+    q?: string;
+    category?: string;
+  }): Promise<StoreProductPrice[]> => {
+    const qs = new URLSearchParams();
+    if (params?.store && params.store !== 'all') {
+      qs.set('store', params.store);
+    }
+    if (params?.q && params.q.trim()) {
+      qs.set('q', params.q.trim());
+    }
+    if (params?.category && params.category !== 'all') {
+      qs.set('category', params.category);
+    }
+    const queryString = qs.toString();
+    return fetchJson<StoreProductPrice[]>(
+      `/api/v1/prices${queryString ? `?${queryString}` : ''}`
+    );
+  },
+
+  refreshPrices: (body?: RefreshRequest): Promise<RefreshReport> =>
+    fetchJson<RefreshReport>(
+      '/api/v1/prices/refresh',
+      {
+        method: 'POST',
+        body: JSON.stringify(body ?? { force: true }),
+      },
+      30000
+    ),
+
+  generatePlan: (request: PlanRequest): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(
+      '/api/v1/plans/generate',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      30000
+    ),
+
+  getPlan: (planId: string): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(`/api/v1/plans/${encodeURIComponent(planId)}`),
+
+  getChecklist: (planId: string): Promise<ChecklistState> =>
+    fetchJson<ChecklistState>(`/api/v1/plans/${encodeURIComponent(planId)}/checklist`),
+
+  saveChecklist: (planId: string, body: ChecklistState): Promise<ChecklistState> =>
+    fetchJson<ChecklistState>(`/api/v1/plans/${encodeURIComponent(planId)}/checklist`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  switchStore: (planId: string, body: SwitchStoreRequest): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(`/api/v1/plans/${encodeURIComponent(planId)}/switch-store`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  swapMeal: (planId: string, body: SwapMealRequest): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(`/api/v1/plans/${encodeURIComponent(planId)}/swap-meal`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getSettings: (): Promise<RuntimeSettings> =>
+    fetchJson<RuntimeSettings>('/api/v1/settings'),
+
+  updateSettings: (body: UpdateSettingsRequest): Promise<RuntimeSettings> =>
+    fetchJson<RuntimeSettings>('/api/v1/settings', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+};
+
+// Local AsyncStorage persistence helpers
+export async function saveCurrentPlan(plan: PlanResponse | null): Promise<void> {
+  try {
+    if (!plan) {
+      await AsyncStorage.removeItem(STORAGE_KEYS.CURRENT_PLAN);
+      return;
+    }
+    await AsyncStorage.setItem(STORAGE_KEYS.CURRENT_PLAN, JSON.stringify(plan));
+  } catch {
+    // Ignore persistence failures
+  }
+}
+
+export async function loadCurrentPlan(): Promise<PlanResponse | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.CURRENT_PLAN);
+    if (!raw) return null;
+    return JSON.parse(raw) as PlanResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCheckedItems(
+  planId: string,
+  checkedIds: string[]
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(
+      `${STORAGE_KEYS.CHECKED_ITEMS}:${planId}`,
+      JSON.stringify(checkedIds)
+    );
+  } catch {
+    // Ignore
+  }
+}
+
+export async function loadCheckedItems(planId: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(`${STORAGE_KEYS.CHECKED_ITEMS}:${planId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function savePantryOverrides(
+  planId: string,
+  pantryIds: string[]
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(
+      `${STORAGE_KEYS.PANTRY_OVERRIDES}:${planId}`,
+      JSON.stringify(pantryIds)
+    );
+  } catch {
+    // Ignore
+  }
+}
+
+export async function loadPantryOverrides(planId: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(`${STORAGE_KEYS.PANTRY_OVERRIDES}:${planId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function formatEur(amount: number): string {
+  return `€${amount.toFixed(2)}`;
+}
