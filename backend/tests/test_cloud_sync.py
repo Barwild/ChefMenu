@@ -504,3 +504,22 @@ def test_apify_basketwatch_actor_endpoint_and_5_store_normalization(
     assert ds_res.ok is True
     assert ds_res.provider_used == "apify"
     assert set(ds_res.items_by_store.keys()) == {"tesco", "dunnes"}
+
+
+def test_admin_secret_blocks_public_price_refresh_and_settings(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADMIN_SECRET", "super-secret-admin-key")
+    from fastapi.testclient import TestClient
+    from main import app
+
+    client = TestClient(app)
+
+    # Public refresh & settings updates are forbidden (403)
+    assert client.post("/api/v1/prices/refresh", json={"force": True}).status_code == 403
+    assert client.put("/api/v1/settings", json={"live_scraping_enabled": False}).status_code == 403
+    assert client.post("/api/v1/admin/verify", headers={"X-Admin-Key": "wrong"}).status_code == 403
+
+    # Valid admin key succeeds (200)
+    ok_headers = {"X-Admin-Key": "super-secret-admin-key"}
+    assert client.post("/api/v1/admin/verify", headers=ok_headers).status_code == 200
+    assert client.put("/api/v1/settings", json={"live_scraping_enabled": False}, headers=ok_headers).status_code == 200
+    assert client.post("/api/v1/prices/refresh", json={"stores": ["aldi"], "force": False}, headers=ok_headers).status_code == 200

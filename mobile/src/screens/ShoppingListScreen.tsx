@@ -413,30 +413,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               ]}
             >
               <Ionicons name="share-outline" size={16} color={colors.onPrimary} />
-              <Text style={styles.actionBtnPrimaryText}>Exportar / Compartir</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={handleRefreshPrices}
-              disabled={refreshing}
-              style={({ pressed }) => [
-                styles.actionBtnSecondary,
-                pressed && { opacity: 0.82 },
-                refreshing && { opacity: 0.65 },
-              ]}
-            >
-              {refreshing ? (
-                <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
-              ) : (
-                <Ionicons
-                  name="refresh"
-                  size={16}
-                  color={colors.onSecondaryContainer}
-                />
-              )}
-              <Text style={styles.actionBtnSecondaryText}>
-                {refreshing ? 'Actualizando...' : 'Actualizar'}
-              </Text>
+              <Text style={styles.actionBtnPrimaryText}>Exportar / Compartir lista</Text>
             </Pressable>
           </View>
         </View>

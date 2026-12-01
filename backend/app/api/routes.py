@@ -77,10 +77,41 @@ def list_prices(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _require_admin(
+    x_admin_key: Optional[str] = None,
+    authorization: Optional[str] = None,
+) -> None:
+    admin_secret = os.environ.get("ADMIN_SECRET", "").strip()
+    if not admin_secret:
+        return
+    candidate = (x_admin_key or "").strip()
+    if not candidate and authorization:
+        auth = authorization.strip()
+        if auth.lower().startswith("bearer "):
+            candidate = auth[7:].strip()
+    if not candidate or not hmac.compare_digest(candidate, admin_secret):
+        raise HTTPException(
+            status_code=403,
+            detail="Solo el administrador puede actualizar los precios o modificar los ajustes del servidor.",
+        )
+
+
+@router.post("/admin/verify")
+def verify_admin(
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None),
+) -> dict[str, bool]:
+    _require_admin(x_admin_key=x_admin_key, authorization=authorization)
+    return {"authorized": True}
+
+
 @router.post("/prices/refresh", response_model=RefreshReport)
 def refresh_prices(
     payload: Optional[RefreshRequest] = Body(default=None),
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None),
 ) -> RefreshReport:
+    _require_admin(x_admin_key=x_admin_key, authorization=authorization)
     req = payload or RefreshRequest()
     try:
         return get_price_service().refresh_prices(
@@ -215,7 +246,12 @@ def get_settings() -> RuntimeSettings:
 
 
 @router.put("/settings", response_model=RuntimeSettings)
-def update_settings(payload: UpdateSettingsRequest) -> RuntimeSettings:
+def update_settings(
+    payload: UpdateSettingsRequest,
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None),
+) -> RuntimeSettings:
+    _require_admin(x_admin_key=x_admin_key, authorization=authorization)
     price_service = get_price_service()
     price_service.configure_external_provider(
         apify_token=payload.apify_token,

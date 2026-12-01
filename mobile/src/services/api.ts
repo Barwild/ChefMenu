@@ -48,6 +48,7 @@ const REQUEST_TIMEOUT_MS = 18000;
 
 const STORAGE_KEYS = {
   API_URL: '@chefmenu:api_url',
+  ADMIN_KEY: '@chefmenu:admin_key',
   CURRENT_PLAN: '@chefmenu:current_plan',
   CHECKED_ITEMS: '@chefmenu:checked_items',
   PANTRY_OVERRIDES: '@chefmenu:pantry_overrides',
@@ -72,6 +73,52 @@ export function normalizeBaseUrl(raw: string): string {
 }
 
 let cachedBaseUrl: string = DEFAULT_API_BASE_URL;
+let cachedAdminKey: string = '';
+
+export async function loadAdminKey(): Promise<string> {
+  try {
+    const saved = await AsyncStorage.getItem(STORAGE_KEYS.ADMIN_KEY);
+    if (saved) {
+      cachedAdminKey = saved.trim();
+    }
+  } catch {
+    // Ignore
+  }
+  return cachedAdminKey;
+}
+
+export async function saveAdminKey(key: string): Promise<string> {
+  const clean = key.trim();
+  cachedAdminKey = clean;
+  try {
+    if (clean) {
+      await AsyncStorage.setItem(STORAGE_KEYS.ADMIN_KEY, clean);
+    } else {
+      await AsyncStorage.removeItem(STORAGE_KEYS.ADMIN_KEY);
+    }
+  } catch {
+    // Ignore
+  }
+  return clean;
+}
+
+export async function clearAdminKey(): Promise<void> {
+  cachedAdminKey = '';
+  try {
+    await AsyncStorage.removeItem(STORAGE_KEYS.ADMIN_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function getAdminKey(): string {
+  return cachedAdminKey;
+}
+
+function adminHeaders(overrideKey?: string): Record<string, string> {
+  const key = (overrideKey ?? cachedAdminKey).trim();
+  return key ? { 'X-Admin-Key': key } : {};
+}
 
 export async function loadApiBaseUrl(): Promise<string> {
   try {
@@ -202,11 +249,18 @@ export const api = {
     );
   },
 
-  refreshPrices: (body?: RefreshRequest): Promise<RefreshReport> =>
+  verifyAdmin: (adminKey: string): Promise<{ authorized: boolean }> =>
+    fetchJson<{ authorized: boolean }>('/api/v1/admin/verify', {
+      method: 'POST',
+      headers: adminHeaders(adminKey),
+    }),
+
+  refreshPrices: (body?: RefreshRequest, adminKey?: string): Promise<RefreshReport> =>
     fetchJson<RefreshReport>(
       '/api/v1/prices/refresh',
       {
         method: 'POST',
+        headers: adminHeaders(adminKey),
         body: JSON.stringify(body ?? { force: true }),
       },
       30000
@@ -249,9 +303,13 @@ export const api = {
   getSettings: (): Promise<RuntimeSettings> =>
     fetchJson<RuntimeSettings>('/api/v1/settings'),
 
-  updateSettings: (body: UpdateSettingsRequest): Promise<RuntimeSettings> =>
+  updateSettings: (
+    body: UpdateSettingsRequest,
+    adminKey?: string
+  ): Promise<RuntimeSettings> =>
     fetchJson<RuntimeSettings>('/api/v1/settings', {
       method: 'PUT',
+      headers: adminHeaders(adminKey),
       body: JSON.stringify(body),
     }),
 };

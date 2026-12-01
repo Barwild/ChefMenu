@@ -21,8 +21,11 @@ import {
 import {
   api,
   ApiError,
+  clearAdminKey,
   formatEur,
   getApiBaseUrl,
+  loadAdminKey,
+  saveAdminKey,
   saveApiBaseUrl,
 } from '../services/api';
 import { AISLE_LABELS } from '../constants/onboardingData';
@@ -88,8 +91,65 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   const [savingSettings, setSavingSettings] = useState(false);
   const [testingHealth, setTestingHealth] = useState(false);
 
+  // Admin mode state (server price refresh & server config are admin-only)
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminKeyInput, setAdminKeyInput] = useState('');
+  const [verifyingAdmin, setVerifyingAdmin] = useState(false);
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const storedKey = await loadAdminKey();
+      if (!mounted || !storedKey) return;
+      try {
+        await api.verifyAdmin(storedKey);
+        if (mounted) setAdminUnlocked(true);
+      } catch {
+        // Saved key no longer valid
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleUnlockAdmin = async () => {
+    const cleanKey = adminKeyInput.trim();
+    if (!cleanKey) {
+      setError('Introduce tu clave de administrador.');
+      return;
+    }
+    setVerifyingAdmin(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.verifyAdmin(cleanKey);
+      await saveAdminKey(cleanKey);
+      setAdminUnlocked(true);
+      setAdminKeyInput('');
+      setShowAdminLogin(false);
+      setNotice('Modo administrador desbloqueado en este dispositivo.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Clave de administrador incorrecta.'
+      );
+    } finally {
+      setVerifyingAdmin(false);
+    }
+  };
+
+  const handleLockAdmin = async () => {
+    await clearAdminKey();
+    setAdminUnlocked(false);
+    setRefreshReport(null);
+    setNotice('Modo administrador bloqueado.');
+  };
 
   const fetchPrices = useCallback(async () => {
     setLoadingPrices(true);
@@ -307,44 +367,15 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                   {prices.length} productos en Tesco, Dunnes, SuperValu, Aldi y Lidl
                 </Text>
               </View>
-              <Pressable
-                onPress={handleRefreshNow}
-                disabled={refreshingPrices}
-                style={({ pressed }) => [
-                  styles.refreshBtn,
-                  pressed && { opacity: 0.88 },
-                  refreshingPrices && { opacity: 0.65 },
-                ]}
-              >
-                {refreshingPrices ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Ionicons name="refresh" size={15} color={colors.onPrimary} />
-                )}
-                <Text style={styles.refreshBtnText}>
-                  {refreshingPrices ? 'Actualizando...' : 'Actualizar'}
-                </Text>
-              </Pressable>
-            </View>
-
-            {refreshReport ? (
-              <View style={styles.reportCard}>
-                <Text style={styles.reportTitle}>Resultado de actualización</Text>
-                <View style={styles.reportGrid}>
-                  {Object.values(refreshReport.results).map((res) => (
-                    <View key={res.store_id} style={styles.reportRow}>
-                      <Text style={styles.reportStore}>
-                        {STORE_THEMES[res.store_id]?.shortName ?? res.store_id}
-                      </Text>
-                      <FreshnessBadge source={res.status} />
-                      <Text style={styles.reportCount}>
-                        {res.items_updated} prod.
-                      </Text>
-                    </View>
-                  ))}
-                </View>
+              <View style={styles.weeklyBadge}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={13}
+                  color={colors.onPrimaryContainer}
+                />
+                <Text style={styles.weeklyBadgeText}>Jue 06:00 IE</Text>
               </View>
-            ) : null}
+            </View>
 
             {/* Authentic M3 Search Bar (28dp pill, surfaceContainerHigh) */}
             <View style={styles.searchBar}>
@@ -507,8 +538,152 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
         ) : (
           /* SETTINGS SECTION */
           <View style={styles.settingsWrap}>
-            {/* Informative M3 Tonal Card: Weekly Auto-Sync (€0/mo Apify Free + Vercel Blob) */}
-            <View style={styles.weeklySyncCard}>
+            <Pressable
+              onPress={onNewQuestionnaire}
+              style={({ pressed }) => [
+                styles.newPlanCardBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="sparkles" size={18} color={colors.onSecondaryContainer} />
+              <Text style={styles.newPlanCardBtnText}>
+                Nuevo cuestionario y generar otra dieta
+              </Text>
+            </Pressable>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Estado del servicio</Text>
+              <Text style={styles.cardSub}>
+                Los precios de Irlanda se actualizan automáticamente cada semana (jueves
+                06:00 hora de Dublín).
+              </Text>
+              {health ? (
+                <View style={styles.healthPill}>
+                  <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                  <Text style={styles.healthText}>
+                    Online · v{health.version} · 5 supermercados de Irlanda
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            {!adminUnlocked ? (
+              <View style={styles.card}>
+                <Pressable
+                  onPress={() => setShowAdminLogin((v) => !v)}
+                  style={styles.switchRow}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>Acceso Administrador</Text>
+                    <Text style={styles.cardSub}>
+                      Solo el administrador puede forzar la actualización de precios o
+                      cambiar claves del servidor.
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={showAdminLogin ? 'chevron-up' : 'lock-closed-outline'}
+                    size={20}
+                    color={colors.primary}
+                  />
+                </Pressable>
+
+                {showAdminLogin ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <TextInput
+                      style={styles.input}
+                      value={adminKeyInput}
+                      onChangeText={setAdminKeyInput}
+                      placeholder="Introduce la clave de administrador"
+                      placeholderTextColor={colors.textMuted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      secureTextEntry
+                    />
+                    <Pressable
+                      onPress={handleUnlockAdmin}
+                      disabled={verifyingAdmin}
+                      style={({ pressed }) => [
+                        styles.primaryBtn,
+                        pressed && { opacity: 0.88 },
+                        verifyingAdmin && { opacity: 0.65 },
+                      ]}
+                    >
+                      {verifyingAdmin ? (
+                        <ActivityIndicator size="small" color={colors.onPrimary} />
+                      ) : (
+                        <Ionicons name="key-outline" size={16} color={colors.onPrimary} />
+                      )}
+                      <Text style={styles.primaryBtnText}>
+                        {verifyingAdmin ? 'Verificando...' : 'Desbloquear panel admin'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <>
+                {/* Admin-only manual price refresh card */}
+                <View style={styles.card}>
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>Panel Administrador activo</Text>
+                      <Text style={styles.cardSub}>
+                        Puedes actualizar manualmente los precios de los 5 supermercados.
+                      </Text>
+                    </View>
+                    <Pressable onPress={handleLockAdmin} style={styles.weeklyBadge}>
+                      <Ionicons
+                        name="lock-closed"
+                        size={12}
+                        color={colors.onPrimaryContainer}
+                      />
+                      <Text style={styles.weeklyBadgeText}>Bloquear</Text>
+                    </Pressable>
+                  </View>
+
+                  <Pressable
+                    onPress={handleRefreshNow}
+                    disabled={refreshingPrices}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      pressed && { opacity: 0.88 },
+                      refreshingPrices && { opacity: 0.65 },
+                    ]}
+                  >
+                    {refreshingPrices ? (
+                      <ActivityIndicator size="small" color={colors.onPrimary} />
+                    ) : (
+                      <Ionicons name="refresh" size={16} color={colors.onPrimary} />
+                    )}
+                    <Text style={styles.primaryBtnText}>
+                      {refreshingPrices
+                        ? 'Actualizando precios...'
+                        : 'Actualizar precios ahora (Admin)'}
+                    </Text>
+                  </Pressable>
+
+                  {refreshReport ? (
+                    <View style={styles.reportCard}>
+                      <Text style={styles.reportTitle}>Resultado de actualización</Text>
+                      <View style={styles.reportGrid}>
+                        {Object.values(refreshReport.results).map((res) => (
+                          <View key={res.store_id} style={styles.reportRow}>
+                            <Text style={styles.reportStore}>
+                              {STORE_THEMES[res.store_id]?.shortName ?? res.store_id}
+                            </Text>
+                            <FreshnessBadge source={res.status} />
+                            <Text style={styles.reportCount}>
+                              {res.items_updated} prod.
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* Informative M3 Tonal Card: Weekly Auto-Sync (€0/mo Apify Free + Vercel Blob) */}
+                <View style={styles.weeklySyncCard}>
               <View style={styles.weeklySyncTop}>
                 <View style={styles.weeklySyncIcon}>
                   <Ionicons
@@ -765,19 +940,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 </Text>
               </Pressable>
             </View>
-
-            <Pressable
-              onPress={onNewQuestionnaire}
-              style={({ pressed }) => [
-                styles.newPlanCardBtn,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Ionicons name="sparkles" size={18} color={colors.onSecondaryContainer} />
-              <Text style={styles.newPlanCardBtnText}>
-                Nuevo cuestionario y generar otra dieta
-              </Text>
-            </Pressable>
+              </>
+            )}
           </View>
         )}
       </ScrollView>
