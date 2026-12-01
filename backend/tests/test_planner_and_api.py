@@ -628,3 +628,24 @@ def test_new_week_endpoint_generates_fresh_meals_and_shopping_list(client: TestC
 
     # Missing plan returns 404
     assert client.post("/api/v1/plans/nonexistent-plan-id/new-week").status_code == 404
+
+
+def test_multi_goal_healthy_mix(client: TestClient):
+    resp = client.post(
+        "/api/v1/plans/generate",
+        json={
+            "people": 2,
+            "diet_type": "mediterranea",
+            "diet_types": ["mediterranea"],
+            "goal": "perder_peso",
+            "goals": ["perder_peso", "ganar_musculo", "ahorro"],
+            "budget_eur": 85.0,
+            "budget_period": "weekly",
+            "preferred_store": "auto",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    plan = PlanResponse.model_validate(resp.json())
+    assert set(plan.request.goals) == {"perder_peso", "ganar_musculo", "ahorro"}
+    assert any("Mix saludable" in tip for tip in plan.tips)
+    assert len(plan.days) == 7

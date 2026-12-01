@@ -187,6 +187,7 @@ export interface PlanRequest {
   diet_types?: DietType[];
   diet_options?: string[];
   goal: NutritionGoal;
+  goals?: NutritionGoal[];
   disliked_ingredients: string[];
   allergies: string[];
   budget_eur: number;

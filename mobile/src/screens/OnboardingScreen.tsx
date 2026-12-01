@@ -53,7 +53,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   // Step 1
   const [people, setPeople] = useState(initialRequest?.people ?? 2);
-  const [goal, setGoal] = useState<NutritionGoal>(initialRequest?.goal ?? 'equilibrada');
+  const [goals, setGoals] = useState<NutritionGoal[]>(() =>
+    initialRequest?.goals?.length
+      ? initialRequest.goals
+      : [initialRequest?.goal ?? 'equilibrada']
+  );
   const [includeSnacks, setIncludeSnacks] = useState<boolean>(
     initialRequest?.include_snacks ?? true
   );
@@ -162,6 +166,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     });
   };
 
+  const toggleGoal = (id: NutritionGoal) => {
+    setGoals((prev) => {
+      if (prev.includes(id)) {
+        return prev.length > 1 ? prev.filter((item) => item !== id) : prev;
+      }
+      return [...prev, id];
+    });
+  };
+
   const addCustomDislike = () => {
     const raw = dislikeSearch.trim();
     if (!raw) return;
@@ -212,7 +225,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         diet_type: dietTypes[0],
         diet_types: dietTypes,
         diet_options: dietOptions,
-        goal,
+        goal: goals[0],
+        goals,
         disliked_ingredients: disliked,
         allergies,
         budget_eur: parsedBudget,
@@ -396,14 +410,24 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>¿Cuál es tu objetivo principal?</Text>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>¿Cuáles son tus objetivos?</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {goals.length > 1 ? `${goals.length} · Mix sano` : '1 elegido'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardSubtitle}>
+                Elige 1 o combina 2 o más para hacer un mix saludable equilibrado.
+              </Text>
               <View style={styles.goalGrid}>
                 {GOAL_OPTIONS.map((item) => {
-                  const active = goal === item.id;
+                  const active = goals.includes(item.id);
                   return (
                     <Pressable
                       key={item.id}
-                      onPress={() => setGoal(item.id)}
+                      onPress={() => toggleGoal(item.id)}
                       style={[styles.goalCard, active && styles.goalCardActive]}
                     >
                       <View style={styles.goalCardTop}>

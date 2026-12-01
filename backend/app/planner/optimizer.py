@@ -149,6 +149,20 @@ def effective_diet_types(request: PlanRequest) -> list[DietType]:
     return list(dict.fromkeys(raw))
 
 
+_GOAL_LABELS_ES: dict[str, str] = {
+    "ahorro": "Ahorro",
+    "equilibrada": "Equilibrada",
+    "perder_peso": "Perder peso",
+    "ganar_musculo": "Ganar músculo",
+}
+
+
+def effective_goals(request: PlanRequest) -> list[str]:
+    """Resolve active nutrition goals from goals (multi-select) or fallback goal."""
+    raw = list(request.goals) if request.goals else [request.goal]
+    return list(dict.fromkeys(raw))
+
+
 def filter_recipes_for_slot(
     slot: MealSlot,
     request: PlanRequest,
@@ -401,6 +415,14 @@ def _generate_tips(
             tips.append(
                 f"Dato ahorro Irlanda: con el vale €10 off €50 de Dunnes Stores, esta cesta podría bajar a ~€{effective_dunnes:.2f}."
             )
+
+    active_goals = effective_goals(request)
+    if len(active_goals) >= 2:
+        goal_names = " + ".join(_GOAL_LABELS_ES.get(g, g) for g in active_goals)
+        avg_kcal = round(sum(_GOAL_DAILY_KCAL.get(g, 2050) for g in active_goals) / len(active_goals))
+        tips.append(
+            f"Mix saludable ({goal_names}): menú equilibrado a ~{avg_kcal} kcal/día combinando tus objetivos."
+        )
 
     if request.budget_period == "monthly":
         tips.append(
@@ -772,9 +794,12 @@ class DietPlannerService:
                     i.ingredient_id for i in r.ingredients if i.ingredient_id not in pantry_ids
                 }
 
-        # Normalize slot target kcal for the chosen nutrition goal
+        # Normalize slot target kcal across all selected nutrition goals (healthy mix)
+        active_goals = effective_goals(request)
         total_share = sum(_SLOT_KCAL_SHARE[s] for s in slots)
-        daily_kcal_target = _GOAL_DAILY_KCAL.get(request.goal, 2050)
+        daily_kcal_target = round(
+            sum(_GOAL_DAILY_KCAL.get(g, 2050) for g in active_goals) / max(1, len(active_goals))
+        )
         slot_kcal_target = {
             s: daily_kcal_target * (_SLOT_KCAL_SHARE[s] / total_share) for s in slots
         }
@@ -785,7 +810,7 @@ class DietPlannerService:
         variation_seed = request.variation_seed or 0
 
         budget_per_person_day = request.budget_eur / (period_days * request.people)
-        tight_budget = budget_per_person_day < 6.5 or request.goal == "ahorro"
+        tight_budget = budget_per_person_day < 6.5 or ("ahorro" in active_goals)
         very_tight = budget_per_person_day < 4.5
         cost_weight = 4.2 if very_tight else (2.6 if tight_budget else 1.1)
         overlap_weight = 1.6 if very_tight else (1.0 if tight_budget else 0.55)
@@ -820,12 +845,23 @@ class DietPlannerService:
                     kcal_diff = abs(cand.kcal_per_serving - target_kcal) / max(150.0, target_kcal)
                     score -= 0.75 * kcal_diff
 
-                    if request.goal == "ganar_musculo" or "alta_proteina" in active_diets:
-                        score += 0.03 * cand.protein_g
-                    elif request.goal == "perder_peso":
-                        score += 0.02 * cand.protein_g - 0.0015 * cand.kcal_per_serving
-                    elif request.goal == "ahorro" and "economico" in cand.tags:
-                        score += 0.65
+                    # Healthy multi-goal nutrition mix scoring
+                    n_goals = max(1, len(active_goals))
+                    goal_bonus = 0.0
+                    if "ganar_musculo" in active_goals:
+                        goal_bonus += 0.03 * cand.protein_g
+                    if "perder_peso" in active_goals:
+                        goal_bonus += 0.02 * cand.protein_g - 0.0015 * cand.kcal_per_serving
+                    if "ahorro" in active_goals and "economico" in cand.tags:
+                        goal_bonus += 0.65
+                    if "equilibrada" in active_goals and (
+                        "equilibrado" in cand.tags or "fibra" in cand.tags or "mediterranea" in cand.diets
+                    ):
+                        goal_bonus += 0.30
+                    score += goal_bonus / n_goals
+
+                    if "alta_proteina" in active_diets and "ganar_musculo" not in active_goals:
+                        score += 0.025 * cand.protein_g
 
                     # Diet-options scoring
                     if "rapido" in diet_opts and (cand.prep_minutes <= 15 or "rapido" in cand.tags):

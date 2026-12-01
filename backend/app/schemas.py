@@ -182,6 +182,7 @@ class PlanRequest(BaseModel):
     diet_types: list[DietType] = Field(default_factory=list)
     diet_options: list[str] = Field(default_factory=list)
     goal: NutritionGoal = "equilibrada"
+    goals: list[NutritionGoal] = Field(default_factory=list)
     disliked_ingredients: list[str] = Field(default_factory=list)
     allergies: list[str] = Field(default_factory=list)
     budget_eur: float = Field(default=80.0, gt=5.0, le=5000.0)
