@@ -116,6 +116,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [budgetPeriod, setBudgetPeriod] = useState<BudgetPeriod>(
     initialRequest?.budget_period ?? 'weekly'
   );
+  const [customDays, setCustomDays] = useState<number>(
+    initialRequest?.custom_days ?? 3
+  );
   const [budgetText, setBudgetText] = useState(() => {
     if (initialRequest?.budget_eur) {
       return String(initialRequest.budget_eur);
@@ -220,11 +223,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       Math.round((base * 1.25) / 5) * 5,
       Math.round((base * 1.65) / 5) * 5,
     ];
+    if (budgetPeriod === 'days') {
+      const ratio = Math.max(1, customDays) / 7;
+      return weeklyPresets.map((v) => Math.max(15, Math.round((v * ratio) / 5) * 5));
+    }
     if (budgetPeriod === 'monthly') {
       return weeklyPresets.map((v) => v * 4);
     }
     return weeklyPresets;
-  }, [budgetPeriod, activeCountry.default_weekly_budget]);
+  }, [budgetPeriod, customDays, activeCountry.default_weekly_budget]);
 
   const toggleItem = (list: string[], setter: (v: string[]) => void, id: string) => {
     if (list.includes(id)) {
@@ -278,13 +285,33 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   const handlePeriodChange = (nextPeriod: BudgetPeriod) => {
     if (nextPeriod === budgetPeriod) return;
-    const currentVal = parseFloat(budgetText) || 80;
+    const baseWeekly = Math.round(activeCountry.default_weekly_budget || 80);
     setBudgetPeriod(nextPeriod);
-    if (nextPeriod === 'monthly' && currentVal < 150) {
-      setBudgetText(String(Math.round(currentVal * 4)));
-    } else if (nextPeriod === 'weekly' && currentVal >= 150) {
-      setBudgetText(String(Math.max(30, Math.round(currentVal / 4))));
+    if (!budgetTouched) {
+      if (nextPeriod === 'days') {
+        setBudgetText(String(Math.max(20, Math.round((baseWeekly * customDays) / 7))));
+      } else if (nextPeriod === 'monthly') {
+        setBudgetText(String(baseWeekly * 4));
+      } else {
+        setBudgetText(String(baseWeekly));
+      }
+      return;
     }
+    const currentVal = parseFloat(budgetText) || baseWeekly;
+    const prevDays =
+      budgetPeriod === 'days' ? customDays : budgetPeriod === 'weekly' ? 7 : 28;
+    const nextDays =
+      nextPeriod === 'days' ? customDays : nextPeriod === 'weekly' ? 7 : 28;
+    setBudgetText(String(Math.max(15, Math.round((currentVal * nextDays) / prevDays))));
+  };
+
+  const handleCustomDaysChange = (nextDays: number) => {
+    const clamped = Math.max(1, Math.min(14, nextDays));
+    if (!budgetTouched) {
+      const baseWeekly = Math.round(activeCountry.default_weekly_budget || 80);
+      setBudgetText(String(Math.max(15, Math.round((baseWeekly * clamped) / 7))));
+    }
+    setCustomDays(clamped);
   };
 
   const handleGenerate = async () => {
@@ -316,6 +343,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         allergies,
         budget_eur: parsedBudget,
         budget_period: budgetPeriod,
+        custom_days: budgetPeriod === 'days' ? customDays : 7,
         preferred_store: safePreferredStore,
         meals_per_day: includeSnacks ? 4 : 3,
         include_snacks: includeSnacks,
@@ -1033,8 +1061,35 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 {activeCountry.currency_code})
               </Text>
 
-              {/* M3 Segmented Button for Budget Period */}
+              {/* M3 Segmented Button for Budget Period: Días / Semanal / Mensual */}
               <View style={styles.segmentedContainer}>
+                <Pressable
+                  onPress={() => handlePeriodChange('days')}
+                  style={[
+                    styles.segmentedItem,
+                    styles.segmentedDivider,
+                    budgetPeriod === 'days' && styles.segmentedItemActive,
+                  ]}
+                >
+                  <View style={styles.segmentedLabelRow}>
+                    {budgetPeriod === 'days' ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={15}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.segmentedTitle,
+                        budgetPeriod === 'days' && styles.segmentedTitleActive,
+                      ]}
+                    >
+                      Días
+                    </Text>
+                  </View>
+                  <Text style={styles.segmentedSub}>{customDays} días</Text>
+                </Pressable>
                 <Pressable
                   onPress={() => handlePeriodChange('weekly')}
                   style={[
@@ -1047,7 +1102,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     {budgetPeriod === 'weekly' ? (
                       <Ionicons
                         name="checkmark"
-                        size={16}
+                        size={15}
                         color={colors.onSecondaryContainer}
                       />
                     ) : null}
@@ -1060,7 +1115,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       Semanal
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>7 días de menú</Text>
+                  <Text style={styles.segmentedSub}>7 días</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handlePeriodChange('monthly')}
@@ -1073,7 +1128,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                     {budgetPeriod === 'monthly' ? (
                       <Ionicons
                         name="checkmark"
-                        size={16}
+                        size={15}
                         color={colors.onSecondaryContainer}
                       />
                     ) : null}
@@ -1086,9 +1141,72 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       Mensual
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>28 días (4 sem.)</Text>
+                  <Text style={styles.segmentedSub}>28 días</Text>
                 </Pressable>
               </View>
+
+              {budgetPeriod === 'days' ? (
+                <View style={{ gap: spacing.sm }}>
+                  <View style={styles.stepperRow}>
+                    <Pressable
+                      onPress={() => handleCustomDaysChange(customDays - 1)}
+                      disabled={customDays <= 1}
+                      style={[
+                        styles.stepCircleBtn,
+                        customDays <= 1 && styles.btnDisabled,
+                      ]}
+                      accessibilityLabel="Reducir días"
+                    >
+                      <Ionicons name="remove" size={20} color={colors.onSecondaryContainer} />
+                    </Pressable>
+                    <View style={styles.stepperCenter}>
+                      <Text style={styles.stepperNumber}>{customDays}</Text>
+                      <Text style={styles.stepperLabel}>
+                        {customDays === 1 ? 'día de menú' : 'días de menú'}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => handleCustomDaysChange(customDays + 1)}
+                      disabled={customDays >= 14}
+                      style={[
+                        styles.stepCircleBtn,
+                        customDays >= 14 && styles.btnDisabled,
+                      ]}
+                      accessibilityLabel="Aumentar días"
+                    >
+                      <Ionicons name="add" size={20} color={colors.onSecondaryContainer} />
+                    </Pressable>
+                  </View>
+                  <View style={styles.chipsWrap}>
+                    {[2, 3, 4, 5, 6].map((d) => {
+                      const active = customDays === d;
+                      return (
+                        <Pressable
+                          key={`days-${d}`}
+                          onPress={() => handleCustomDaysChange(d)}
+                          style={[styles.filterChip, active && styles.filterChipActive]}
+                        >
+                          {active ? (
+                            <Ionicons
+                              name="checkmark"
+                              size={14}
+                              color={colors.onSecondaryContainer}
+                            />
+                          ) : null}
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              active && styles.filterChipTextActive,
+                            ]}
+                          >
+                            {d} días
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
 
               <View style={styles.budgetInputBox}>
                 <Text style={styles.euroSign}>{activeCountry.currency_symbol}</Text>
@@ -1104,7 +1222,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   placeholderTextColor={colors.textLight}
                 />
                 <Text style={styles.budgetPeriodSuffix} numberOfLines={1}>
-                  / {budgetPeriod === 'weekly' ? 'semana' : 'mes'}
+                  / {budgetPeriod === 'days' ? `${customDays} días` : budgetPeriod === 'weekly' ? 'semana' : 'mes'}
                 </Text>
               </View>
 

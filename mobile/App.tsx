@@ -43,6 +43,71 @@ function parseWebParams(): { planId: string | null; tab: AppTab | null } {
   return { planId, tab };
 }
 
+function normalizeLoadedPlan(raw: PlanResponse): PlanResponse {
+  const req = raw.request ?? ({} as PlanResponse['request']);
+  const country = raw.country ?? req.country ?? 'IE';
+  const currencySymbol =
+    raw.currency_symbol ?? (country === 'GB' ? '£' : '€');
+  return {
+    ...raw,
+    country,
+    country_name: raw.country_name ?? (country === 'IE' ? 'Irlanda' : country),
+    currency_code: raw.currency_code ?? (country === 'GB' ? 'GBP' : 'EUR'),
+    currency_symbol: currencySymbol,
+    tips: Array.isArray(raw.tips) ? raw.tips : [],
+    days: Array.isArray(raw.days) ? raw.days : [],
+    store_comparison: Array.isArray(raw.store_comparison) ? raw.store_comparison : [],
+    shopping_list: {
+      ...raw.shopping_list,
+      aisles: Array.isArray(raw.shopping_list?.aisles) ? raw.shopping_list.aisles : [],
+    },
+    request: {
+      ...req,
+      country,
+      diet_types: Array.isArray(req.diet_types) && req.diet_types.length
+        ? req.diet_types
+        : [req.diet_type ?? 'mediterranea'],
+      diet_options: Array.isArray(req.diet_options) ? req.diet_options : [],
+      goals: Array.isArray(req.goals) && req.goals.length
+        ? req.goals
+        : [req.goal ?? 'equilibrada'],
+      disliked_ingredients: Array.isArray(req.disliked_ingredients) ? req.disliked_ingredients : [],
+      allergies: Array.isArray(req.allergies) ? req.allergies : [],
+      pantry_items: Array.isArray(req.pantry_items) ? req.pantry_items : [],
+    },
+  };
+}
+
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={styles.splash}>
+          <AppLogo size={56} elevated />
+          <Text style={styles.splashText}>Algo salió mal al cargar la vista.</Text>
+          <Pressable
+            onPress={() => this.setState({ hasError: false })}
+            style={styles.extendedFab}
+          >
+            <Text style={styles.extendedFabText}>Reintentar</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && width > MAX_SHELL_WIDTH + 32;
@@ -71,7 +136,10 @@ export default function App() {
       }
 
       if (!loadedPlan) {
-        loadedPlan = await loadCurrentPlan();
+        const stored = await loadCurrentPlan();
+        loadedPlan = stored ? normalizeLoadedPlan(stored) : null;
+      } else {
+        loadedPlan = normalizeLoadedPlan(loadedPlan);
       }
 
       if (!active) return;
@@ -295,17 +363,19 @@ export default function App() {
   };
 
   return (
-    <SafeAreaProvider>
-      <View style={[styles.outerBg, isWideWeb && styles.outerBgWeb]}>
-        <StatusBar style="dark" />
-        <SafeAreaView
-          style={[styles.shell, isWideWeb && styles.shellWeb]}
-          edges={['top', 'bottom']}
-        >
-          {renderContent()}
-        </SafeAreaView>
-      </View>
-    </SafeAreaProvider>
+    <AppErrorBoundary>
+      <SafeAreaProvider>
+        <View style={[styles.outerBg, isWideWeb && styles.outerBgWeb]}>
+          <StatusBar style="dark" />
+          <SafeAreaView
+            style={[styles.shell, isWideWeb && styles.shellWeb]}
+            edges={['top', 'bottom']}
+          >
+            {renderContent()}
+          </SafeAreaView>
+        </View>
+      </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }
 

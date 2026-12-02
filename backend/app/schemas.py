@@ -17,7 +17,7 @@ DietType = Literal[
     "sin_gluten",
     "sin_lactosa",
 ]
-BudgetPeriod = Literal["weekly", "monthly"]
+BudgetPeriod = Literal["days", "weekly", "monthly"]
 NutritionGoal = Literal["ahorro", "equilibrada", "perder_peso", "ganar_musculo"]
 MealSlot = Literal["desayuno", "comida", "cena", "snack"]
 PriceSource = Literal["live", "cached", "reference"]
@@ -207,6 +207,7 @@ class PlanRequest(BaseModel):
     allergies: list[str] = Field(default_factory=list)
     budget_eur: float = Field(default=80.0, gt=5.0, le=5000.0)
     budget_period: BudgetPeriod = "weekly"
+    custom_days: int = Field(default=3, ge=1, le=28)
     preferred_store: PreferredStoreId = "auto"
     meals_per_day: int = Field(default=3, ge=2, le=4)
     include_snacks: bool = True

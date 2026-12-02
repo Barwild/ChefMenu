@@ -14,7 +14,7 @@ export type DietType =
   | 'sin_gluten'
   | 'sin_lactosa';
 
-export type BudgetPeriod = 'weekly' | 'monthly';
+export type BudgetPeriod = 'days' | 'weekly' | 'monthly';
 
 export type NutritionGoal =
   | 'ahorro'
@@ -213,6 +213,7 @@ export interface PlanRequest {
   allergies: string[];
   budget_eur: number;
   budget_period: BudgetPeriod;
+  custom_days?: number;
   preferred_store: PreferredStoreId;
   meals_per_day: number;
   include_snacks: boolean;

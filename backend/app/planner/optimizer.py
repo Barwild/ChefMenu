@@ -815,8 +815,13 @@ class DietPlannerService:
         )
 
     def generate_plan(self, request: PlanRequest) -> PlanResponse:
-        """Generate a deterministic, budget- & preference-optimized weekly or monthly plan."""
-        period_days = 7 if request.budget_period == "weekly" else 28
+        """Generate a deterministic, budget- & preference-optimized custom-days, weekly, or monthly plan."""
+        if request.budget_period == "days":
+            period_days = max(1, min(28, int(request.custom_days or 3)))
+        elif request.budget_period == "weekly":
+            period_days = 7
+        else:
+            period_days = 28
         slots = active_slots_for_request(request)
         excluded_ing_ids = resolve_ingredient_ids(request.disliked_ingredients)
         excluded_allergens, extra_allergy_ings = resolve_allergies(request.allergies)

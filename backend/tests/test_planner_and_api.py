@@ -673,3 +673,24 @@ def test_diet_options_rapido_and_batch_cooking_are_enforced(client: TestClient):
     non_lunch = [m for m in all_meals if m.slot != "comida"]
     assert all(m.prep_minutes <= 15 for m in non_lunch)
     assert any("Preferencias aplicadas" in t for t in plan.tips)
+
+
+def test_custom_days_budget_period(client: TestClient):
+    resp = client.post(
+        "/api/v1/plans/generate",
+        json={
+            "country": "ES",
+            "people": 2,
+            "diet_type": "mediterranea",
+            "goal": "equilibrada",
+            "budget_eur": 45.0,
+            "budget_period": "days",
+            "custom_days": 4,
+            "preferred_store": "mercadona",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    plan = PlanResponse.model_validate(resp.json())
+    assert plan.period_days == 4
+    assert len(plan.days) == 4
+    assert plan.selected_store == "mercadona"
