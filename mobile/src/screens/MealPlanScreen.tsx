@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
@@ -75,6 +78,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   } | null>(null);
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
   const [newWeekModalOpen, setNewWeekModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<'full' | 'day'>('full');
   const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +203,238 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const sheetMaxHeight = Math.max(360, Math.round(windowHeight * 0.88));
   const scrollMaxHeight = Math.max(200, sheetMaxHeight - 130);
 
+  const showTempStatus = (msg: string) => {
+    setError(null);
+    setStatusMessage(msg);
+    setTimeout(() => {
+      setStatusMessage((prev) => (prev === msg ? null : prev));
+    }, 3500);
+  };
+
+  const escapeCsvField = (value: string | number): string => {
+    const str = String(value ?? '');
+    if (/[",\n\r]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const triggerWebDownload = (filename: string, content: string, mimeType: string): boolean => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || typeof Blob === 'undefined') {
+      return false;
+    }
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  };
+
+  const getDaysForExport = () => {
+    if (exportScope === 'day' && activeDay) {
+      return [activeDay];
+    }
+    return plan.days;
+  };
+
+  const buildDietText = (): string => {
+    const targetDays = getDaysForExport();
+    const lines: string[] = [];
+    const scopeLabel =
+      exportScope === 'day' && activeDay
+        ? `${activeDay.day_name} (Día ${activeDay.day_number})`
+        : `Dieta completa (${plan.period_days} días)`;
+
+    lines.push(`🥗 ChefMenu ${activeCountry.flag} ${countryName} — ${scopeLabel}`);
+    lines.push(
+      `👥 ${plan.request.people} ${plan.request.people === 1 ? 'persona' : 'personas'} · 🛒 ${plan.selected_store_name} · 🍽️ ${dietTypesList.join(' + ')}`
+    );
+    if (dietOptionsList.length > 0) {
+      lines.push(`✨ Opciones: ${dietOptionsList.join(' · ')}`);
+    }
+    if (exportScope === 'full') {
+      lines.push(
+        `💶 Cesta estimada: ${formatEur(plan.estimated_total_eur, currencySymbol)} / ${formatEur(plan.budget_eur, currencySymbol)} · ~${plan.nutrition_summary.avg_kcal_per_person_day} kcal/día`
+      );
+    }
+    lines.push('');
+
+    for (const day of targetDays) {
+      lines.push(
+        `📅 ${day.day_name.toUpperCase()} — DÍA ${day.day_number} (${day.kcal_per_person} kcal/pers. · ${formatEur(day.total_cost_eur, currencySymbol)})`
+      );
+      for (const meal of day.meals) {
+        lines.push(
+          `  • ${meal.slot_label}: ${meal.title} (${meal.prep_minutes} min · ${meal.kcal_per_serving} kcal · P ${meal.protein_g}g / C ${meal.carbs_g}g / G ${meal.fat_g}g)`
+        );
+        const ingSummary = meal.ingredients
+          .map((ing) => `${ing.name} (${ing.display_measure})`)
+          .join(', ');
+        lines.push(`    Ingredientes: ${ingSummary}`);
+        if (meal.steps.length > 0) {
+          lines.push(`    Pasos: ${meal.steps.join(' ')}`);
+        }
+      }
+      lines.push('');
+    }
+
+    lines.push('Generado con ChefMenu');
+    return lines.join('\n');
+  };
+
+  const buildDietCsv = (): string => {
+    const targetDays = getDaysForExport();
+    const header = [
+      'Semana',
+      'Día',
+      'Nombre Día',
+      'Turno',
+      'Receta',
+      'Tiempo (min)',
+      'Kcal/pers',
+      'Proteína (g)',
+      'Carbs (g)',
+      'Grasa (g)',
+      `Coste (${currencySymbol})`,
+      'Ingredientes',
+      'Pasos',
+    ].join(',');
+    const rows = [header];
+
+    for (const day of targetDays) {
+      for (const meal of day.meals) {
+        const ingSummary = meal.ingredients
+          .map((ing) => `${ing.name} (${ing.display_measure})`)
+          .join(' | ');
+        const stepsSummary = meal.steps.join(' | ');
+        rows.push(
+          [
+            escapeCsvField(day.week_number || 1),
+            escapeCsvField(day.day_number),
+            escapeCsvField(day.day_name),
+            escapeCsvField(meal.slot_label),
+            escapeCsvField(meal.title),
+            escapeCsvField(meal.prep_minutes),
+            escapeCsvField(meal.kcal_per_serving),
+            escapeCsvField(meal.protein_g),
+            escapeCsvField(meal.carbs_g),
+            escapeCsvField(meal.fat_g),
+            escapeCsvField(meal.estimated_cost_eur.toFixed(2)),
+            escapeCsvField(ingSummary),
+            escapeCsvField(stepsSummary),
+          ].join(',')
+        );
+      }
+    }
+    return `\uFEFF${rows.join('\r\n')}`;
+  };
+
+  const handleCopyDietText = async () => {
+    try {
+      await Clipboard.setStringAsync(buildDietText());
+      setExportModalOpen(false);
+      showTempStatus(
+        exportScope === 'day' && activeDay
+          ? `Menú de ${activeDay.day_name} (Día ${activeDay.day_number}) copiado al portapapeles.`
+          : 'Dieta completa copiada con recetas, medidas y pasos.'
+      );
+    } catch {
+      setError('No se pudo copiar al portapapeles en este navegador.');
+    }
+  };
+
+  const handleShareDiet = async () => {
+    const text = buildDietText();
+    setExportModalOpen(false);
+    try {
+      if (Platform.OS === 'web') {
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          await navigator.share({
+            title:
+              exportScope === 'day' && activeDay
+                ? `ChefMenu · ${activeDay.day_name} (Día ${activeDay.day_number})`
+                : `ChefMenu · Dieta ${plan.period_days} días`,
+            text,
+          });
+          showTempStatus('Dieta compartida correctamente.');
+          return;
+        }
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        await Linking.openURL(waUrl);
+        showTempStatus('Abriendo WhatsApp con tu dieta.');
+      } else {
+        await Share.share({
+          title:
+            exportScope === 'day' && activeDay
+              ? `ChefMenu · ${activeDay.day_name} (Día ${activeDay.day_number})`
+              : `ChefMenu · Dieta ${plan.period_days} días`,
+          message: text,
+        });
+      }
+    } catch {
+      try {
+        await Clipboard.setStringAsync(text);
+        showTempStatus('Dieta copiada al portapapeles para pegar donde quieras.');
+      } catch {
+        setError('No se pudo abrir el menú de compartir.');
+      }
+    }
+  };
+
+  const handleDownloadDietTxt = async () => {
+    const text = buildDietText();
+    const suffix =
+      exportScope === 'day' && activeDay ? `dia-${activeDay.day_number}` : `${plan.period_days}dias`;
+    const filename = `chefmenu-dieta-${suffix}.txt`;
+    setExportModalOpen(false);
+    if (triggerWebDownload(filename, text, 'text/plain;charset=utf-8')) {
+      showTempStatus(`Archivo ${filename} descargado.`);
+    } else {
+      await handleShareDiet();
+    }
+  };
+
+  const handleDownloadDietCsv = async () => {
+    const csv = buildDietCsv();
+    const suffix =
+      exportScope === 'day' && activeDay ? `dia-${activeDay.day_number}` : `${plan.period_days}dias`;
+    const filename = `chefmenu-dieta-${suffix}.csv`;
+    setExportModalOpen(false);
+    if (triggerWebDownload(filename, csv, 'text/csv;charset=utf-8')) {
+      showTempStatus(`Hoja ${filename} descargada (compatible con Excel y Google Sheets).`);
+    } else {
+      try {
+        await Share.share({ title: filename, message: csv });
+      } catch {
+        setError('No se pudo exportar el archivo CSV.');
+      }
+    }
+  };
+
+  const handleCopyPlanLink = async () => {
+    setExportModalOpen(false);
+    let shareUrl = '';
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('plan', plan.plan_id);
+      url.searchParams.set('tab', 'plan');
+      shareUrl = url.toString();
+    } else {
+      shareUrl = `chefmenu://plan?plan=${plan.plan_id}`;
+    }
+    try {
+      await Clipboard.setStringAsync(shareUrl);
+      showTempStatus('Enlace directo a tu dieta copiado. Ábrelo desde cualquier dispositivo.');
+    } catch {
+      setError('No se pudo copiar el enlace.');
+    }
+  };
+
   return (
     <View style={styles.root}>
       {/* M3 Top App Bar */}
@@ -216,6 +453,16 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </View>
         </View>
         <View style={styles.topActions}>
+          <Pressable
+            onPress={() => {
+              setExportScope('full');
+              setExportModalOpen(true);
+            }}
+            style={({ pressed }) => [styles.exportTopBtn, pressed && { opacity: 0.8 }]}
+            accessibilityLabel="Exportar o compartir dieta"
+          >
+            <Ionicons name="share-outline" size={16} color={colors.primary} />
+          </Pressable>
           <Pressable
             onPress={() => setNewWeekModalOpen(true)}
             style={({ pressed }) => [styles.newWeekTopBtn, pressed && { opacity: 0.8 }]}
@@ -440,13 +687,25 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         {/* Active Day Header */}
         {activeDay ? (
           <View style={styles.daySummaryRow}>
-            <Text style={styles.dayHeading}>
-              {activeDay.day_name} · Día {activeDay.day_number}
-            </Text>
-            <Text style={styles.dayMeta}>
-              {activeDay.kcal_per_person} kcal/pers. ·{' '}
-              {formatEur(activeDay.total_cost_eur, currencySymbol)}
-            </Text>
+            <View>
+              <Text style={styles.dayHeading}>
+                {activeDay.day_name} · Día {activeDay.day_number}
+              </Text>
+              <Text style={styles.dayMeta}>
+                {activeDay.kcal_per_person} kcal/pers. ·{' '}
+                {formatEur(activeDay.total_cost_eur, currencySymbol)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                setExportScope('day');
+                setExportModalOpen(true);
+              }}
+              style={({ pressed }) => [styles.exportDayPill, pressed && { opacity: 0.82 }]}
+            >
+              <Ionicons name="share-outline" size={14} color={colors.primary} />
+              <Text style={styles.exportDayPillText}>Exportar día</Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -688,6 +947,193 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   size={18}
                   color={colors.onSurfaceVariant}
                 />
+              </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* M3 Modal Bottom Sheet: Export / Share Diet (Full or By Day) */}
+      <Modal
+        visible={exportModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setExportModalOpen(false)}
+      >
+        <View style={styles.modalRoot}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setExportModalOpen(false)}
+            accessibilityLabel="Cerrar fondo"
+          />
+          <View style={[styles.modalSheet, { maxHeight: sheetMaxHeight }]}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleCol}>
+                <Text style={styles.modalTitle}>Exportar o compartir dieta</Text>
+                <Text style={styles.modalSubtitle}>
+                  {exportScope === 'day' && activeDay
+                    ? `${activeDay.day_name} · Día ${activeDay.day_number} (${activeDay.meals.length} platos)`
+                    : `Dieta completa · ${plan.period_days} días · ${dietTypesList.join(' + ')}`}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setExportModalOpen(false)}
+                style={styles.modalCloseBtn}
+                accessibilityLabel="Cerrar"
+              >
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+
+            {/* M3 Segmented Control: Dieta completa vs Solo este día */}
+            <View style={styles.exportScopeRow}>
+              <Pressable
+                onPress={() => setExportScope('full')}
+                style={[
+                  styles.exportScopeBtn,
+                  styles.exportScopeDivider,
+                  exportScope === 'full' && styles.exportScopeBtnActive,
+                ]}
+              >
+                {exportScope === 'full' ? (
+                  <Ionicons name="checkmark" size={15} color={colors.onSecondaryContainer} />
+                ) : null}
+                <Text
+                  style={[
+                    styles.exportScopeText,
+                    exportScope === 'full' && styles.exportScopeTextActive,
+                  ]}
+                >
+                  Dieta completa ({plan.period_days}d)
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setExportScope('day')}
+                style={[
+                  styles.exportScopeBtn,
+                  exportScope === 'day' && styles.exportScopeBtnActive,
+                ]}
+              >
+                {exportScope === 'day' ? (
+                  <Ionicons name="checkmark" size={15} color={colors.onSecondaryContainer} />
+                ) : null}
+                <Text
+                  style={[
+                    styles.exportScopeText,
+                    exportScope === 'day' && styles.exportScopeTextActive,
+                  ]}
+                >
+                  Solo Día {activeDay?.day_number ?? 1} ({activeDay?.day_name ?? ''})
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Quick day picker when "Solo Día" is selected */}
+            {exportScope === 'day' && plan.days.length > 1 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.exportDaysPicker}
+              >
+                {plan.days.map((d) => {
+                  const selected = activeDay?.day_number === d.day_number;
+                  return (
+                    <Pressable
+                      key={`exp-day-${d.day_number}`}
+                      onPress={() => {
+                        setSelectedWeek(d.week_number || 1);
+                        setSelectedDayNumber(d.day_number);
+                      }}
+                      style={[
+                        styles.exportDayChip,
+                        selected && styles.exportDayChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.exportDayChipText,
+                          selected && styles.exportDayChipTextActive,
+                        ]}
+                      >
+                        D{d.day_number} · {d.day_name.slice(0, 3)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+
+            <ScrollView
+              style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
+              contentContainerStyle={styles.sheetScrollContent}
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={true}
+            >
+              <Pressable onPress={handleCopyDietText} style={styles.sheetOptionSecondary}>
+                <View style={[styles.sheetOptionIconSecondary, { backgroundColor: colors.primaryContainer }]}>
+                  <Ionicons name="copy-outline" size={20} color={colors.onPrimaryContainer} />
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>Copiar texto completo</Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Menú con calorías, ingredientes con medidas y pasos de cocina
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+              </Pressable>
+
+              <Pressable onPress={handleShareDiet} style={styles.sheetOptionSecondary}>
+                <View style={[styles.sheetOptionIconSecondary, { backgroundColor: '#DCFCE7' }]}>
+                  <Ionicons name="logo-whatsapp" size={20} color="#15803D" />
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>Compartir por WhatsApp / App</Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Envía el menú completo o el de hoy a tu móvil o familia
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+              </Pressable>
+
+              <Pressable onPress={handleDownloadDietTxt} style={styles.sheetOptionSecondary}>
+                <View style={[styles.sheetOptionIconSecondary, { backgroundColor: '#E0F2FE' }]}>
+                  <Ionicons name="document-text-outline" size={20} color="#0369A1" />
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>Descargar guía de dieta (.txt)</Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Archivo legible listo para guardar, imprimir o leer offline
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+              </Pressable>
+
+              <Pressable onPress={handleDownloadDietCsv} style={styles.sheetOptionSecondary}>
+                <View style={[styles.sheetOptionIconSecondary, { backgroundColor: '#EDE9FE' }]}>
+                  <Ionicons name="grid-outline" size={20} color="#6D28D9" />
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>Descargar Excel / Google Sheets (.csv)</Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Tabla organizada por día, turno, macros, ingredientes y pasos
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
+              </Pressable>
+
+              <Pressable onPress={handleCopyPlanLink} style={styles.sheetOptionSecondary}>
+                <View style={styles.sheetOptionIconSecondary}>
+                  <Ionicons name="link-outline" size={20} color={colors.onSecondaryContainer} />
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>Copiar enlace directo</Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Abre esta misma dieta en cualquier navegador o dispositivo
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
               </Pressable>
             </ScrollView>
           </View>
@@ -1323,5 +1769,87 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     color: colors.onSurfaceVariant,
+  },
+  exportTopBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportDayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 106, 96, 0.2)',
+  },
+  exportDayPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  exportScopeRow: {
+    flexDirection: 'row',
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.outline,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceContainerLowest,
+    marginTop: spacing.md,
+  },
+  exportScopeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+  },
+  exportScopeDivider: {
+    borderRightWidth: 1,
+    borderRightColor: colors.outline,
+  },
+  exportScopeBtnActive: {
+    backgroundColor: colors.secondaryContainer,
+  },
+  exportScopeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onSurfaceVariant,
+  },
+  exportScopeTextActive: {
+    color: colors.onSecondaryContainer,
+  },
+  exportDaysPicker: {
+    gap: 6,
+    paddingTop: spacing.sm,
+    paddingBottom: 2,
+  },
+  exportDayChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceContainer,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  exportDayChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  exportDayChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.onSurfaceVariant,
+  },
+  exportDayChipTextActive: {
+    color: colors.onPrimary,
   },
 });
