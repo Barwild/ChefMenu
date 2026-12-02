@@ -31,6 +31,7 @@ import { MacroPill } from '../components/MacroPill';
 import { ProgressBar } from '../components/ProgressBar';
 import { RecipeModal } from '../components/RecipeModal';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
+import { exportDietPdf } from '../utils/pdfExport';
 
 interface MealPlanScreenProps {
   plan: PlanResponse;
@@ -386,16 +387,29 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     }
   };
 
-  const handleDownloadDietTxt = async () => {
-    const text = buildDietText();
+  const handleDownloadDietPdf = async () => {
     const suffix =
       exportScope === 'day' && activeDay ? `dia-${activeDay.day_number}` : `${plan.period_days}dias`;
-    const filename = `chefmenu-dieta-${suffix}.txt`;
+    const filename = `chefmenu-dieta-${suffix}.pdf`;
+    const scopeLabel =
+      exportScope === 'day' && activeDay
+        ? `${activeDay.day_name} (Día ${activeDay.day_number})`
+        : `Dieta completa (${plan.period_days} días)`;
     setExportModalOpen(false);
-    if (triggerWebDownload(filename, text, 'text/plain;charset=utf-8')) {
-      showTempStatus(`Archivo ${filename} descargado.`);
-    } else {
-      await handleShareDiet();
+    try {
+      await exportDietPdf({
+        plan,
+        days: getDaysForExport(),
+        scopeLabel,
+        countryName,
+        currencySymbol,
+        dietTypesList,
+        dietOptionsList,
+        filename,
+      });
+      showTempStatus(`PDF ${filename} generado correctamente.`);
+    } catch {
+      setError('No se pudo generar el PDF de la dieta.');
     }
   };
 
@@ -1097,14 +1111,14 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
               </Pressable>
 
-              <Pressable onPress={handleDownloadDietTxt} style={styles.sheetOptionSecondary}>
-                <View style={[styles.sheetOptionIconSecondary, { backgroundColor: '#E0F2FE' }]}>
-                  <Ionicons name="document-text-outline" size={20} color="#0369A1" />
+              <Pressable onPress={handleDownloadDietPdf} style={styles.sheetOptionSecondary}>
+                <View style={[styles.sheetOptionIconSecondary, { backgroundColor: '#FEE2E2' }]}>
+                  <Ionicons name="document-text-outline" size={20} color="#B91C1C" />
                 </View>
                 <View style={styles.sheetOptionBody}>
-                  <Text style={styles.sheetOptionTitle}>Descargar guía de dieta (.txt)</Text>
+                  <Text style={styles.sheetOptionTitle}>Descargar guía de dieta (PDF)</Text>
                   <Text style={styles.sheetOptionDesc}>
-                    Archivo legible listo para guardar, imprimir o leer offline
+                    Documento PDF maquetado con menús, medidas y pasos de cocina
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />

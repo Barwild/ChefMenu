@@ -29,6 +29,7 @@ import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ProgressBar } from '../components/ProgressBar';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
+import { exportShoppingListPdf } from '../utils/pdfExport';
 
 type ListFilter = 'all' | 'pending' | 'checked';
 
@@ -280,14 +281,24 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
     }
   };
 
-  const handleDownloadTxt = async () => {
-    const text = buildPlainTextList(false);
-    const filename = `chefmenu-lista-${plan.shopping_list.store_id}.txt`;
+  const handleDownloadPdf = async () => {
+    const filename = `chefmenu-lista-${plan.shopping_list.store_id}.pdf`;
     setExportModalOpen(false);
-    if (triggerWebDownload(filename, text, 'text/plain;charset=utf-8')) {
-      showSuccess(`Archivo ${filename} descargado.`);
-    } else {
-      await handleShareList();
+    try {
+      await exportShoppingListPdf({
+        plan,
+        checkedSet,
+        pantrySet,
+        remainingTotalEur: stats.remainingTotalEur,
+        totalPantrySavings: stats.totalPantrySavings,
+        coveredCount: stats.coveredCount,
+        totalItemsCount: stats.totalItemsCount,
+        currencySymbol,
+        filename,
+      });
+      showSuccess(`PDF ${filename} generado correctamente.`);
+    } catch {
+      setError('No se pudo generar el PDF de la lista.');
     }
   };
 
@@ -892,23 +903,23 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               </Pressable>
 
               <Pressable
-                onPress={handleDownloadTxt}
+                onPress={handleDownloadPdf}
                 style={({ pressed }) => [
                   styles.exportOption,
                   pressed && styles.exportOptionPressed,
                 ]}
               >
-                <View style={[styles.exportIcon, { backgroundColor: colors.infoBg }]}>
+                <View style={[styles.exportIcon, { backgroundColor: '#FEE2E2' }]}>
                   <Ionicons
                     name="document-text-outline"
                     size={20}
-                    color={colors.info}
+                    color="#B91C1C"
                   />
                 </View>
                 <View style={styles.exportTextCol}>
-                  <Text style={styles.exportOptionTitle}>Descargar checklist (.txt)</Text>
+                  <Text style={styles.exportOptionTitle}>Descargar checklist (PDF)</Text>
                   <Text style={styles.exportOptionSub}>
-                    Archivo listo para guardar o imprimir
+                    Documento PDF maquetado por pasillos listo para imprimir
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.outline} />
