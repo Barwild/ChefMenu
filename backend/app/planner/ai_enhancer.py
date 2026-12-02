@@ -27,13 +27,13 @@ def _build_prompt(plan: PlanResponse) -> str:
         sample_titles.append(f"{day.day_name}: {titles}")
     menu_preview = "\n".join(sample_titles)
 
+    sym = plan.currency_symbol or "€"
     return (
-        "Eres un chef y nutricionista experto en compras económicas en supermercados de Irlanda "
-        "(Tesco, Dunnes Stores, SuperValu, Aldi, Lidl).\n"
+        f"Eres un chef y nutricionista experto en compras económicas en supermercados de {plan.country_name}.\n"
         f"Plan generado: {plan.period_days} días para {plan.request.people} persona(s), "
         f"dieta '{plan.request.diet_type}', objetivo '{plan.request.goal}', "
         f"supermercado elegido: {plan.selected_store_name}, "
-        f"coste total estimado: €{plan.estimated_total_eur:.2f} (presupuesto €{plan.budget_eur:.2f}).\n"
+        f"coste total estimado: {sym}{plan.estimated_total_eur:.2f} (presupuesto {sym}{plan.budget_eur:.2f}).\n"
         f"Muestra de platos:\n{menu_preview}\n\n"
         "Devuelve SOLO un objeto JSON válido con la clave 'chef_tips' conteniendo una lista de "
         "exactamente 2 consejos breves y prácticos en español (máximo 160 caracteres cada uno) "

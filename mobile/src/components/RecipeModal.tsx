@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +27,7 @@ interface RecipeModalProps {
   onClose: () => void;
   onSwapMeal?: () => void;
   swapping?: boolean;
+  currencySymbol?: string;
 }
 
 export const RecipeModal: React.FC<RecipeModalProps> = ({
@@ -34,8 +36,26 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   onClose,
   onSwapMeal,
   swapping = false,
+  currencySymbol = '€',
 }) => {
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (visible && meal) {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          scrollRef.current?.scrollTo({ y: 0, animated: false });
+        });
+      }
+    }
+  }, [visible, meal?.recipe_id]);
+
   if (!meal) return null;
+
+  const sheetMaxHeight = Math.max(360, Math.round(windowHeight * 0.88));
+  const scrollMaxHeight = Math.max(200, sheetMaxHeight - 150);
 
   return (
     <Modal
@@ -44,8 +64,13 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => {}}>
+      <View style={styles.backdrop}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityLabel="Cerrar fondo"
+        />
+        <View style={[styles.sheet, { maxHeight: sheetMaxHeight }]}>
           {/* Authentic M3 Bottom Sheet Drag Handle */}
           <View style={styles.dragHandleWrap}>
             <View style={styles.dragHandle} />
@@ -56,7 +81,9 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <View style={styles.slotBadge}>
                 <Text style={styles.slotText}>{meal.slot_label}</Text>
               </View>
-              <Text style={styles.costText}>{formatEur(meal.estimated_cost_eur)}</Text>
+              <Text style={styles.costText}>
+                {formatEur(meal.estimated_cost_eur, currencySymbol)}
+              </Text>
             </View>
             <Pressable
               onPress={onClose}
@@ -68,9 +95,12 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
           </View>
 
           <ScrollView
-            style={styles.scroll}
+            ref={scrollRef}
+            style={[styles.scroll, { maxHeight: scrollMaxHeight }]}
             contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled={true}
+            showsVerticalScrollIndicator={true}
+            keyboardShouldPersistTaps="handled"
           >
             <Text style={styles.title}>{meal.title}</Text>
 
@@ -165,8 +195,8 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <Text style={styles.doneBtnText}>Entendido</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 };
@@ -181,7 +211,6 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: MAX_SHELL_WIDTH,
-    maxHeight: '88%',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
@@ -240,9 +269,12 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 0,
   },
   scrollContent: {
     padding: spacing.xl,
+    paddingBottom: spacing.xxxl,
     gap: spacing.md,
   },
   title: {

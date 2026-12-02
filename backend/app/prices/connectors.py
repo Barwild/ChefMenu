@@ -1,8 +1,18 @@
-"""Real-time HTTP connectors for Irish supermarkets and external Apify/BasketWatch feeds.
+"""Zero-cost real-time HTTP connectors for European supermarkets & Open Prices.
 
-All network calls enforce strict timeouts (4-5s) and degrade gracefully on
+Includes:
+1. MercadonaDirectConnector: Free public JSON API (`tienda.mercadona.es/api/categories/`).
+2. ConsumDirectConnector: Free public JSON API (`tienda.consum.es/api/rest/V1.0/catalog/product`).
+3. OpenPricesConnector: Free Open Food Facts Open Prices API (`prices.openfoodfacts.org/api/v1/prices`)
+   covering crowd-verified receipt & shelf prices across IE, ES, GB, PT, FR, DE, IT.
+4. DirectStoreWebConnector (`DirectIrishStoreConnector`): Direct store search HTML/JSON
+   connector across all 7 countries parsing Schema.org LD+JSON / __NEXT_DATA__ safely.
+5. BasketWatchApifyConnector: Strictly optional external connector (only used if user
+   explicitly configures an Apify token or BasketWatch key).
+
+All network calls enforce strict timeouts (4-4.5s) and degrade gracefully on
 Cloudflare/WAF blocks, 403/429 responses, timeouts, DNS errors, or offline
-environments without raising unhandled exceptions.
+environments without raising unhandled exceptions or bypassing anti-bot gates.
 """
 from __future__ import annotations
 
@@ -20,18 +30,28 @@ import httpx
 from app.catalog_ids import CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
 from app.prices.cache import utc_now_iso
 from app.prices.catalog_data import (
+    ALL_EUROPE_STORE_IDS,
     CONNECTOR_SEARCH_TERMS,
+    COUNTRIES_META,
+    EUROPE_SEARCH_TERMS,
     REFERENCE_CATALOG,
     STORE_IDS,
     STORE_META_SPECS,
     compute_unit_price,
 )
-from app.schemas import StoreId, StoreProductPrice
+from app.schemas import CountryCode, StoreId, StoreProductPrice
 
-DEFAULT_TIMEOUT_SECONDS = 4.5
-DEFAULT_CONNECT_TIMEOUT = 3.0
+DEFAULT_TIMEOUT_SECONDS = 4.0
+DEFAULT_CONNECT_TIMEOUT = 2.5
 APIFY_ACTOR_TIMEOUT_SECONDS = 25.0
 APIFY_ACTOR_DEFAULT_LIMIT = 400
+
+MERCADONA_CATEGORIES_URL = "https://tienda.mercadona.es/api/categories/"
+CONSUM_SEARCH_URL = "https://tienda.consum.es/api/rest/V1.0/catalog/product"
+OPEN_PRICES_API_URL = "https://prices.openfoodfacts.org/api/v1/prices"
+
+# Key Mercadona grocery subcategory IDs (milk/plant drinks, eggs, fruit, veg, poultry, rice, legumes, oil)
+MERCADONA_DEFAULT_SUBCATEGORY_IDS: tuple[int, ...] = (72, 77, 27, 29, 38, 118, 121, 112)
 
 DEFAULT_APIFY_ACTOR_SYNC_URL = (
     "https://api.apify.com/v2/acts/hawkish_gym~basketwatch-irish-grocery-data/run-sync-get-dataset-items"
@@ -48,19 +68,73 @@ DEFAULT_HEADERS: dict[str, str] = {
         "Chrome/131.0.0.0 Safari/537.36"
     ),
     "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-    "Accept-Language": "en-IE,en;q=0.9",
+    "Accept-Language": "en-IE,en-GB;q=0.9,es-ES;q=0.8,en;q=0.7",
     "Cache-Control": "no-cache",
 }
 
 STORE_SEARCH_URLS: dict[StoreId, str] = {
+    # IE — Irlanda
     "tesco": "https://www.tesco.ie/groceries/en-IE/search?query={query}",
     "dunnes": "https://www.dunnesstoresgrocery.com/sm/delivery/rsid/258/results?q={query}",
     "supervalu": "https://shop.supervalu.ie/sm/delivery/rsid/5550/results?q={query}",
     "aldi": "https://groceries.aldi.ie/en-GB/Search?keywords={query}",
     "lidl": "https://www.lidl.ie/q/search?q={query}",
+    "marks_spencer_ie": "https://www.marksandspencer.com/ie/MSFindItemsByKeyword?searchTerm={query}",
+    "eurospar_ie": "https://www.eurospar.ie/?s={query}",
+    # ES — España
+    "mercadona": "https://tienda.mercadona.es/api/categories/?lang=es",
+    "consum": "https://tienda.consum.es/api/rest/V1.0/catalog/product?q={query}&limit=5",
+    "carrefour_es": "https://www.carrefour.es/supermercado/?q={query}",
+    "lidl_es": "https://www.lidl.es/es/busqueda?query={query}",
+    "aldi_es": "https://www.aldi.es/busqueda.html?query={query}",
+    "dia": "https://www.dia.es/search?q={query}",
+    "alcampo": "https://www.compraonline.alcampo.es/search?q={query}",
+    "eroski": "https://supermercado.eroski.es/es/search/results/?q={query}",
+    "el_corte_ingles": "https://www.elcorteingles.es/supermercado/buscar/?term={query}",
+    # GB — Reino Unido
+    "tesco_uk": "https://www.tesco.com/groceries/en-GB/search?query={query}",
+    "sainsburys": "https://www.sainsburys.co.uk/gol-ui/SearchResults/{query}",
+    "asda": "https://groceries.asda.com/search/{query}",
+    "morrisons": "https://groceries.morrisons.com/search?q={query}",
+    "aldi_uk": "https://groceries.aldi.co.uk/en-GB/Search?keywords={query}",
+    "lidl_uk": "https://www.lidl.co.uk/q/search?q={query}",
+    "waitrose": "https://www.waitrose.com/ecom/shop/search?searchTerm={query}",
+    "marks_spencer_uk": "https://www.ocado.com/search?entry={query}",
+    # PT — Portugal
+    "continente": "https://www.continente.pt/pesquisa/?q={query}",
+    "pingo_doce": "https://www.pingodoce.pt/on/demandware.store/Sites-pingo-doce-Site/pt_PT/Search-Show?q={query}",
+    "mercadona_pt": "https://www.mercadona.pt/pt/atualidade?q={query}",
+    "lidl_pt": "https://www.lidl.pt/q/search?q={query}",
+    "aldi_pt": "https://www.aldi.pt/procurar.html?query={query}",
+    "auchan_pt": "https://www.auchan.pt/pt/pesquisa?q={query}",
+    "intermarche_pt": "https://lojaonline.intermarche.pt/pesquisa?q={query}",
+    # FR — Francia
+    "leclerc": "https://www.e.leclerc/recherche?q={query}",
+    "carrefour_fr": "https://www.carrefour.fr/s?q={query}",
+    "intermarche_fr": "https://www.intermarche.com/recherche/{query}",
+    "auchan_fr": "https://www.auchan.fr/recherche?text={query}",
+    "systeme_u": "https://www.coursesu.com/on/demandware.store/Sites-DigitalU-Site/fr_FR/Search-Show?q={query}",
+    "lidl_fr": "https://www.lidl.fr/q/search?q={query}",
+    "aldi_fr": "https://www.aldi.fr/recherche.html?query={query}",
+    # DE — Alemania
+    "rewe": "https://shop.rewe.de/productList?search={query}",
+    "edeka": "https://www.edeka24.de/index.php?cl=search&searchparam={query}",
+    "aldi_de": "https://www.aldi-sued.de/de/suche.html?query={query}",
+    "lidl_de": "https://www.lidl.de/q/search?q={query}",
+    "kaufland": "https://www.kaufland.de/item/search/?search_value={query}",
+    "penny": "https://www.penny.de/suche?q={query}",
+    "netto": "https://www.netto-online.de/intershop/web/WFS/Plus-NettoDE-Site/de_DE/-/EUR/ViewParametricSearch-SimpleOfferSearch?SearchTerm={query}",
+    # IT — Italia
+    "conad": "https://spesaonline.conad.it/ricerca?q={query}",
+    "coop_it": "https://www.easycoop.com/catalogsearch/result/?q={query}",
+    "esselunga": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/ricerca/{query}",
+    "eurospin": "https://www.eurospin.it/?s={query}",
+    "carrefour_it": "https://www.carrefour.it/spesa-online/ricerca?q={query}",
+    "lidl_it": "https://www.lidl.it/q/search?q={query}",
+    "aldi_it": "https://www.aldi.it/it/ricerca.html?query={query}",
 }
 
-# Core Irish staples probed during direct live store refreshes to keep latency low
+# Core staples probed during direct live store refreshes to keep latency low
 DEFAULT_DIRECT_PROBE_INGREDIENTS: tuple[str, ...] = (
     "leche",
     "huevos",
@@ -81,10 +155,65 @@ _WAF_MARKERS = (
     "perimeterx",
     "enable javascript and cookies to continue",
     "akamai ghost",
+    "datadome",
 )
 
+# Country-specific aliases for multi-country chains (Lidl, Aldi, Tesco, Carrefour, Mercadona, Auchan, Intermarché, M&S)
+_MULTI_COUNTRY_CHAIN_BY_COUNTRY: dict[str, dict[CountryCode, StoreId]] = {
+    "lidl": {
+        "IE": "lidl",
+        "ES": "lidl_es",
+        "GB": "lidl_uk",
+        "PT": "lidl_pt",
+        "FR": "lidl_fr",
+        "DE": "lidl_de",
+        "IT": "lidl_it",
+    },
+    "aldi": {
+        "IE": "aldi",
+        "ES": "aldi_es",
+        "GB": "aldi_uk",
+        "PT": "aldi_pt",
+        "FR": "aldi_fr",
+        "DE": "aldi_de",
+        "IT": "aldi_it",
+    },
+    "tesco": {
+        "IE": "tesco",
+        "GB": "tesco_uk",
+    },
+    "carrefour": {
+        "ES": "carrefour_es",
+        "FR": "carrefour_fr",
+        "IT": "carrefour_it",
+    },
+    "mercadona": {
+        "ES": "mercadona",
+        "PT": "mercadona_pt",
+    },
+    "auchan": {
+        "PT": "auchan_pt",
+        "FR": "auchan_fr",
+        "ES": "alcampo",
+    },
+    "intermarche": {
+        "PT": "intermarche_pt",
+        "FR": "intermarche_fr",
+    },
+    "marks spencer": {
+        "IE": "marks_spencer_ie",
+        "GB": "marks_spencer_uk",
+    },
+    "m s": {
+        "IE": "marks_spencer_ie",
+        "GB": "marks_spencer_uk",
+    },
+}
+
 _STORE_ALIASES: dict[str, StoreId] = {
-    "tesco": "tesco",
+    # Exact store_ids
+    **{sid: sid for sid in ALL_EUROPE_STORE_IDS},
+    # IE
     "tesco ireland": "tesco",
     "tesco ie": "tesco",
     "tesco.ie": "tesco",
@@ -96,14 +225,110 @@ _STORE_ALIASES: dict[str, StoreId] = {
     "super valu": "supervalu",
     "supervalu ireland": "supervalu",
     "supervalu.ie": "supervalu",
-    "aldi": "aldi",
     "aldi ireland": "aldi",
     "aldi ie": "aldi",
     "aldi.ie": "aldi",
-    "lidl": "lidl",
     "lidl ireland": "lidl",
     "lidl ie": "lidl",
     "lidl.ie": "lidl",
+    "eurospar": "eurospar_ie",
+    "eurospar ireland": "eurospar_ie",
+    "m&s ireland": "marks_spencer_ie",
+    # ES
+    "mercadona": "mercadona",
+    "mercadona espana": "mercadona",
+    "carrefour espana": "carrefour_es",
+    "carrefour.es": "carrefour_es",
+    "lidl espana": "lidl_es",
+    "aldi espana": "aldi_es",
+    "consum": "consum",
+    "supermercados consum": "consum",
+    "dia": "dia",
+    "supermercados dia": "dia",
+    "alcampo": "alcampo",
+    "eroski": "eroski",
+    "el corte ingles": "el_corte_ingles",
+    "hipercor": "el_corte_ingles",
+    "supercor": "el_corte_ingles",
+    # GB
+    "tesco uk": "tesco_uk",
+    "tesco express": "tesco_uk",
+    "tesco extra": "tesco_uk",
+    "tesco.com": "tesco_uk",
+    "sainsbury": "sainsburys",
+    "sainsburys": "sainsburys",
+    "sainsbury s": "sainsburys",
+    "asda": "asda",
+    "morrisons": "morrisons",
+    "aldi uk": "aldi_uk",
+    "lidl gb": "lidl_uk",
+    "lidl uk": "lidl_uk",
+    "waitrose": "waitrose",
+    "waitrose & partners": "waitrose",
+    "marks & spencer": "marks_spencer_uk",
+    "m&s food": "marks_spencer_uk",
+    # PT
+    "continente": "continente",
+    "continente modelo": "continente",
+    "continente bom dia": "continente",
+    "pingo doce": "pingo_doce",
+    "mercadona portugal": "mercadona_pt",
+    "lidl portugal": "lidl_pt",
+    "aldi portugal": "aldi_pt",
+    "auchan portugal": "auchan_pt",
+    "intermarche portugal": "intermarche_pt",
+    # FR
+    "leclerc": "leclerc",
+    "e leclerc": "leclerc",
+    "e.leclerc": "leclerc",
+    "carrefour france": "carrefour_fr",
+    "carrefour market": "carrefour_fr",
+    "carrefour city": "carrefour_fr",
+    "intermarche": "intermarche_fr",
+    "intermarche super": "intermarche_fr",
+    "auchan france": "auchan_fr",
+    "auchan supermarche": "auchan_fr",
+    "systeme u": "systeme_u",
+    "super u": "systeme_u",
+    "hyper u": "systeme_u",
+    "u express": "systeme_u",
+    "cooperative u": "systeme_u",
+    "lidl france": "lidl_fr",
+    "aldi france": "aldi_fr",
+    # DE
+    "rewe": "rewe",
+    "rewe city": "rewe",
+    "rewe center": "rewe",
+    "edeka": "edeka",
+    "edeka center": "edeka",
+    "e center": "edeka",
+    "aldi sud": "aldi_de",
+    "aldi nord": "aldi_de",
+    "aldi sued": "aldi_de",
+    "aldi deutschland": "aldi_de",
+    "lidl deutschland": "lidl_de",
+    "kaufland": "kaufland",
+    "penny": "penny",
+    "penny markt": "penny",
+    "netto": "netto",
+    "netto marken discount": "netto",
+    # IT
+    "conad": "conad",
+    "conad city": "conad",
+    "spazio conad": "conad",
+    "coop": "coop_it",
+    "coop italia": "coop_it",
+    "ipercoop": "coop_it",
+    "unicoop": "coop_it",
+    "esselunga": "esselunga",
+    "eurospin": "eurospin",
+    "carrefour italia": "carrefour_it",
+    "lidl italia": "lidl_it",
+    "aldi italia": "aldi_it",
+    # Default IE fallbacks when no country is supplied
+    "tesco": "tesco",
+    "aldi": "aldi",
+    "lidl": "lidl",
 }
 
 
@@ -129,27 +354,50 @@ class ExternalConnectorResult:
 def _normalize_text(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text.lower())
     ascii_only = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    cleaned = re.sub(r"[^a-z0-9%\s]+", " ", ascii_only)
+    cleaned = re.sub(r"[^a-z0-9%\s_]+", " ", ascii_only)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def normalize_store_id(raw: Any) -> Optional[StoreId]:
+def normalize_store_id(raw: Any, country_code: Optional[CountryCode] = None) -> Optional[StoreId]:
+    """Resolve an external store/chain label to a canonical StoreId, respecting country when given."""
     if not raw or not isinstance(raw, str):
         return None
-    key = _normalize_text(raw.replace(".", " "))
+    raw_clean = raw.strip()
+    if raw_clean in ALL_EUROPE_STORE_IDS:
+        if country_code is None or STORE_META_SPECS[raw_clean].country_code == country_code:
+            return raw_clean
+
+    key = _normalize_text(raw_clean.replace(".", " ").replace("&", " ").replace("-", " "))
+
+    if country_code is not None:
+        for chain_prefix, country_map in _MULTI_COUNTRY_CHAIN_BY_COUNTRY.items():
+            if country_code in country_map and (
+                key == chain_prefix or key.startswith(f"{chain_prefix} ") or f" {chain_prefix}" in key
+            ):
+                return country_map[country_code]
+
     if key in _STORE_ALIASES:
-        return _STORE_ALIASES[key]
-    raw_low = raw.strip().lower()
-    if raw_low in _STORE_ALIASES:
-        return _STORE_ALIASES[raw_low]
-    for alias, sid in _STORE_ALIASES.items():
-        if alias in raw_low:
+        sid = _STORE_ALIASES[key]
+        if country_code is None or STORE_META_SPECS[sid].country_code == country_code:
             return sid
+
+    raw_low = raw_clean.lower()
+    if raw_low in _STORE_ALIASES:
+        sid = _STORE_ALIASES[raw_low]
+        if country_code is None or STORE_META_SPECS[sid].country_code == country_code:
+            return sid
+
+    # Longest-alias substring fallback
+    for alias, sid in sorted(_STORE_ALIASES.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if len(alias) >= 3 and re.search(rf"(?:^|\W){re.escape(alias)}(?:$|\W)", key):
+            if country_code is None or STORE_META_SPECS[sid].country_code == country_code:
+                return sid
+
     return None
 
 
 def parse_price_eur(raw: Any) -> Optional[float]:
-    """Parse EUR price from float, int, or string like '€2.49' / '2,49 €'."""
+    """Parse retail price (EUR € or GBP £) from float, int, or string like '€2.49' / '£1.95' / '2,49 €'."""
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, (int, float)):
@@ -177,7 +425,6 @@ def parse_pack_size(
     low = text.lower().replace(",", ".")
 
     if expected_unit == "g":
-        # Multipack e.g. 4 x 145g, 4x160g
         mp = re.search(r"(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|g|gr)\b", low)
         if mp:
             count = float(mp.group(1))
@@ -194,7 +441,7 @@ def parse_pack_size(
         return None
 
     if expected_unit == "ml":
-        mp = re.search(r"(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(ml|cl|l|lt|litre|litres|liter|liters)\b", low)
+        mp = re.search(r"(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(ml|cl|l|lt|litre|litres|liter|liters|litro|litros)\b", low)
         if mp:
             count = float(mp.group(1))
             amount = float(mp.group(2))
@@ -202,7 +449,7 @@ def parse_pack_size(
             mult = 1000.0 if unit.startswith("l") else (10.0 if unit == "cl" else 1.0)
             total = count * amount * mult
             return round(total, 2) if total > 0 else None
-        single = re.search(r"(\d+(?:\.\d+)?)\s*(ml|cl|l|lt|litre|litres|liter|liters)\b", low)
+        single = re.search(r"(\d+(?:\.\d+)?)\s*(ml|cl|l|lt|litre|litres|liter|liters|litro|litros)\b", low)
         if single:
             amount = float(single.group(1))
             unit = single.group(2)
@@ -213,14 +460,17 @@ def parse_pack_size(
 
     # expected_unit == "ud"
     pack_match = re.search(
-        r"\b(\d+)\s*(?:pack|pk|eggs?|wraps?|bulbs?|cubes?|uds?|units?|pieces?|pcs?)\b",
+        r"\b(\d+)\s*(?:pack|pk|eggs?|huevos?|ovos?|oeufs?|eier|uova|wraps?|bulbs?|cabezas?|dientes?|cubes?|pastillas?|uds?|unidades?|units?|pieces?|pcs?|pz|er)\b",
         low,
     )
     if pack_match:
         val = float(pack_match.group(1))
         if 1 <= val <= 48:
             return val
-    leading_count = re.search(r"(?:^|\s)(\d+)\s+(?:irish|free|medium|large|wholemeal|unwaxed)", low)
+    leading_count = re.search(
+        r"(?:^|\s)(\d+)\s+(?:irish|british|free|medium|large|wholemeal|unwaxed|huevos|ovos|oeufs)",
+        low,
+    )
     if leading_count:
         val = float(leading_count.group(1))
         if 1 <= val <= 48:
@@ -234,6 +484,7 @@ def _build_match_index() -> list[tuple[str, str, int]]:
     for meta in CANONICAL_INGREDIENTS:
         iid = meta.ingredient_id
         phrases = list(CONNECTOR_SEARCH_TERMS.get(iid, []))
+        phrases.extend(EUROPE_SEARCH_TERMS.get(iid, []))
         phrases.extend([meta.name_en, meta.name_es])
         seen: set[str] = set()
         for phrase in phrases:
@@ -247,12 +498,36 @@ def _build_match_index() -> list[tuple[str, str, int]]:
 
 _MATCH_INDEX: list[tuple[str, str, int]] = _build_match_index()
 
+# Words indicating processed snacks/desserts/flavoured items to avoid false positives on raw staples
+_PROCESSED_NOISE_WORDS = frozenset(
+    {
+        "chocolate",
+        "choco",
+        "galleta",
+        "galletas",
+        "biscuit",
+        "biscuits",
+        "chips",
+        "helado",
+        "ice",
+        "batido",
+        "pizza",
+        "croquetas",
+        "empanadilla",
+        "perro",
+        "gato",
+        "champu",
+        "corporal",
+        "facial",
+    }
+)
+
 
 def match_ingredient_id(
     product_name: str,
     explicit_ingredient_id: Optional[str] = None,
 ) -> Optional[str]:
-    """Match an external product name to a canonical ingredient_id."""
+    """Match an external European supermarket product name to a canonical ingredient_id."""
     if explicit_ingredient_id and explicit_ingredient_id in INGREDIENTS_BY_ID:
         return explicit_ingredient_id
     if not product_name:
@@ -261,13 +536,16 @@ def match_ingredient_id(
     if not norm_name:
         return None
 
+    name_tokens = set(norm_name.split())
+    if name_tokens.intersection(_PROCESSED_NOISE_WORDS):
+        return None
+
     # Exact phrase substring match (longest/most specific first)
     for iid, phrase, _ in _MATCH_INDEX:
         if re.search(rf"(?:^|\s){re.escape(phrase)}(?:$|\s)", norm_name):
             return iid
 
     # Fallback: all words of a multi-word phrase present in product_name
-    name_tokens = set(norm_name.split())
     best_iid: Optional[str] = None
     best_score = 0
     for iid, phrase, length in _MATCH_INDEX:
@@ -298,6 +576,7 @@ def build_validated_live_price(
     if ingredient_id not in INGREDIENTS_BY_ID or store_id not in STORE_META_SPECS:
         return None
     meta = INGREDIENTS_BY_ID[ingredient_id]
+    spec = STORE_META_SPECS[store_id]
     ref = REFERENCE_CATALOG[store_id][ingredient_id]
 
     parsed_price = parse_price_eur(price_eur)
@@ -318,7 +597,10 @@ def build_validated_live_price(
 
     effective_price = parsed_promo if parsed_promo is not None else parsed_price
     unit_price_eur, unit_price_label = compute_unit_price(
-        effective_price, resolved_size, meta.default_unit
+        effective_price,
+        resolved_size,
+        meta.default_unit,
+        currency_symbol=spec.currency_symbol,
     )
 
     # Sanity-check against reference unit price to reject banners / delivery fees / wrong packs
@@ -331,11 +613,13 @@ def build_validated_live_price(
     if not clean_name:
         clean_name = ref.product_name
 
-    clean_brand = (brand or "").strip() or STORE_META_SPECS[store_id].name
+    clean_brand = (brand or "").strip() or spec.name
 
     return StoreProductPrice(
         ingredient_id=ingredient_id,
         store_id=store_id,
+        country_code=spec.country_code,
+        currency_symbol=spec.currency_symbol,
         product_name=clean_name,
         brand=clean_brand,
         pack_size=round(resolved_size, 2),
@@ -346,7 +630,7 @@ def build_validated_live_price(
         unit_price_eur=unit_price_eur,
         unit_price_label=unit_price_label,
         source="live",
-        product_url=product_url or STORE_META_SPECS[store_id].website,
+        product_url=product_url or spec.website,
         updated_at=updated_at or utc_now_iso(),
     )
 
@@ -379,7 +663,7 @@ def _extract_ld_json_products(obj: Any, out: list[dict[str, Any]]) -> None:
             if not isinstance(offer, dict):
                 continue
             currency = str(offer.get("priceCurrency") or "EUR").upper()
-            if currency not in ("EUR", "€", ""):
+            if currency not in ("EUR", "€", "GBP", "£", ""):
                 continue
             candidate_price = offer.get("price") or offer.get("lowPrice")
             if candidate_price is not None:
@@ -414,7 +698,7 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
 
     def _walk(node: Any, depth: int = 0) -> None:
-        if depth > 6:
+        if depth > 7:
             return
         if isinstance(node, list):
             for entry in node:
@@ -426,6 +710,7 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
         name = (
             node.get("product_name")
             or node.get("productName")
+            or node.get("display_name")
             or node.get("name")
             or node.get("title")
             or node.get("item_name")
@@ -445,8 +730,16 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
             ),
             None,
         )
+        if raw_price is None and isinstance(node.get("price_instructions"), dict):
+            raw_price = node["price_instructions"].get("unit_price")
+
         if isinstance(raw_price, dict):
-            raw_price = raw_price.get("value") or raw_price.get("amount") or raw_price.get("eur")
+            raw_price = (
+                raw_price.get("value")
+                or raw_price.get("amount")
+                or raw_price.get("eur")
+                or raw_price.get("gbp")
+            )
 
         if isinstance(name, str) and raw_price is not None:
             promo = (
@@ -454,6 +747,7 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
                 or node.get("promoPrice")
                 or node.get("clubcard_price")
                 or node.get("clubcardPrice")
+                or node.get("nectar_price")
                 or node.get("offer_price")
                 or node.get("offerPrice")
                 or node.get("sale_price")
@@ -496,7 +790,13 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
                         or node.get("volume")
                     ),
                     "pack_unit": node.get("pack_unit") or node.get("packUnit") or node.get("unit"),
-                    "url": node.get("product_url") or node.get("productUrl") or node.get("url") or node.get("link"),
+                    "url": (
+                        node.get("product_url")
+                        or node.get("productUrl")
+                        or node.get("share_url")
+                        or node.get("url")
+                        or node.get("link")
+                    ),
                     "updated_at": (
                         node.get("updated_at")
                         or node.get("updatedAt")
@@ -508,7 +808,16 @@ def extract_products_from_json(payload: Any) -> list[dict[str, Any]]:
             )
             return
 
-        for key in ("items", "products", "results", "data", "productItems", "props", "pageProps"):
+        for key in (
+            "items",
+            "products",
+            "results",
+            "categories",
+            "data",
+            "productItems",
+            "props",
+            "pageProps",
+        ):
             if key in node:
                 _walk(node[key], depth + 1)
 
@@ -558,7 +867,7 @@ def extract_products_from_html(html_text: str) -> list[dict[str, Any]]:
 
     # 3. Lightweight embedded JSON product snippet pattern ("name": "...", "price": 1.29)
     snippet_pattern = re.compile(
-        r'"(?:name|title)"\s*:\s*"([^"]{4,120})"[^{}]{0,240}"price"\s*:\s*"?€?(\d+\.\d{2})"?',
+        r'"(?:name|title|display_name)"\s*:\s*"([^"]{4,120})"[^{}]{0,240}"price"\s*:\s*"?[€£]?(\d+\.\d{2})"?',
         re.IGNORECASE,
     )
     for m in snippet_pattern.finditer(html_text):
@@ -569,11 +878,518 @@ def extract_products_from_html(html_text: str) -> list[dict[str, Any]]:
     return candidates
 
 
-class DirectIrishStoreConnector:
-    """Direct HTTP search/catalog connector for Irish supermarket websites.
+def _convert_size_unit(
+    raw_size: Any,
+    raw_unit: Any,
+    expected_unit: Literal["g", "ml", "ud"],
+) -> tuple[Optional[float], Optional[str]]:
+    """Normalize size + unit (e.g. 1.5 + 'l' -> 1500.0, 'ml') to canonical pack unit."""
+    if not isinstance(raw_size, (int, float, str)):
+        return None, None
+    try:
+        val = float(str(raw_size).replace(",", "."))
+    except ValueError:
+        return None, None
+    if val <= 0:
+        return None, None
 
-    Gracefully short-circuits per-store when blocked by Cloudflare/WAF, rate-limited,
-    timed out, or offline so callers can fall back cleanly to cache/reference data.
+    u = str(raw_unit or "").strip().lower()
+    if expected_unit == "g":
+        if u in ("kg", "kilo", "kilos", "kilogram", "kilograms"):
+            return round(val * 1000.0, 2), "g"
+        if u in ("g", "gr", "gram", "grams", "gramos"):
+            return round(val, 2), "g"
+    elif expected_unit == "ml":
+        if u in ("l", "lt", "litre", "litres", "liter", "liters", "litro", "litros"):
+            return round(val * 1000.0, 2), "ml"
+        if u == "cl":
+            return round(val * 10.0, 2), "ml"
+        if u in ("ml", "millilitre", "millilitres", "mililitros"):
+            return round(val, 2), "ml"
+    elif expected_unit == "ud":
+        if u in ("ud", "uds", "unidad", "unidades", "unit", "units", "pack", "pk", "pcs", "docena"):
+            mult = 12.0 if u == "docena" else 1.0
+            total = val * mult
+            if 1 <= total <= 48:
+                return round(total, 2), "ud"
+    return None, None
+
+
+class MercadonaDirectConnector:
+    """Zero-cost direct public JSON connector for Mercadona Spain (`tienda.mercadona.es/api/categories/`)."""
+
+    def __init__(
+        self,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        subcategory_ids: Iterable[int] = MERCADONA_DEFAULT_SUBCATEGORY_IDS,
+        max_subcategories: int = 8,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.subcategory_ids = tuple(subcategory_ids)[: max(1, int(max_subcategories))]
+        self._injected_client = client
+
+    def _get_client(self) -> tuple[httpx.Client, bool]:
+        if self._injected_client is not None:
+            return self._injected_client, False
+        client = httpx.Client(
+            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+            headers={
+                "User-Agent": DEFAULT_HEADERS["User-Agent"],
+                "Accept": "application/json",
+                "Accept-Language": "es-ES,es;q=0.9",
+            },
+            follow_redirects=True,
+        )
+        return client, True
+
+    def parse_mercadona_payload(self, payload: Any) -> dict[str, StoreProductPrice]:
+        matched: dict[str, StoreProductPrice] = {}
+
+        def _visit(node: Any) -> None:
+            if isinstance(node, list):
+                for item in node:
+                    _visit(item)
+                return
+            if not isinstance(node, dict):
+                return
+
+            pi = node.get("price_instructions")
+            disp_name = node.get("display_name") or node.get("name")
+            if isinstance(pi, dict) and isinstance(disp_name, str) and pi.get("unit_price") is not None:
+                iid = match_ingredient_id(disp_name, node.get("ingredient_id"))
+                if iid and iid not in matched:
+                    unit_price_val = parse_price_eur(pi.get("unit_price"))
+                    prev_price_val = parse_price_eur(pi.get("previous_unit_price"))
+                    if unit_price_val is not None:
+                        if prev_price_val is not None and prev_price_val > unit_price_val:
+                            base_price = prev_price_val
+                            promo_price: Optional[float] = unit_price_val
+                            badge: Optional[str] = "Bajada de precio"
+                        else:
+                            base_price = unit_price_val
+                            promo_price = None
+                            badge = None
+
+                        expected_unit = INGREDIENTS_BY_ID[iid].default_unit
+                        raw_size = pi.get("unit_size") or pi.get("total_units") or pi.get("pack_size")
+                        raw_fmt = pi.get("size_format") or pi.get("unit_name")
+                        pack_sz, pack_un = _convert_size_unit(raw_size, raw_fmt, expected_unit)
+                        brand = "Hacendado" if "hacendado" in disp_name.lower() else "Mercadona"
+
+                        built = build_validated_live_price(
+                            ingredient_id=iid,
+                            store_id="mercadona",
+                            product_name=disp_name,
+                            brand=brand,
+                            price_eur=base_price,
+                            promo_price_eur=promo_price,
+                            loyalty_label=badge,
+                            pack_size=pack_sz,
+                            pack_unit=pack_un,
+                            product_url=node.get("share_url") or "https://tienda.mercadona.es",
+                        )
+                        if built is not None:
+                            matched[iid] = built
+                return
+
+            for k in ("results", "categories", "products", "items", "data"):
+                if k in node:
+                    _visit(node[k])
+
+        _visit(payload)
+        return matched
+
+    def fetch_prices(self) -> ConnectorResult:
+        client, owns_client = self._get_client()
+        matched: dict[str, StoreProductPrice] = {}
+        try:
+            root_resp = client.get(f"{MERCADONA_CATEGORIES_URL}?lang=es")
+            if _is_waf_blocked(root_resp.status_code, root_resp.text or ""):
+                return ConnectorResult(
+                    store_id="mercadona",
+                    ok=False,
+                    blocked=True,
+                    message=f"Mercadona API devolvió HTTP {root_resp.status_code}; usando catálogo de referencia.",
+                    error=f"http_{root_resp.status_code}",
+                )
+
+            available_sub_ids: set[int] = set()
+            if root_resp.status_code == 200:
+                root_json = root_resp.json()
+                matched.update(self.parse_mercadona_payload(root_json))
+                if isinstance(root_json, dict):
+                    for top_cat in root_json.get("results", []):
+                        if isinstance(top_cat, dict):
+                            for sub in top_cat.get("categories", []):
+                                if isinstance(sub, dict) and isinstance(sub.get("id"), int):
+                                    available_sub_ids.add(sub["id"])
+
+            sub_ids_to_query = [
+                sid for sid in self.subcategory_ids if (not available_sub_ids or sid in available_sub_ids)
+            ]
+            for sub_id in sub_ids_to_query:
+                try:
+                    sub_resp = client.get(f"{MERCADONA_CATEGORIES_URL}{sub_id}/?lang=es")
+                    if sub_resp.status_code == 200:
+                        for iid, price_obj in self.parse_mercadona_payload(sub_resp.json()).items():
+                            matched.setdefault(iid, price_obj)
+                except (httpx.HTTPError, ValueError):
+                    continue
+
+            if matched:
+                return ConnectorResult(
+                    store_id="mercadona",
+                    items=list(matched.values()),
+                    ok=True,
+                    blocked=False,
+                    message=f"Actualizados {len(matched)} precios en vivo desde la API pública de Mercadona.",
+                )
+            return ConnectorResult(
+                store_id="mercadona",
+                items=[],
+                ok=False,
+                blocked=False,
+                message="Sin coincidencias directas en Mercadona; usando catálogo de referencia.",
+            )
+        except Exception as exc:
+            return ConnectorResult(
+                store_id="mercadona",
+                items=list(matched.values()),
+                ok=bool(matched),
+                blocked=True,
+                message="Error de red consultando Mercadona; usando catálogo de referencia.",
+                error=str(exc),
+            )
+        finally:
+            if owns_client:
+                client.close()
+
+
+class ConsumDirectConnector:
+    """Zero-cost direct public JSON connector for Consum Spain (`tienda.consum.es/api/rest/V1.0/catalog/product`)."""
+
+    DEFAULT_QUERIES: tuple[tuple[str, str], ...] = (
+        ("leche", "leche semidesnatada"),
+        ("huevos", "huevos camperos"),
+        ("pechuga_pollo", "pechuga de pollo"),
+        ("platano", "platano"),
+        ("arroz_basmati", "arroz basmati"),
+        ("aceite_oliva", "aceite de oliva virgen extra"),
+        ("garbanzos", "garbanzo cocido"),
+        ("avena", "copos de avena"),
+    )
+
+    def __init__(
+        self,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        max_queries: int = 6,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.max_queries = max(1, int(max_queries))
+        self._injected_client = client
+
+    def _get_client(self) -> tuple[httpx.Client, bool]:
+        if self._injected_client is not None:
+            return self._injected_client, False
+        client = httpx.Client(
+            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+            headers={
+                "User-Agent": DEFAULT_HEADERS["User-Agent"],
+                "Accept": "application/json",
+                "Accept-Language": "es-ES,es;q=0.9",
+            },
+            follow_redirects=True,
+        )
+        return client, True
+
+    def parse_consum_payload(self, payload: Any) -> dict[str, StoreProductPrice]:
+        matched: dict[str, StoreProductPrice] = {}
+        products = payload.get("products", []) if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
+        for entry in products:
+            if not isinstance(entry, dict):
+                continue
+            pdata = entry.get("productData") if isinstance(entry.get("productData"), dict) else entry
+            price_data = entry.get("priceData") if isinstance(entry.get("priceData"), dict) else {}
+
+            raw_name = str(pdata.get("description") or pdata.get("name") or "")
+            if not raw_name:
+                continue
+            iid = match_ingredient_id(raw_name, entry.get("ingredient_id"))
+            if iid is None or iid in matched:
+                continue
+
+            base_price: Optional[float] = None
+            promo_price: Optional[float] = None
+            prices_arr = price_data.get("prices") if isinstance(price_data.get("prices"), list) else []
+            for pobj in prices_arr:
+                if not isinstance(pobj, dict):
+                    continue
+                pid = str(pobj.get("id") or "").upper()
+                val_dict = pobj.get("value") if isinstance(pobj.get("value"), dict) else {}
+                amt = parse_price_eur(val_dict.get("centAmount") or pobj.get("price"))
+                if amt is None:
+                    continue
+                if "OFFER" in pid or "PROMO" in pid:
+                    promo_price = amt
+                elif base_price is None:
+                    base_price = amt
+
+            if base_price is None:
+                base_price = parse_price_eur(entry.get("price") or pdata.get("price"))
+            if base_price is None:
+                continue
+
+            brand_obj = pdata.get("brand")
+            brand_name = brand_obj.get("name") if isinstance(brand_obj, dict) else brand_obj
+            built = build_validated_live_price(
+                ingredient_id=iid,
+                store_id="consum",
+                product_name=raw_name,
+                brand=str(brand_name).title() if brand_name else "Consum",
+                price_eur=base_price,
+                promo_price_eur=promo_price,
+                loyalty_label="Mundo Consum" if promo_price else None,
+                product_url=pdata.get("url") or "https://tienda.consum.es",
+            )
+            if built is not None:
+                matched[iid] = built
+        return matched
+
+    def fetch_prices(self) -> ConnectorResult:
+        client, owns_client = self._get_client()
+        matched: dict[str, StoreProductPrice] = {}
+        try:
+            for _, q_text in self.DEFAULT_QUERIES[: self.max_queries]:
+                resp = client.get(CONSUM_SEARCH_URL, params={"q": q_text, "limit": "5"})
+                if _is_waf_blocked(resp.status_code, resp.text or ""):
+                    return ConnectorResult(
+                        store_id="consum",
+                        items=list(matched.values()),
+                        ok=bool(matched),
+                        blocked=True,
+                        message=f"Consum API devolvió HTTP {resp.status_code}; usando referencia.",
+                        error=f"http_{resp.status_code}",
+                    )
+                if resp.status_code != 200:
+                    continue
+                for iid, item in self.parse_consum_payload(resp.json()).items():
+                    matched.setdefault(iid, item)
+
+            if matched:
+                return ConnectorResult(
+                    store_id="consum",
+                    items=list(matched.values()),
+                    ok=True,
+                    blocked=False,
+                    message=f"Actualizados {len(matched)} precios en vivo desde Consum España.",
+                )
+            return ConnectorResult(
+                store_id="consum",
+                items=[],
+                ok=False,
+                blocked=False,
+                message="Sin coincidencias directas en Consum; usando catálogo de referencia.",
+            )
+        except Exception as exc:
+            return ConnectorResult(
+                store_id="consum",
+                items=list(matched.values()),
+                ok=bool(matched),
+                blocked=True,
+                message="Error de red consultando Consum; usando catálogo de referencia.",
+                error=str(exc),
+            )
+        finally:
+            if owns_client:
+                client.close()
+
+
+class OpenPricesConnector:
+    """100% Free Public API connector for Open Food Facts — Open Prices across Europe."""
+
+    def __init__(
+        self,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        page_size: int = 100,
+        api_url: str = OPEN_PRICES_API_URL,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.page_size = max(10, min(int(page_size), 100))
+        self.api_url = api_url
+        self._injected_client = client
+
+    def _get_client(self) -> tuple[httpx.Client, bool]:
+        if self._injected_client is not None:
+            return self._injected_client, False
+        client = httpx.Client(
+            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+            headers={
+                "User-Agent": "ChefMenu-Europe/1.0 (https://github.com/openfoodfacts/open-prices)",
+                "Accept": "application/json",
+            },
+            follow_redirects=True,
+        )
+        return client, True
+
+    def parse_open_prices_payload(
+        self,
+        payload: Any,
+        country: CountryCode,
+        target_stores: Optional[Iterable[StoreId]] = None,
+    ) -> dict[StoreId, list[StoreProductPrice]]:
+        country_spec = COUNTRIES_META[country]
+        allowed_stores = (
+            set(target_stores) & set(country_spec.store_ids)
+            if target_stores is not None
+            else set(country_spec.store_ids)
+        )
+        deduped: dict[StoreId, dict[str, StoreProductPrice]] = {sid: {} for sid in allowed_stores}
+
+        items = payload.get("items", []) if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+
+            loc = entry.get("location") if isinstance(entry.get("location"), dict) else {}
+            loc_country = str(
+                loc.get("osm_address_country_code")
+                or entry.get("osm_address_country_code")
+                or country
+            ).upper()
+            if loc_country and loc_country != country:
+                continue
+
+            currency = str(entry.get("currency") or country_spec.currency_code).upper()
+            if currency != country_spec.currency_code:
+                continue
+
+            raw_store_name = (
+                entry.get("location_osm_name")
+                or entry.get("osm_name")
+                or loc.get("osm_name")
+                or loc.get("osm_brand")
+                or entry.get("store")
+            )
+            store_id = normalize_store_id(raw_store_name, country_code=country)
+            if store_id is None or store_id not in allowed_stores:
+                continue
+
+            prod = entry.get("product") if isinstance(entry.get("product"), dict) else {}
+            prod_name = str(entry.get("product_name") or prod.get("product_name") or "")
+            if not prod_name:
+                continue
+
+            iid = match_ingredient_id(prod_name, entry.get("ingredient_id"))
+            if iid is None or iid in deduped[store_id]:
+                continue
+
+            raw_price = entry.get("price")
+            raw_undiscounted = entry.get("price_without_discount")
+            is_disc = bool(entry.get("price_is_discounted"))
+            price_val = parse_price_eur(raw_price)
+            if price_val is None:
+                continue
+
+            if is_disc and raw_undiscounted is not None:
+                undisc_val = parse_price_eur(raw_undiscounted)
+                if undisc_val is not None and undisc_val > price_val:
+                    base_price = undisc_val
+                    promo_price: Optional[float] = price_val
+                else:
+                    base_price = price_val
+                    promo_price = None
+            else:
+                base_price = price_val
+                promo_price = None
+
+            expected_unit = INGREDIENTS_BY_ID[iid].default_unit
+            pack_sz, pack_un = _convert_size_unit(
+                prod.get("product_quantity"),
+                prod.get("product_quantity_unit"),
+                expected_unit,
+            )
+            if pack_sz is None and isinstance(prod.get("quantity"), str):
+                pack_sz = parse_pack_size(prod["quantity"], expected_unit)
+                if pack_sz is not None:
+                    pack_un = expected_unit
+
+            brand_str = str(prod.get("brands") or "").split(",")[0].strip() or None
+            built = build_validated_live_price(
+                ingredient_id=iid,
+                store_id=store_id,
+                product_name=prod_name,
+                brand=brand_str,
+                price_eur=base_price,
+                promo_price_eur=promo_price,
+                loyalty_label="Open Prices Oferta" if promo_price else None,
+                pack_size=pack_sz,
+                pack_unit=pack_un,
+                product_url=STORE_META_SPECS[store_id].website,
+                updated_at=str(entry.get("date") or entry.get("created") or utc_now_iso()),
+            )
+            if built is not None:
+                deduped[store_id][iid] = built
+
+        return {sid: list(m.values()) for sid, m in deduped.items() if m}
+
+    def fetch_country_prices(
+        self,
+        country: CountryCode = "IE",
+        target_stores: Optional[Iterable[StoreId]] = None,
+    ) -> ExternalConnectorResult:
+        client, owns_client = self._get_client()
+        try:
+            resp = client.get(
+                self.api_url,
+                params={
+                    "osm_address_country_code": country,
+                    "location__osm_address_country_code": country,
+                    "size": str(self.page_size),
+                    "order_by": "-created",
+                },
+            )
+            if resp.status_code != 200:
+                return ExternalConnectorResult(
+                    items_by_store={},
+                    provider_used="open_prices",
+                    ok=False,
+                    message=f"Open Prices HTTP {resp.status_code} para {country}.",
+                    error=f"http_{resp.status_code}",
+                )
+            parsed = self.parse_open_prices_payload(resp.json(), country=country, target_stores=target_stores)
+            total = sum(len(v) for v in parsed.values())
+            return ExternalConnectorResult(
+                items_by_store=parsed,
+                provider_used="open_prices",
+                ok=total > 0,
+                message=(
+                    f"Open Prices ({country}): {total} precios reales verificados."
+                    if total > 0
+                    else f"Open Prices ({country}) consultado sin coincidencias directas en este lote."
+                ),
+            )
+        except Exception as exc:
+            return ExternalConnectorResult(
+                items_by_store={},
+                provider_used="open_prices",
+                ok=False,
+                message=f"Open Prices no disponible temporalmente ({country}).",
+                error=str(exc),
+            )
+        finally:
+            if owns_client:
+                client.close()
+
+
+class DirectIrishStoreConnector:
+    """Direct HTTP search/catalog connector for supermarkets across all 7 European countries.
+
+    Routes Mercadona (`mercadona`) and Consum (`consum`) to their dedicated zero-cost
+    public JSON endpoints, and queries store search pages for LD+JSON / __NEXT_DATA__
+    across IE, ES, GB, PT, FR, DE, IT with strict 4s timeouts and graceful WAF fallback.
     """
 
     def __init__(
@@ -596,12 +1412,43 @@ class DirectIrishStoreConnector:
         )
         return client, True
 
+    def _search_term_for_store(self, iid: str, store_id: StoreId) -> str:
+        ccode = STORE_META_SPECS[store_id].country_code if store_id in STORE_META_SPECS else "IE"
+        if ccode in ("IE", "GB"):
+            terms = CONNECTOR_SEARCH_TERMS.get(iid) or [INGREDIENTS_BY_ID[iid].name_en]
+            return terms[0].replace("irish ", "").strip() if ccode == "GB" else terms[0]
+        if ccode == "ES":
+            return INGREDIENTS_BY_ID[iid].name_es.replace(" irlandesas", "").replace(" irlandesa", "").replace(" irlandés", "")
+        eu_terms = EUROPE_SEARCH_TERMS.get(iid)
+        if eu_terms:
+            # Pick language-appropriate synonym index when available
+            idx_map = {"PT": 1, "FR": 2, "DE": 3, "IT": 4}
+            idx = idx_map.get(ccode, 0)
+            if idx < len(eu_terms):
+                return eu_terms[idx]
+            return eu_terms[0]
+        return INGREDIENTS_BY_ID[iid].name_en
+
     def fetch_store_prices(
         self,
         store_id: StoreId,
         ingredient_ids: Optional[list[str]] = None,
     ) -> ConnectorResult:
-        if store_id not in STORE_SEARCH_URLS:
+        if store_id == "mercadona":
+            return MercadonaDirectConnector(
+                timeout_seconds=self.timeout_seconds,
+                max_subcategories=min(8, max(2, self.max_queries_per_store)),
+                client=self._injected_client,
+            ).fetch_prices()
+
+        if store_id == "consum":
+            return ConsumDirectConnector(
+                timeout_seconds=self.timeout_seconds,
+                max_queries=min(6, max(2, self.max_queries_per_store)),
+                client=self._injected_client,
+            ).fetch_prices()
+
+        if store_id not in STORE_SEARCH_URLS or store_id not in STORE_META_SPECS:
             return ConnectorResult(
                 store_id=store_id,
                 ok=False,
@@ -618,8 +1465,7 @@ class DirectIrishStoreConnector:
             for iid in target_ids:
                 if iid not in INGREDIENTS_BY_ID:
                     continue
-                terms = CONNECTOR_SEARCH_TERMS.get(iid) or [INGREDIENTS_BY_ID[iid].name_en]
-                query = quote_plus(terms[0])
+                query = quote_plus(self._search_term_for_store(iid, store_id))
                 url = url_template.format(query=query)
 
                 try:
@@ -675,7 +1521,6 @@ class DirectIrishStoreConnector:
                     cand_iid = match_ingredient_id(cand_name, cand.get("ingredient_id"))
                     if cand_iid is None:
                         continue
-                    # Prioritize exact requested ingredient or any valid canonical match
                     price_val = parse_price_eur(cand.get("price"))
                     if price_val is None:
                         continue
@@ -713,7 +1558,7 @@ class DirectIrishStoreConnector:
                     "using cached/reference prices."
                 ),
             )
-        except Exception as exc:  # Defensive guarantee: never crash refresh pipeline
+        except Exception as exc:
             return ConnectorResult(
                 store_id=store_id,
                 items=list(matched.values()),
@@ -727,8 +1572,11 @@ class DirectIrishStoreConnector:
                 client.close()
 
 
+DirectStoreWebConnector = DirectIrishStoreConnector
+
+
 class BasketWatchApifyConnector:
-    """Pluggable connector for BasketWatch Ireland API and Apify Actor / dataset runs."""
+    """Strictly optional connector for BasketWatch Ireland API and Apify Actor / dataset runs."""
 
     def __init__(
         self,
@@ -770,7 +1618,7 @@ class BasketWatchApifyConnector:
             timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
             headers={
                 "Accept": "application/json",
-                "User-Agent": "ChefMenu-Ireland/1.0",
+                "User-Agent": "ChefMenu-Europe/1.0",
             },
             follow_redirects=True,
         )
@@ -800,7 +1648,7 @@ class BasketWatchApifyConnector:
         target_stores: Optional[Iterable[StoreId]] = None,
     ) -> dict[StoreId, list[StoreProductPrice]]:
         """Normalize an Apify or BasketWatch JSON payload into validated StoreProductPrice items."""
-        allowed_stores = set(target_stores) if target_stores is not None else set(STORE_IDS)
+        allowed_stores = set(target_stores) if target_stores is not None else set(ALL_EUROPE_STORE_IDS)
         raw_items = extract_products_from_json(payload)
         deduped: dict[StoreId, dict[str, StoreProductPrice]] = {sid: {} for sid in allowed_stores}
 

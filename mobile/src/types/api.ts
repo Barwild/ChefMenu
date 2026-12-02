@@ -1,4 +1,6 @@
-export type StoreId = 'tesco' | 'dunnes' | 'supervalu' | 'aldi' | 'lidl';
+export type CountryCode = 'IE' | 'ES' | 'GB' | 'PT' | 'FR' | 'DE' | 'IT';
+
+export type StoreId = string;
 
 export type PreferredStoreId = 'auto' | StoreId;
 
@@ -42,6 +44,9 @@ export interface IngredientMeta {
 
 export interface StoreInfo {
   store_id: StoreId;
+  country_code?: CountryCode;
+  currency_code?: string;
+  currency_symbol?: string;
   name: string;
   short_name: string;
   brand_color: string;
@@ -54,9 +59,21 @@ export interface StoreInfo {
   last_updated?: string | null;
 }
 
+export interface CountryInfo {
+  country_code: CountryCode;
+  name: string;
+  flag: string;
+  currency_code: string;
+  currency_symbol: string;
+  default_weekly_budget: number;
+  stores: StoreInfo[];
+}
+
 export interface StoreProductPrice {
   ingredient_id: string;
   store_id: StoreId;
+  country_code?: CountryCode;
+  currency_symbol?: string;
   product_name: string;
   brand: string;
   pack_size: number;
@@ -85,6 +102,7 @@ export interface RefreshReport {
 }
 
 export interface RefreshRequest {
+  country?: CountryCode | null;
   stores?: StoreId[] | null;
   force?: boolean;
 }
@@ -153,6 +171,8 @@ export interface ShoppingAisle {
 export interface ShoppingList {
   store_id: StoreId;
   store_name: string;
+  country_code?: CountryCode;
+  currency_symbol?: string;
   total_eur: number;
   pantry_savings_eur: number;
   total_items: number;
@@ -182,6 +202,7 @@ export interface NutritionSummary {
 }
 
 export interface PlanRequest {
+  country?: CountryCode;
   people: number;
   diet_type: DietType;
   diet_types?: DietType[];
@@ -205,6 +226,10 @@ export interface PlanResponse {
   plan_id: string;
   created_at: string;
   request: PlanRequest;
+  country?: CountryCode;
+  country_name?: string;
+  currency_code?: string;
+  currency_symbol?: string;
   selected_store: StoreId;
   selected_store_name: string;
   period_days: number;

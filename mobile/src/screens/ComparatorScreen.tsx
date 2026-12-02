@@ -10,12 +10,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { PlanResponse, StoreId } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
+import { getCountryByCode } from '../constants/onboardingData';
 import {
   colors,
+  getStoreTheme,
   radius,
   shadows,
   spacing,
-  STORE_THEMES,
   typography,
 } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
@@ -37,6 +38,14 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const activeCountry = useMemo(
+    () => getCountryByCode(plan.country ?? plan.request.country),
+    [plan.country, plan.request.country]
+  );
+  const countryName = plan.country_name || activeCountry.name;
+  const currencySymbol =
+    plan.currency_symbol || activeCountry.currency_symbol || '€';
+
   const rankedStores = useMemo(() => {
     return [...plan.store_comparison].sort((a, b) => a.total_eur - b.total_eur);
   }, [plan.store_comparison]);
@@ -56,8 +65,9 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
     try {
       const updated = await api.switchStore(plan.plan_id, { store_id: storeId });
       onPlanUpdated(updated);
+      const nextSym = updated.currency_symbol || currencySymbol;
       setSuccessMsg(
-        `Lista cambiada a ${updated.selected_store_name} (${formatEur(updated.estimated_total_eur)}).`
+        `Lista cambiada a ${updated.selected_store_name} (${formatEur(updated.estimated_total_eur, nextSym)}).`
       );
     } catch (err: unknown) {
       setError(
@@ -76,9 +86,11 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
       <View style={styles.topAppBar}>
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
-          <Text style={styles.title}>Comparador Irlanda</Text>
-          <Text style={styles.subtitle}>
-            Tu cesta comparada en los 5 supermercados irlandeses
+          <Text style={styles.title} numberOfLines={1}>
+            Comparador · {activeCountry.flag} {countryName}
+          </Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            Tu cesta comparada en los {rankedStores.length} supermercados de {countryName}
           </Text>
         </View>
       </View>
@@ -106,13 +118,16 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                 color={colors.onPrimary}
               />
               <Text style={styles.savingsPillText}>
-                Ahorra {formatEur(maxSavings)}
+                Ahorra {formatEur(maxSavings, currencySymbol)}
               </Text>
             </View>
           </View>
           <View style={styles.summaryMetaStrip}>
             <Text style={styles.summaryFoot}>
-              Presupuesto: <Text style={styles.bold}>{formatEur(plan.budget_eur)}</Text>{' '}
+              Presupuesto:{' '}
+              <Text style={styles.bold}>
+                {formatEur(plan.budget_eur, currencySymbol)}
+              </Text>{' '}
               ({plan.period_days} días) · Activo:{' '}
               <Text style={styles.bold}>{plan.selected_store_name}</Text>
             </Text>
@@ -143,7 +158,11 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
           <View style={styles.barsWrap}>
             {rankedStores.map((store) => {
               const pct = Math.max(18, (store.total_eur / maxTotal) * 100);
-              const theme = STORE_THEMES[store.store_id];
+              const theme = getStoreTheme(
+                store.store_id,
+                store.store_name,
+                store.brand_color
+              );
               const isSelected = store.store_id === plan.selected_store;
               return (
                 <View key={store.store_id} style={styles.barRow}>
@@ -172,7 +191,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                       store.is_cheapest && styles.barAmountCheapest,
                     ]}
                   >
-                    {formatEur(store.total_eur)}
+                    {formatEur(store.total_eur, currencySymbol)}
                   </Text>
                 </View>
               );
@@ -185,7 +204,11 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
           {rankedStores.map((store, index) => {
             const isSelected = store.store_id === plan.selected_store;
             const isSwitching = switchingStore === store.store_id;
-            const theme = STORE_THEMES[store.store_id];
+            const theme = getStoreTheme(
+              store.store_id,
+              store.store_name,
+              store.brand_color
+            );
             const isFilledCta = store.is_cheapest;
 
             return (
@@ -218,9 +241,16 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                           #{index + 1}
                         </Text>
                       </View>
-                      <StoreBadge storeId={store.store_id} showFullName />
+                      <StoreBadge
+                        storeId={store.store_id}
+                        storeName={store.store_name}
+                        brandColor={store.brand_color}
+                        showFullName
+                      />
                     </View>
-                    <Text style={styles.cardPrice}>{formatEur(store.total_eur)}</Text>
+                    <Text style={styles.cardPrice}>
+                      {formatEur(store.total_eur, currencySymbol)}
+                    </Text>
                   </View>
 
                   {/* M3 Tonal Badge Chips */}
@@ -275,7 +305,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                   <View style={styles.statsLine}>
                     <Text style={styles.statText}>
                       {store.savings_vs_most_expensive_eur > 0
-                        ? `Ahorras ${formatEur(store.savings_vs_most_expensive_eur)} frente al más caro`
+                        ? `Ahorras ${formatEur(store.savings_vs_most_expensive_eur, currencySymbol)} frente al más caro`
                         : 'Referencia de precio más alto'}
                     </Text>
                     <Text style={styles.statItems}>

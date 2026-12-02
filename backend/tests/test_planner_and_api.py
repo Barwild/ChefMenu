@@ -133,12 +133,12 @@ def test_generate_weekly_plan_for_all_8_diets(client: TestClient, diet: DietType
     assert plan.estimated_total_eur > 0
     assert plan.estimated_total_eur == plan.shopping_list.total_eur
     assert plan.weekly_equivalent_eur == plan.estimated_total_eur
-    assert len(plan.store_comparison) == 5
+    assert len(plan.store_comparison) == len(ALL_STORE_IDS)
     assert plan.store_comparison[0].is_cheapest is True
     assert plan.selected_store == plan.store_comparison[0].store_id
     assert all(
         plan.store_comparison[i].total_eur <= plan.store_comparison[i + 1].total_eur
-        for i in range(4)
+        for i in range(len(plan.store_comparison) - 1)
     )
 
     for day in plan.days:
@@ -419,7 +419,7 @@ def test_all_core_rest_endpoints(client: TestClient):
     stores_resp = client.get("/api/v1/stores")
     assert stores_resp.status_code == 200
     stores = [StoreInfo.model_validate(s) for s in stores_resp.json()]
-    assert len(stores) == 5
+    assert len(stores) == len(ALL_STORE_IDS)
     assert {s.store_id for s in stores} == set(ALL_STORE_IDS)
 
     # 3. GET /api/v1/ingredients
@@ -624,7 +624,7 @@ def test_new_week_endpoint_generates_fresh_meals_and_shopping_list(client: TestC
     assert second_recipe_ids != first_recipe_ids
     assert second_plan.shopping_list.total_eur > 0
     assert second_plan.shopping_list.total_items > 0
-    assert len(second_plan.store_comparison) == 5
+    assert len(second_plan.store_comparison) == len(ALL_STORE_IDS)
 
     # Missing plan returns 404
     assert client.post("/api/v1/plans/nonexistent-plan-id/new-week").status_code == 404

@@ -14,6 +14,7 @@ from typing import Any, get_args
 
 from app.catalog_ids import INGREDIENTS_BY_ID
 from app.prices.blob_store import VercelBlobStore
+from app.prices.catalog_data import COUNTRIES_META, STORE_META_SPECS
 from app.planner.recipes import (
     DAY_NAMES_ES,
     RECIPES,
@@ -27,6 +28,7 @@ from app.planner.shopping import (
     compute_recipe_cost_eur,
     effective_pack_price,
     format_meal_measure,
+    get_country_store_ids,
     normalize_text,
     resolve_ingredient_ids,
 )
@@ -386,6 +388,8 @@ def _generate_tips(
     shopping_items_reused: list[str],
 ) -> list[str]:
     tips: list[str] = []
+    cspec = COUNTRIES_META[request.country]
+    sym = cspec.currency_symbol
 
     selected_comp = next((c for c in comparison if c.store_id == selected_store), comparison[0])
     cheapest_comp = comparison[0]
@@ -393,26 +397,26 @@ def _generate_tips(
 
     if selected_comp.savings_vs_most_expensive_eur >= 0.50:
         tips.append(
-            f"Comprar en {selected_store_name} ahorra €{selected_comp.savings_vs_most_expensive_eur:.2f} "
-            f"frente a {most_expensive.store_name} para este mismo menú."
+            f"Comprar en {selected_store_name} ahorra {sym}{selected_comp.savings_vs_most_expensive_eur:.2f} "
+            f"frente a {most_expensive.store_name} para este mismo menú en {cspec.name}."
         )
     elif cheapest_comp.store_id != selected_store:
         diff = round(selected_comp.total_eur - cheapest_comp.total_eur, 2)
         if diff >= 0.50:
             tips.append(
-                f"Si cambias tu lista a {cheapest_comp.store_name} ahorrarías €{diff:.2f} adicionales."
+                f"Si cambias tu lista a {cheapest_comp.store_name} ahorrarías {sym}{diff:.2f} adicionales."
             )
 
     if estimated_total_eur <= request.budget_eur:
         margin = round(request.budget_eur - estimated_total_eur, 2)
         if margin >= 1.0:
             tips.append(
-                f"Menú dentro de presupuesto con €{margin:.2f} de margen sobre tu límite de €{request.budget_eur:.2f}."
+                f"Menú dentro de presupuesto con {sym}{margin:.2f} de margen sobre tu límite de {sym}{request.budget_eur:.2f}."
             )
     else:
         over = round(estimated_total_eur - request.budget_eur, 2)
         tips.append(
-            f"Tu presupuesto es muy ajustado (€{over:.2f} sobre el objetivo): marca básicos que ya tengas en despensa "
+            f"Tu presupuesto es muy ajustado ({sym}{over:.2f} sobre el objetivo): marca básicos que ya tengas en despensa "
             f"o elige el objetivo 'Ahorro' para reducir envases."
         )
 
@@ -424,40 +428,30 @@ def _generate_tips(
 
     if pantry_savings_eur >= 0.50:
         tips.append(
-            f"Has ahorrado €{pantry_savings_eur:.2f} gracias a los ingredientes marcados en tu despensa."
+            f"Has ahorrado {sym}{pantry_savings_eur:.2f} gracias a los ingredientes marcados en tu despensa."
         )
 
-    # Ireland supermarket loyalty tips
-    dunnes_comp = next((c for c in comparison if c.store_id == "dunnes"), None)
-    if selected_store == "dunnes" and estimated_total_eur >= 50.0:
-        vouchers = int(estimated_total_eur // 50)
-        tips.append(
-            f"Tip Dunnes Stores: con €{estimated_total_eur:.2f} puedes aplicar {vouchers} vale(s) de €10 off €50 "
-            f"y rebajar tu cesta a ~€{estimated_total_eur - (vouchers * 10):.2f}."
-        )
-    elif selected_store == "aldi":
-        tips.append(
-            "Tip Aldi Ireland: aprovecha el Super 6 semanal en frutas y verduras para ahorrar €2–€4 extra en tienda."
-        )
-    elif selected_store == "lidl":
-        tips.append(
-            "Tip Lidl Ireland: activa los cupones semanales de la app Lidl Plus antes de pasar por caja."
-        )
-    elif selected_store == "tesco":
-        tips.append(
-            "Tip Tesco Ireland: escanea tu Tesco Clubcard para aplicar todos los precios promocionales señalados."
-        )
-    elif selected_store == "supervalu":
-        tips.append(
-            "Tip SuperValu: usa tu tarjeta Real Rewards para canjear vales semanales en tu compra."
-        )
-
-    if selected_store != "dunnes" and dunnes_comp is not None and dunnes_comp.total_eur >= 50.0:
-        effective_dunnes = round(dunnes_comp.total_eur - (int(dunnes_comp.total_eur // 50) * 10), 2)
-        if effective_dunnes < estimated_total_eur - 1.0:
+    # Country & supermarket-specific loyalty saving tips
+    if request.country == "IE":
+        dunnes_comp = next((c for c in comparison if c.store_id == "dunnes"), None)
+        if selected_store == "dunnes" and estimated_total_eur >= 50.0:
+            vouchers = int(estimated_total_eur // 50)
             tips.append(
-                f"Dato ahorro Irlanda: con el vale €10 off €50 de Dunnes Stores, esta cesta podría bajar a ~€{effective_dunnes:.2f}."
+                f"Tip Dunnes Stores: con €{estimated_total_eur:.2f} puedes aplicar {vouchers} vale(s) de €10 off €50 "
+                f"y rebajar tu cesta a ~€{estimated_total_eur - (vouchers * 10):.2f}."
             )
+        elif selected_store in STORE_META_SPECS:
+            tips.append(f"Tip {selected_store_name}: {STORE_META_SPECS[selected_store].loyalty_tip}")
+
+        if selected_store != "dunnes" and dunnes_comp is not None and dunnes_comp.total_eur >= 50.0:
+            effective_dunnes = round(dunnes_comp.total_eur - (int(dunnes_comp.total_eur // 50) * 10), 2)
+            if effective_dunnes < estimated_total_eur - 1.0:
+                tips.append(
+                    f"Dato ahorro Irlanda: con el vale €10 off €50 de Dunnes Stores, esta cesta podría bajar a ~€{effective_dunnes:.2f}."
+                )
+    else:
+        if selected_store in STORE_META_SPECS:
+            tips.append(f"Tip {selected_store_name}: {STORE_META_SPECS[selected_store].loyalty_tip}")
 
     active_goals = effective_goals(request)
     if len(active_goals) >= 2:
@@ -473,7 +467,7 @@ def _generate_tips(
 
     if request.budget_period == "monthly":
         tips.append(
-            f"Plan mensual de 28 días: equivale a ~€{weekly_equivalent_eur:.2f}/semana; compra frescos cada semana y secos en formato ahorro."
+            f"Plan mensual de 28 días: equivale a ~{sym}{weekly_equivalent_eur:.2f}/semana; compra frescos cada semana y secos en formato ahorro."
         )
 
     return tips
@@ -720,12 +714,13 @@ class DietPlannerService:
         self.store = store or PlanStore()
 
     def _choose_working_store(self, request: PlanRequest) -> StoreId:
-        if request.preferred_store != "auto":
+        country_stores = get_country_store_ids(request.country)
+        if request.preferred_store != "auto" and request.preferred_store in country_stores:
             return request.preferred_store
-        # Pick the store with lowest average base catalog price (typically Aldi or Lidl)
-        best_store: StoreId = "aldi"
+        # Pick the store in request.country with lowest average base catalog price
+        best_store: StoreId = country_stores[0]
         best_avg = float("inf")
-        for sid in ALL_STORE_IDS:
+        for sid in country_stores:
             pmap = self.price_service.get_store_prices_map(sid)
             if not pmap:
                 continue
@@ -745,19 +740,25 @@ class DietPlannerService:
         ai_enhanced: bool = False,
     ) -> PlanResponse:
         period_days = len(days)
+        cspec = COUNTRIES_META[request.country]
         comparison, lists_by_store = build_store_comparison(
             days=days,
             price_service=self.price_service,
             pantry_items=request.pantry_items,
             budget_eur=request.budget_eur,
+            country=request.country,
         )
 
         if forced_store is not None:
+            if forced_store not in lists_by_store:
+                raise ValueError(
+                    f"El supermercado '{forced_store}' no pertenece al país del plan ({cspec.name})."
+                )
             selected_store: StoreId = forced_store
-        elif request.preferred_store == "auto":
-            selected_store = comparison[0].store_id
-        else:
+        elif request.preferred_store != "auto" and request.preferred_store in lists_by_store:
             selected_store = request.preferred_store
+        else:
+            selected_store = comparison[0].store_id
 
         selected_prices = self.price_service.get_store_prices_map(selected_store)
         priced_days = _reprice_days(days, request.people, selected_prices)
@@ -792,6 +793,10 @@ class DietPlannerService:
             plan_id=plan_id,
             created_at=created_at,
             request=request,
+            country=cspec.country_code,
+            country_name=cspec.name,
+            currency_code=cspec.currency_code,
+            currency_symbol=cspec.currency_symbol,
             selected_store=selected_store,
             selected_store_name=shopping_list.store_name,
             period_days=period_days,

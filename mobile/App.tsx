@@ -206,8 +206,8 @@ export default function App() {
         <View style={styles.splash}>
           <AppLogo size={76} elevated />
           <View style={styles.splashCopy}>
-            <Text style={styles.splashTitle}>ChefMenu Irlanda</Text>
-            <Text style={styles.splashText}>Cargando tu plan y precios...</Text>
+            <Text style={styles.splashTitle}>ChefMenu</Text>
+            <Text style={styles.splashText}>Cargando tu plan y supermercados...</Text>
           </View>
           <ActivityIndicator size="small" color={colors.primary} />
         </View>
@@ -262,6 +262,7 @@ export default function App() {
           {activeTab === 'prices' ? (
             <PricesSettingsScreen
               onNewQuestionnaire={() => setShowOnboarding(true)}
+              initialCountry={plan.country ?? plan.request.country ?? 'IE'}
             />
           ) : null}
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 from app.prices.blob_store import VercelBlobStore
+from app.prices.europe_catalog import EUROPE_STORE_SPECS
 from app.schemas import PriceSource, RefreshStoreResult, StoreId, StoreProductPrice
 
 DEFAULT_TTL_SECONDS = 7 * 24 * 3600  # 7 days (weekly Thursday refresh stays valid all week)
@@ -277,9 +278,15 @@ class PriceCache:
         else:
             effective_source = "reference"
 
+        spec = EUROPE_STORE_SPECS.get(row["store_id"])
+        country_code = spec.country_code if spec is not None else "IE"
+        currency_symbol = spec.currency_symbol if spec is not None else "€"
+
         return StoreProductPrice(
             ingredient_id=row["ingredient_id"],
             store_id=row["store_id"],
+            country_code=country_code,
+            currency_symbol=currency_symbol,
             product_name=row["product_name"],
             brand=row["brand"],
             pack_size=float(row["pack_size"]),

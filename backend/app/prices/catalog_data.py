@@ -1,11 +1,9 @@
-"""Curated Ireland supermarket store metadata and reference price catalog.
+"""Curated Ireland & European supermarket store metadata and reference price catalog.
 
-Covers all 5 major Irish supermarkets (Tesco Ireland, Dunnes Stores, SuperValu,
-Aldi Ireland, Lidl Ireland) across 100% of canonical ingredients in
-`app.catalog_ids.CANONICAL_INGREDIENTS` (72 ingredients x 5 stores = 360 entries).
-
-Prices reflect realistic 2025/2026 Republic of Ireland EUR retail prices,
-pack sizes, store own-brand & Irish national brand naming, and loyalty schemes.
+Covers all 7 countries (IE, ES, GB, PT, FR, DE, IT) and 52 major supermarkets across
+100% of canonical ingredients in `app.catalog_ids.CANONICAL_INGREDIENTS`
+(72 ingredients x 52 stores = 3,744 entries), preserving exact curated entries for
+the original 5 Irish supermarkets.
 """
 from __future__ import annotations
 
@@ -13,9 +11,16 @@ from dataclasses import dataclass
 from typing import Literal, Optional
 
 from app.catalog_ids import CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
-from app.schemas import PriceSource, StoreId, StoreInfo, StoreProductPrice
+from app.prices.europe_catalog import (
+    ALL_EUROPE_STORE_IDS,
+    COUNTRIES_META,
+    COUNTRY_ORDER,
+    EUROPE_STORE_SPECS,
+    generate_store_catalog_row,
+)
+from app.schemas import CountryCode, PriceSource, StoreId, StoreInfo, StoreProductPrice
 
-STORE_IDS: tuple[StoreId, ...] = ("tesco", "dunnes", "supervalu", "aldi", "lidl")
+STORE_IDS: tuple[StoreId, ...] = COUNTRIES_META["IE"].store_ids
 
 REFERENCE_CATALOG_UPDATED_AT = "2026-03-15T09:00:00Z"
 
@@ -23,6 +28,9 @@ REFERENCE_CATALOG_UPDATED_AT = "2026-03-15T09:00:00Z"
 @dataclass(frozen=True)
 class StoreMetaSpec:
     store_id: StoreId
+    country_code: CountryCode
+    currency_code: str
+    currency_symbol: str
     name: str
     short_name: str
     brand_color: str
@@ -33,56 +41,20 @@ class StoreMetaSpec:
 
 
 STORE_META_SPECS: dict[StoreId, StoreMetaSpec] = {
-    "tesco": StoreMetaSpec(
-        store_id="tesco",
-        name="Tesco Ireland",
-        short_name="Tesco",
-        brand_color="#00539F",
-        accent_color="#EE1C2E",
-        loyalty_program="Tesco Clubcard",
-        loyalty_tip="Con Tesco Clubcard ahorras hasta un 25% en carnes, lácteos y básicos de despensa.",
-        website="https://www.tesco.ie",
-    ),
-    "dunnes": StoreMetaSpec(
-        store_id="dunnes",
-        name="Dunnes Stores",
-        short_name="Dunnes",
-        brand_color="#111827",
-        accent_color="#C5A059",
-        loyalty_program="Dunnes €10 off €50",
-        loyalty_tip="Aplica los vales de €10 de descuento en compras de €50 en Dunnes Stores para rebajar la cesta hasta un 20%.",
-        website="https://www.dunnesstoresgrocery.com",
-    ),
-    "supervalu": StoreMetaSpec(
-        store_id="supervalu",
-        name="SuperValu",
-        short_name="SuperValu",
-        brand_color="#E31837",
-        accent_color="#00843D",
-        loyalty_program="SuperValu Real Rewards",
-        loyalty_tip="Escanea Real Rewards para activar vales semanales y ofertas en frescos irlandeses.",
-        website="https://shop.supervalu.ie",
-    ),
-    "aldi": StoreMetaSpec(
-        store_id="aldi",
-        name="Aldi Ireland",
-        short_name="Aldi",
-        brand_color="#00529B",
-        accent_color="#F59E0B",
-        loyalty_program="Aldi Super 6",
-        loyalty_tip="Las ofertas semanales Aldi Super 6 en frutas, verduras y carnes frescas recortan €3-€5 extra.",
-        website="https://www.aldi.ie",
-    ),
-    "lidl": StoreMetaSpec(
-        store_id="lidl",
-        name="Lidl Ireland",
-        short_name="Lidl",
-        brand_color="#0050AA",
-        accent_color="#FFF000",
-        loyalty_program="Lidl Plus",
-        loyalty_tip="Activa los cupones en la app Lidl Plus y las ofertas Super Savers semanales en frescos.",
-        website="https://www.lidl.ie",
-    ),
+    sid: StoreMetaSpec(
+        store_id=spec.store_id,
+        country_code=spec.country_code,
+        currency_code=spec.currency_code,
+        currency_symbol=spec.currency_symbol,
+        name=spec.name,
+        short_name=spec.short_name,
+        brand_color=spec.brand_color,
+        accent_color=spec.accent_color,
+        loyalty_program=spec.loyalty_program,
+        loyalty_tip=spec.loyalty_tip,
+        website=spec.website,
+    )
+    for sid, spec in EUROPE_STORE_SPECS.items()
 }
 
 
@@ -90,18 +62,19 @@ def compute_unit_price(
     price_eur: float,
     pack_size: float,
     pack_unit: Literal["g", "ml", "ud"],
+    currency_symbol: str = "€",
 ) -> tuple[float, str]:
-    """Compute standardized EUR unit price and formatted label."""
+    """Compute standardized unit price and formatted label with currency symbol."""
     if pack_size <= 0:
         raise ValueError(f"pack_size must be positive, got {pack_size}")
     if pack_unit == "g":
         unit_price = round((price_eur / pack_size) * 1000.0, 2)
-        return unit_price, f"€{unit_price:.2f}/kg"
+        return unit_price, f"{currency_symbol}{unit_price:.2f}/kg"
     if pack_unit == "ml":
         unit_price = round((price_eur / pack_size) * 1000.0, 2)
-        return unit_price, f"€{unit_price:.2f}/L"
+        return unit_price, f"{currency_symbol}{unit_price:.2f}/L"
     unit_price = round(price_eur / pack_size, 2)
-    return unit_price, f"€{unit_price:.2f}/ud"
+    return unit_price, f"{currency_symbol}{unit_price:.2f}/ud"
 
 
 def build_store_info(
@@ -113,6 +86,9 @@ def build_store_info(
     spec = STORE_META_SPECS[store_id]
     return StoreInfo(
         store_id=spec.store_id,
+        country_code=spec.country_code,
+        currency_code=spec.currency_code,
+        currency_symbol=spec.currency_symbol,
         name=spec.name,
         short_name=spec.short_name,
         brand_color=spec.brand_color,
@@ -726,35 +702,124 @@ CONNECTOR_SEARCH_TERMS: dict[str, list[str]] = {
     "crema_cacahuete": ["100% peanut butter", "smooth peanut butter"],
     "semillas_chia": ["chia seeds"],
     "semillas_calabaza": ["pumpkin seeds"],
-    "guisantes_congelados": ["frozen garden peas", "garden peas"],
-    "frutos_rojos_congelados": ["frozen mixed berries", "summer fruits mix"],
-    "edamame": ["edamame beans", "edamame soya beans"],
+    "guisantes_congelados": ["frozen garden peas", "garden peas", "guisantes ultracongelados", "guisantes"],
+    "frutos_rojos_congelados": ["frozen mixed berries", "summer fruits mix", "frutas del bosque", "frutos rojos"],
+    "edamame": ["edamame beans", "edamame soya beans", "edamame"],
+}
+
+# Multilingual European grocery search & matching terms (ES, PT, FR, DE, IT)
+EUROPE_SEARCH_TERMS: dict[str, list[str]] = {
+    "platano": ["platano de canarias", "banana", "platanos", "banane", "bananen"],
+    "manzana": ["manzana gala", "manzana royal gala", "manzanas", "maçã", "pommes", "apfel", "mele"],
+    "arandanos": ["arandanos", "mirtilos", "myrtilles", "heidelbeeren", "mirtilli"],
+    "fresas": ["freson", "fresas", "morangos", "fraises", "erdbeeren", "fragole"],
+    "limon": ["limones", "limon", "limao", "citrons", "zitronen", "limoni"],
+    "aguacate": ["aguacates", "aguacate", "abacate", "avocats", "avocado"],
+    "tomate": ["tomate ensalada", "tomate rama", "tomates", "tomaten", "pomodori"],
+    "tomate_cherry": ["tomate cherry", "tomates cherry", "tomates cerises", "cherrytomaten", "pomodorini"],
+    "cebolla": ["cebollas", "cebolla", "cebola", "oignons", "zwiebeln", "cipolle"],
+    "ajo": ["ajos", "ajo morado", "alho", "ail", "knoblauch", "aglio"],
+    "patata": ["patatas", "patata", "batata", "pommes de terre", "kartoffeln", "patate"],
+    "boniato": ["batata", "boniato", "batata doce", "patate douce", "susskartoffeln"],
+    "zanahoria": ["zanahorias", "zanahoria", "cenoura", "carottes", "karotten", "carote"],
+    "espinacas": ["espinaca baby", "espinacas", "espinafres", "epinards", "spinat", "spinaci"],
+    "brocoli": ["brocoli", "brocolos", "brokkoli", "broccoli"],
+    "calabacin": ["calabacin", "courgette", "zucchini", "curgete"],
+    "pimiento": ["pimiento rojo", "pimientos", "pimento", "poivrons", "paprika", "peperoni"],
+    "pepino": ["pepino", "concombre", "gurke", "cetrioli"],
+    "lechuga": ["mezcla de brotes", "ensalada mezcla", "lechuga", "salade", "salatmix", "insalata"],
+    "champinones": ["champinon", "champinones", "cogumelos", "champignons", "funghi"],
+    "coliflor": ["coliflor", "couve flor", "chou fleur", "blumenkohl", "cavolfiore"],
+    "judias_verdes": ["judia verde", "judias verdes", "feijao verde", "haricots verts", "grune bohnen", "fagiolini"],
+    "pechuga_pollo": ["pechuga de pollo", "filetes pechuga de pollo", "peito de frango", "blanc de poulet", "hahnchenbrust", "petto di pollo"],
+    "muslo_pollo": ["contramuslos de pollo", "muslos de pollo", "coxas de frango", "cuisses de poulet", "hahnchenschenkel", "cosce di pollo"],
+    "pavo_picado": ["carne picada de pavo", "picada de pavo", "peru picado", "dinde", "putenhackfleisch", "macinato di tacchino"],
+    "ternera_picada": ["carne picada de vacuno", "picada de ternera", "carne picada bovino", "boeuf hache", "rinderhackfleisch", "macinato di bovino"],
+    "lomo_cerdo": ["lomo de cerdo", "filetes de lomo", "lombo de porco", "filet de porc", "schweinelachs", "lonza di maiale"],
+    "salmon": ["salmon fresco", "rodajas de salmon", "lomos de salmon", "salmao", "pave de saumon", "lachsfilet", "filetto di salmone"],
+    "bacalao": ["filetes de bacalao", "lomos de bacalao", "bacalhau", "cabillaud", "kabeljau", "merluzzo"],
+    "atun_lata": ["atun claro al natural", "atun claro en aceite", "atum", "thon au naturel", "thunfisch", "tonno al naturale"],
+    "gambas": ["gamba pelada", "langostino cocido", "camarao", "crevettes", "garnelen", "gamberi"],
+    "tofu": ["tofu firme", "tofu ecologico", "tofu bio", "tofu natur"],
+    "garbanzos": ["garbanzo cocido", "garbanzos cocidos", "grao de bico", "pois chiches", "kichererbsen", "ceci"],
+    "lentejas": ["lenteja pardina", "lentejas", "lentilhas", "lentilles", "linsen", "lenticchie"],
+    "alubias_negras": ["alubia negra", "frijoles negros", "feijao preto", "haricots noirs", "schwarze bohnen", "fagioli neri"],
+    "hummus": ["hummus receta clasica", "hummus clasico", "houmous"],
+    "huevos": ["huevos grandes", "huevos camperos", "huevos medianos", "ovos", "oeufs plein air", "freilandeier", "uova"],
+    "leche": ["leche semidesnatada", "leche entera", "leche desnatada", "leite meio gordo", "lait demi ecreme", "frische milch", "latte parzialmente scremato"],
+    "bebida_avena": ["bebida de avena", "leche de avena", "boisson avoine", "haferdrink", "bevanda avena"],
+    "yogur_griego": ["yogur griego natural", "yogur natural estilo griego", "iogurte grego", "yaourt grec", "griechischer joghurt", "yogurt greco"],
+    "yogur_soja": ["postre de soja", "yogur de soja", "soja natur"],
+    "queso_feta": ["queso feta", "queso griego feta", "feta", "hirtenkase"],
+    "queso_cheddar": ["queso cheddar", "cheddar curado", "cheddar"],
+    "queso_cottage": ["queso cottage", "requeson", "korniger frischkase", "fiocchi di latte"],
+    "mantequilla": ["mantequilla sin sal", "mantequilla tradicional", "manteiga", "beurre doux", "deutsche markenbutter", "burro"],
+    "arroz_basmati": ["arroz basmati", "arroz redondo", "riz basmati", "basmatireis", "riso basmati"],
+    "arroz_integral": ["arroz integral", "riz complet", "naturreis", "riso integrale"],
+    "pasta_integral": ["macarron integral", "plumas integrales", "espagueti integral", "massa integral", "pates completes", "vollkornnudeln", "pasta integrale"],
+    "pasta_sin_gluten": ["pasta sin gluten", "helice sin gluten", "macarron sin gluten", "pasta senza glutine"],
+    "quinoa": ["quinoa blanca", "quinoa"],
+    "cuscus": ["cuscus", "couscous", "semoule couscous"],
+    "avena": ["copos de avena", "flocos de aveia", "flocons d avoine", "haferflocken", "fiocchi d avena"],
+    "pan_integral": ["pan de molde 100% integral", "pan integral", "pao de forma integral", "pain de mie complet", "vollkorntoast", "pane integrale"],
+    "pan_sin_gluten": ["pan de molde sin gluten", "pan sin gluten", "pane senza glutine"],
+    "tortillas_trigo": ["tortillas de trigo", "tortillas integrales", "wraps"],
+    "aceite_oliva": ["aceite de oliva virgen extra", "azeite virgem extra", "huile d olive vierge extra", "natives olivenol extra", "olio extravergine di oliva"],
+    "tomate_triturado": ["tomate triturado", "polpa de tomate", "tomates concassees", "gehackte tomaten", "polpa di pomodoro"],
+    "leche_coco": ["leche de coco", "leite de coco", "lait de coco", "kokosmilch", "latte di cocco"],
+    "salsa_soja": ["salsa de soja", "molho de soja", "sauce soja", "sojasauce", "salsa di soia"],
+    "caldo_verduras": ["caldo de verduras", "pastillas de caldo", "bouillon de legumes", "gemusebruhe", "dado vegetale"],
+    "miel": ["miel de flores", "miel milflores", "mel", "miel", "blutenhonig", "miele"],
+    "especias_curry": ["curry", "curry molido"],
+    "aceitunas": ["aceitunas verdes sin hueso", "aceitunas manzanilla", "azeitonas", "olives vertes", "grune oliven", "olive verdi"],
+    "pesto": ["salsa pesto", "pesto alla genovese", "pesto fresco"],
+    "almendras": ["almendra natural", "almendras", "amendoa", "amandes", "mandeln", "mandorle"],
+    "nueces": ["nuez natural", "nueces peladas", "nozes", "cerneaux de noix", "walnusse", "noci"],
+    "crema_cacahuete": ["crema de cacahuete", "mantequilla de cacahuete", "manteiga de amendoim", "beurre de cacahuete", "erdnussbutter", "burro di arachidi"],
+    "semillas_chia": ["semillas de chia", "sementes de chia", "graines de chia", "chiasamen", "semi di chia"],
+    "semillas_calabaza": ["pipas de calabaza", "semillas de calabaza", "graines de courge", "kurbiskerne", "semi di zucca"],
 }
 
 
 def build_reference_catalog() -> dict[StoreId, dict[str, StoreProductPrice]]:
-    """Build validated reference catalog covering 100% of canonical ingredients x 5 stores."""
+    """Build validated reference catalog covering 100% of canonical ingredients x 52 European stores."""
     canonical_ids = {item.ingredient_id for item in CANONICAL_INGREDIENTS}
     missing = canonical_ids - set(_RAW_CATALOG.keys())
     if missing:
         raise RuntimeError(f"Reference catalog missing canonical ingredients: {sorted(missing)}")
 
-    catalog: dict[StoreId, dict[str, StoreProductPrice]] = {sid: {} for sid in STORE_IDS}
+    catalog: dict[StoreId, dict[str, StoreProductPrice]] = {
+        sid: {} for sid in ALL_EUROPE_STORE_IDS
+    }
 
     for meta in CANONICAL_INGREDIENTS:
         iid = meta.ingredient_id
         store_rows = _RAW_CATALOG[iid]
-        for store_id in STORE_IDS:
-            if store_id not in store_rows:
-                raise RuntimeError(f"Reference catalog missing store '{store_id}' for '{iid}'")
-            product_name, brand, pack_size, price_eur, promo_price_eur, loyalty_label = store_rows[store_id]
+        tesco_ie_base = store_rows["tesco"]
+
+        for store_id in ALL_EUROPE_STORE_IDS:
+            spec = STORE_META_SPECS[store_id]
+            if store_id in store_rows:
+                product_name, brand, pack_size, price_eur, promo_price_eur, loyalty_label = store_rows[store_id]
+            else:
+                product_name, brand, pack_size, price_eur, promo_price_eur, loyalty_label = generate_store_catalog_row(
+                    meta=meta,
+                    store_spec=EUROPE_STORE_SPECS[store_id],
+                    tesco_ie_base_row=tesco_ie_base,
+                )
+
             effective_price = promo_price_eur if promo_price_eur is not None else price_eur
             unit_price_eur, unit_price_label = compute_unit_price(
-                effective_price, pack_size, meta.default_unit
+                effective_price,
+                pack_size,
+                meta.default_unit,
+                currency_symbol=spec.currency_symbol,
             )
             catalog[store_id][iid] = StoreProductPrice(
                 ingredient_id=iid,
                 store_id=store_id,
+                country_code=spec.country_code,
+                currency_symbol=spec.currency_symbol,
                 product_name=product_name,
                 brand=brand,
                 pack_size=float(pack_size),
@@ -765,7 +830,7 @@ def build_reference_catalog() -> dict[StoreId, dict[str, StoreProductPrice]]:
                 unit_price_eur=unit_price_eur,
                 unit_price_label=unit_price_label,
                 source="reference",
-                product_url=STORE_META_SPECS[store_id].website,
+                product_url=spec.website,
                 updated_at=REFERENCE_CATALOG_UPDATED_AT,
             )
 

@@ -1,4 +1,4 @@
-"""Shopping list aggregator and multi-supermarket basket comparator for Ireland."""
+"""Shopping list aggregator and multi-supermarket basket comparator across Europe."""
 from __future__ import annotations
 
 import math
@@ -8,7 +8,9 @@ from typing import Any, Literal
 
 from app.catalog_ids import AISLES, CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
 from app.planner.recipes import RecipeDef
+from app.prices.catalog_data import COUNTRIES_META, STORE_META_SPECS
 from app.schemas import (
+    CountryCode,
     PlannedDay,
     PriceSource,
     ShoppingAisle,
@@ -20,7 +22,12 @@ from app.schemas import (
     StoreProductPrice,
 )
 
-ALL_STORE_IDS: tuple[StoreId, ...] = ("tesco", "dunnes", "supervalu", "aldi", "lidl")
+ALL_STORE_IDS: tuple[StoreId, ...] = COUNTRIES_META["IE"].store_ids
+
+
+def get_country_store_ids(country: CountryCode = "IE") -> tuple[StoreId, ...]:
+    """Return canonical supermarket IDs belonging to the given country."""
+    return COUNTRIES_META[country].store_ids
 
 # Common Spanish & English umbrella keywords -> canonical ingredient IDs
 _TERM_SYNONYMS: dict[str, tuple[str, ...]] = {
@@ -281,9 +288,11 @@ def build_shopping_list(
     pantry_items: list[str] | None = None,
     store_info_map: dict[StoreId, StoreInfo] | None = None,
 ) -> ShoppingList:
-    """Build an aisle-grouped, pack-rounded shopping list for one Irish supermarket."""
-    if store_info_map is None:
-        store_info_map = {s.store_id: s for s in price_service.get_stores()}
+    """Build an aisle-grouped, pack-rounded shopping list for one European supermarket."""
+    if store_info_map is None or store_id not in store_info_map:
+        store_cc = STORE_META_SPECS[store_id].country_code if store_id in STORE_META_SPECS else "IE"
+        fetched = {s.store_id: s for s in price_service.get_stores(country=store_cc)}
+        store_info_map = {**(store_info_map or {}), **fetched}
     store_info = store_info_map[store_id]
     store_prices: dict[str, StoreProductPrice] = price_service.get_store_prices_map(store_id)
     pantry_ids = resolve_ingredient_ids(pantry_items or [])
@@ -363,6 +372,8 @@ def build_shopping_list(
     return ShoppingList(
         store_id=store_id,
         store_name=store_info.name,
+        country_code=store_info.country_code,
+        currency_symbol=store_info.currency_symbol,
         total_eur=round(total_eur, 2),
         pantry_savings_eur=round(pantry_savings_eur, 2),
         total_items=total_items,
@@ -376,13 +387,15 @@ def build_store_comparison(
     price_service: Any,
     pantry_items: list[str] | None,
     budget_eur: float,
+    country: CountryCode = "IE",
 ) -> tuple[list[StoreComparisonItem], dict[StoreId, ShoppingList]]:
-    """Compute and rank shopping basket costs across all 5 Irish supermarkets."""
-    store_infos = price_service.get_stores()
+    """Compute and rank shopping basket costs across all supermarkets of `country`."""
+    store_infos = price_service.get_stores(country=country)
     store_info_map: dict[StoreId, StoreInfo] = {s.store_id: s for s in store_infos}
+    country_store_ids = [s.store_id for s in store_infos]
 
     lists_by_store: dict[StoreId, ShoppingList] = {}
-    for sid in ALL_STORE_IDS:
+    for sid in country_store_ids:
         lists_by_store[sid] = build_shopping_list(
             days=days,
             store_id=sid,
@@ -392,7 +405,7 @@ def build_store_comparison(
         )
 
     ordered_stores = sorted(
-        ALL_STORE_IDS,
+        country_store_ids,
         key=lambda sid: (lists_by_store[sid].total_eur, sid),
     )
     max_total = max(lists_by_store[sid].total_eur for sid in ordered_stores)

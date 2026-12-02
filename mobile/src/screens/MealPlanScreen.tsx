@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -7,12 +7,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { DIET_EXTRA_OPTIONS } from '../constants/onboardingData';
+import { DIET_EXTRA_OPTIONS, getCountryByCode } from '../constants/onboardingData';
 import {
   colors,
   MAX_SHELL_WIDTH,
@@ -61,6 +62,9 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   onOpenOnboarding,
   onGoToComparator,
 }) => {
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayNumber, setSelectedDayNumber] = useState(
     plan.days[0]?.day_number ?? 1
@@ -74,6 +78,27 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const activeCountry = useMemo(
+    () => getCountryByCode(plan.country ?? plan.request.country),
+    [plan.country, plan.request.country]
+  );
+  const countryName = plan.country_name || activeCountry.name;
+  const currencySymbol =
+    plan.currency_symbol || activeCountry.currency_symbol || '€';
+
+  const scrollToTop = () => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+    }
+  };
+
+  useEffect(() => {
+    scrollToTop();
+  }, [plan.plan_id]);
 
   const dietTypesList = useMemo(() => {
     const list = plan.request.diet_types?.length
@@ -114,6 +139,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     if (firstOfWeek) {
       setSelectedDayNumber(firstOfWeek.day_number);
     }
+    scrollToTop();
   };
 
   const handleSwapMeal = async (dayNumber: number, slot: MealSlot) => {
@@ -150,6 +176,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
       setSelectedWeek(1);
       setSelectedDayNumber(nextPlan.days[0]?.day_number ?? 1);
       setNewWeekModalOpen(false);
+      scrollToTop();
       const msg = '¡Nueva semana creada con recetas diferentes!';
       setStatusMessage(msg);
       setTimeout(() => {
@@ -168,6 +195,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   };
 
   const budgetBarColor = plan.within_budget ? colors.primary : colors.tertiary;
+  const sheetMaxHeight = Math.max(360, Math.round(windowHeight * 0.88));
+  const scrollMaxHeight = Math.max(200, sheetMaxHeight - 130);
 
   return (
     <View style={styles.root}>
@@ -177,7 +206,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           <AppLogo size={38} />
           <View style={styles.topTitleCol}>
             <Text style={styles.pageTitle} numberOfLines={1}>
-              Tu Plan de Dieta
+              Tu Plan · {activeCountry.flag} {countryName}
             </Text>
             <Text style={styles.pageSubtitle} numberOfLines={1}>
               {plan.request.people}{' '}
@@ -206,6 +235,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -239,7 +269,11 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         <View style={styles.heroCard}>
           <View style={styles.heroHeader}>
             <View style={styles.heroStoreGroup}>
-              <StoreBadge storeId={plan.selected_store} showFullName />
+              <StoreBadge
+                storeId={plan.selected_store}
+                storeName={plan.selected_store_name}
+                showFullName
+              />
               <FreshnessBadge source={plan.shopping_list.price_freshness} />
             </View>
             <Pressable
@@ -259,8 +293,12 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             <View>
               <Text style={styles.budgetLabel}>Coste estimado cesta</Text>
               <View style={styles.priceLine}>
-                <Text style={styles.priceBig}>{formatEur(plan.estimated_total_eur)}</Text>
-                <Text style={styles.priceOf}>/ {formatEur(plan.budget_eur)}</Text>
+                <Text style={styles.priceBig}>
+                  {formatEur(plan.estimated_total_eur, currencySymbol)}
+                </Text>
+                <Text style={styles.priceOf}>
+                  / {formatEur(plan.budget_eur, currencySymbol)}
+                </Text>
               </View>
             </View>
             <View
@@ -297,9 +335,9 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           <View style={styles.metricsStrip}>
             <View style={styles.metricItem}>
               <Text style={styles.metricVal}>
-                {formatEur(plan.cost_per_person_day_eur)}
+                {formatEur(plan.cost_per_person_day_eur, currencySymbol)}
               </Text>
-              <Text style={styles.metricKey}>€/pers./día</Text>
+              <Text style={styles.metricKey}>{currencySymbol}/pers./día</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
@@ -325,7 +363,9 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           <View style={styles.tipsBanner}>
             <View style={styles.tipsHeader}>
               <Ionicons name="bulb-outline" size={17} color={colors.tertiary} />
-              <Text style={styles.tipsTitle}>Consejos de ahorro en Irlanda</Text>
+              <Text style={styles.tipsTitle}>
+                Consejos de ahorro en {countryName}
+              </Text>
             </View>
             {plan.tips.slice(0, 3).map((tip, idx) => (
               <Text key={idx} style={styles.tipItem}>
@@ -390,7 +430,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   D{day.day_number}
                 </Text>
                 <Text style={[styles.dayChipCost, active && styles.dayChipCostActive]}>
-                  {formatEur(day.total_cost_eur)}
+                  {formatEur(day.total_cost_eur, currencySymbol)}
                 </Text>
               </Pressable>
             );
@@ -404,7 +444,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               {activeDay.day_name} · Día {activeDay.day_number}
             </Text>
             <Text style={styles.dayMeta}>
-              {activeDay.kcal_per_person} kcal/pers. · {formatEur(activeDay.total_cost_eur)}
+              {activeDay.kcal_per_person} kcal/pers. ·{' '}
+              {formatEur(activeDay.total_cost_eur, currencySymbol)}
             </Text>
           </View>
         ) : null}
@@ -444,7 +485,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                       <Text style={styles.timeText}>{meal.prep_minutes} min</Text>
                     </View>
                     <Text style={styles.mealPrice}>
-                      {formatEur(meal.estimated_cost_eur)}
+                      {formatEur(meal.estimated_cost_eur, currencySymbol)}
                     </Text>
                   </View>
                 </View>
@@ -554,10 +595,11 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
       >
         <View style={styles.modalRoot}>
           <Pressable
-            style={styles.modalBackdrop}
+            style={StyleSheet.absoluteFill}
             onPress={() => !creatingNewWeek && setNewWeekModalOpen(false)}
+            accessibilityLabel="Cerrar fondo"
           />
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { maxHeight: sheetMaxHeight }]}>
             <View style={styles.modalHandle} />
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleCol}>
@@ -575,71 +617,79 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               </Pressable>
             </View>
 
-            <Pressable
-              onPress={handleCreateNewWeek}
-              disabled={creatingNewWeek}
-              style={({ pressed }) => [
-                styles.sheetOptionPrimary,
-                pressed && { opacity: 0.9 },
-                creatingNewWeek && { opacity: 0.75 },
-              ]}
+            <ScrollView
+              style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
+              contentContainerStyle={styles.sheetScrollContent}
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={true}
+              keyboardShouldPersistTaps="handled"
             >
-              <View style={styles.sheetOptionIconPrimary}>
-                {creatingNewWeek ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Ionicons name="sparkles-outline" size={20} color={colors.onPrimary} />
-                )}
-              </View>
-              <View style={styles.sheetOptionBody}>
-                <Text style={styles.sheetOptionTitle}>
-                  {creatingNewWeek
-                    ? 'Creando nueva semana...'
-                    : 'Crear semana nueva (misma dieta)'}
-                </Text>
-                <Text style={styles.sheetOptionDesc}>
-                  Genera recetas distintas manteniendo tu dieta, presupuesto y lista limpia.
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.onPrimaryContainer}
-              />
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setNewWeekModalOpen(false);
-                onOpenOnboarding();
-              }}
-              disabled={creatingNewWeek}
-              style={({ pressed }) => [
-                styles.sheetOptionSecondary,
-                pressed && { opacity: 0.88 },
-              ]}
-            >
-              <View style={styles.sheetOptionIconSecondary}>
+              <Pressable
+                onPress={handleCreateNewWeek}
+                disabled={creatingNewWeek}
+                style={({ pressed }) => [
+                  styles.sheetOptionPrimary,
+                  pressed && { opacity: 0.9 },
+                  creatingNewWeek && { opacity: 0.75 },
+                ]}
+              >
+                <View style={styles.sheetOptionIconPrimary}>
+                  {creatingNewWeek ? (
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
+                  ) : (
+                    <Ionicons name="sparkles-outline" size={20} color={colors.onPrimary} />
+                  )}
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>
+                    {creatingNewWeek
+                      ? 'Creando nueva semana...'
+                      : 'Crear semana nueva (misma dieta)'}
+                  </Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Genera recetas distintas manteniendo tu dieta, presupuesto y lista limpia.
+                  </Text>
+                </View>
                 <Ionicons
-                  name="options-outline"
-                  size={20}
-                  color={colors.onSecondaryContainer}
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.onPrimaryContainer}
                 />
-              </View>
-              <View style={styles.sheetOptionBody}>
-                <Text style={styles.sheetOptionTitle}>
-                  Reiniciar cuestionario (cambiar dieta/presupuesto)
-                </Text>
-                <Text style={styles.sheetOptionDesc}>
-                  Modifica personas, estilos de dieta, alergias o presupuesto.
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.onSurfaceVariant}
-              />
-            </Pressable>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setNewWeekModalOpen(false);
+                  onOpenOnboarding();
+                }}
+                disabled={creatingNewWeek}
+                style={({ pressed }) => [
+                  styles.sheetOptionSecondary,
+                  pressed && { opacity: 0.88 },
+                ]}
+              >
+                <View style={styles.sheetOptionIconSecondary}>
+                  <Ionicons
+                    name="options-outline"
+                    size={20}
+                    color={colors.onSecondaryContainer}
+                  />
+                </View>
+                <View style={styles.sheetOptionBody}>
+                  <Text style={styles.sheetOptionTitle}>
+                    Reiniciar cuestionario (cambiar país/dieta/presupuesto)
+                  </Text>
+                  <Text style={styles.sheetOptionDesc}>
+                    Modifica país, personas, estilos de dieta, alergias o presupuesto.
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.onSurfaceVariant}
+                />
+              </Pressable>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -648,6 +698,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         meal={activeModalMeal?.meal ?? null}
         visible={activeModalMeal !== null}
         onClose={() => setActiveModalMeal(null)}
+        currencySymbol={currencySymbol}
         swapping={
           activeModalMeal
             ? swappingKey ===
@@ -1163,12 +1214,9 @@ const styles = StyleSheet.create({
   },
   modalRoot: {
     flex: 1,
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
     alignItems: 'center',
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   modalSheet: {
     width: '100%',
@@ -1178,9 +1226,18 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.xxl,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+    overflow: 'hidden',
+    ...shadows.level3,
+  },
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 0,
+  },
+  sheetScrollContent: {
+    paddingTop: spacing.md,
     paddingBottom: Platform.OS === 'ios' ? 32 : spacing.xl,
     gap: spacing.md,
-    ...shadows.level3,
   },
   modalHandle: {
     alignSelf: 'center',

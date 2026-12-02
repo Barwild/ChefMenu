@@ -40,7 +40,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
         style,
       ]}
       accessibilityRole="image"
-      accessibilityLabel="Logo de ChefMenu Irlanda"
+      accessibilityLabel="Logo de ChefMenu"
     >
       {imageFailed ? (
         <View

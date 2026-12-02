@@ -12,6 +12,8 @@ from app.planner.optimizer import get_planner_service
 from app.prices.service import get_price_service
 from app.schemas import (
     ChecklistState,
+    CountryCode,
+    CountryInfo,
     HealthResponse,
     IngredientMeta,
     PlanRequest,
@@ -56,14 +58,29 @@ def health() -> HealthResponse:
     )
 
 
+@router.get("/countries", response_model=list[CountryInfo])
+def list_countries() -> list[CountryInfo]:
+    return get_price_service().get_countries()
+
+
 @router.get("/stores", response_model=list[StoreInfo])
-def list_stores() -> list[StoreInfo]:
-    return get_price_service().get_stores()
+def list_stores(
+    country: Optional[CountryCode] = Query(
+        default=None, description="ISO country code (IE, ES, GB, PT, FR, DE, IT)"
+    ),
+) -> list[StoreInfo]:
+    try:
+        return get_price_service().get_stores(country=country)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/prices", response_model=list[StoreProductPrice])
 def list_prices(
-    store: Optional[StoreId] = Query(default=None, description="Irish supermarket ID"),
+    country: Optional[CountryCode] = Query(
+        default=None, description="ISO country code (IE, ES, GB, PT, FR, DE, IT)"
+    ),
+    store: Optional[StoreId] = Query(default=None, description="Supermarket ID"),
     q: Optional[str] = Query(default=None, description="Search query in ES or EN"),
     category: Optional[str] = Query(default=None, description="Aisle/category ID or name"),
 ) -> list[StoreProductPrice]:
@@ -72,6 +89,7 @@ def list_prices(
             store_id=store,
             query=q,
             category=category,
+            country=country,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -117,6 +135,7 @@ def refresh_prices(
         return get_price_service().refresh_prices(
             stores=list(req.stores) if req.stores else None,
             force=req.force,
+            country=req.country,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

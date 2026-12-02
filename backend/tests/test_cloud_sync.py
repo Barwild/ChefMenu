@@ -475,7 +475,7 @@ def test_apify_basketwatch_actor_endpoint_and_5_store_normalization(
     res = connector.fetch_prices()
     assert res.ok is True
     assert res.provider_used == "apify_actor"
-    assert set(res.items_by_store.keys()) == set(STORE_IDS)
+    assert set(res.items_by_store.keys()) == {"tesco", "dunnes", "supervalu", "aldi", "lidl"}
 
     tesco_map = {i.ingredient_id: i for i in res.items_by_store["tesco"]}
     assert tesco_map["pechuga_pollo"].price_eur == 5.99

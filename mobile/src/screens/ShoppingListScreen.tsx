@@ -9,12 +9,14 @@ import {
   Share,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { PlanResponse, ShoppingItem } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
+import { getCountryByCode } from '../constants/onboardingData';
 import {
   colors,
   MAX_SHELL_WIDTH,
@@ -75,12 +77,26 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   onPlanUpdated,
   onNewWeek,
 }) => {
+  const { height: windowHeight } = useWindowDimensions();
   const [filter, setFilter] = useState<ListFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const activeCountry = useMemo(
+    () => getCountryByCode(plan.country ?? plan.request.country),
+    [plan.country, plan.request.country]
+  );
+  const countryName = plan.country_name || activeCountry.name;
+  const currencySymbol =
+    plan.currency_symbol ||
+    plan.shopping_list.currency_symbol ||
+    activeCountry.currency_symbol ||
+    '€';
+  const currencyCode =
+    plan.currency_code || activeCountry.currency_code || 'EUR';
 
   const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
   const pantrySet = useMemo(() => new Set(pantryOverrideIds), [pantryOverrideIds]);
@@ -145,11 +161,12 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 
   const buildPlainTextList = (onlyPending = false): string => {
     const lines: string[] = [];
+    const moneyEmoji = currencySymbol === '£' ? '💷' : '💶';
     lines.push(
-      `🛒 Lista de compra — ${plan.shopping_list.store_name} (${plan.period_days} días · ${plan.request.people} pers.)`
+      `🛒 Lista de compra — ${plan.shopping_list.store_name} (${activeCountry.flag} ${countryName} · ${plan.period_days} días · ${plan.request.people} pers.)`
     );
     lines.push(
-      `💶 Total estimado a comprar: ${formatEur(stats.remainingTotalEur)} (Ahorro despensa: ${formatEur(stats.totalPantrySavings)})`
+      `${moneyEmoji} Total estimado a comprar: ${formatEur(stats.remainingTotalEur, currencySymbol)} (Ahorro despensa: ${formatEur(stats.totalPantrySavings, currencySymbol)})`
     );
     lines.push(`✅ Progreso: ${stats.coveredCount}/${stats.totalItemsCount} productos`);
     lines.push('');
@@ -166,13 +183,13 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
       for (const item of itemsToExport) {
         const mark = checkedSet.has(item.ingredient_id) ? '✅' : '⬜';
         lines.push(
-          `${mark} ${item.name} — Receta: ${item.needed_display} | Envase: ${item.packs_to_buy} × ${item.pack_name} (${formatEur(item.line_total_eur)})`
+          `${mark} ${item.name} — Receta: ${item.needed_display} | Envase: ${item.packs_to_buy} × ${item.pack_name} (${formatEur(item.line_total_eur, currencySymbol)})`
         );
       }
       lines.push('');
     }
 
-    lines.push('Generado con ChefMenu Irlanda');
+    lines.push(`Generado con ChefMenu · ${activeCountry.flag} ${countryName}`);
     return lines.join('\n');
   };
 
@@ -183,7 +200,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
       'Medida Receta',
       'Envase Supermercado',
       'Packs',
-      'Precio EUR',
+      `Precio ${currencyCode}`,
       'Precio Unitario',
       'Estado',
       'Recetas',
@@ -313,13 +330,18 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
     setError(null);
     setStatusMessage(null);
     try {
-      await api.refreshPrices({ stores: [plan.selected_store], force: true });
+      await api.refreshPrices({
+        country: plan.country ?? plan.request.country,
+        stores: [plan.selected_store],
+        force: true,
+      });
       const updated = await api.switchStore(plan.plan_id, {
         store_id: plan.selected_store,
       });
       onPlanUpdated(updated);
+      const nextSym = updated.currency_symbol || currencySymbol;
       showSuccess(
-        `Precios de ${updated.selected_store_name} actualizados (${formatEur(updated.estimated_total_eur)}).`
+        `Precios de ${updated.selected_store_name} actualizados (${formatEur(updated.estimated_total_eur, nextSym)}).`
       );
     } catch (err: unknown) {
       setError(
@@ -366,15 +388,20 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
       .filter((aisle) => aisle.items.length > 0);
   }, [plan.shopping_list.aisles, filter, checkedSet, pantrySet]);
 
+  const sheetMaxHeight = Math.max(360, Math.round(windowHeight * 0.88));
+  const scrollMaxHeight = Math.max(200, sheetMaxHeight - 120);
+
   return (
     <View style={styles.root}>
       {/* M3 Top App Bar */}
       <View style={styles.topAppBar}>
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
-          <Text style={styles.pageTitle}>Lista de Compra</Text>
-          <Text style={styles.pageSubtitle}>
-            {plan.shopping_list.store_name} · {plan.period_days} días
+          <Text style={styles.pageTitle} numberOfLines={1}>
+            Lista de Compra
+          </Text>
+          <Text style={styles.pageSubtitle} numberOfLines={1}>
+            {activeCountry.flag} {plan.shopping_list.store_name} · {plan.period_days} días
           </Text>
         </View>
         <View style={styles.periodChip}>
@@ -391,7 +418,11 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         <View style={styles.headerCard}>
           <View style={styles.headerTopRow}>
             <View style={styles.storeGroup}>
-              <StoreBadge storeId={plan.shopping_list.store_id} showFullName />
+              <StoreBadge
+                storeId={plan.shopping_list.store_id}
+                storeName={plan.shopping_list.store_name}
+                showFullName
+              />
               <FreshnessBadge source={plan.shopping_list.price_freshness} />
             </View>
             <Text style={styles.periodTag}>{plan.period_days} días</Text>
@@ -400,12 +431,14 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           <View style={styles.totalsRow}>
             <View>
               <Text style={styles.totalLabel}>Cesta restante por comprar</Text>
-              <Text style={styles.totalValue}>{formatEur(stats.remainingTotalEur)}</Text>
+              <Text style={styles.totalValue}>
+                {formatEur(stats.remainingTotalEur, currencySymbol)}
+              </Text>
             </View>
             <View style={styles.savingsBox}>
               <Text style={styles.savingsLabel}>Ahorro despensa</Text>
               <Text style={styles.savingsValue}>
-                -{formatEur(stats.totalPantrySavings)}
+                -{formatEur(stats.totalPantrySavings, currencySymbol)}
               </Text>
             </View>
           </View>
@@ -582,7 +615,9 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
             <View key={aisle.aisle_id} style={styles.aisleSection}>
               <View style={styles.aisleHeader}>
                 <Text style={styles.aisleTitle}>{aisle.aisle_name}</Text>
-                <Text style={styles.aisleSubtotal}>{formatEur(dynamicSubtotal)}</Text>
+                <Text style={styles.aisleSubtotal}>
+                  {formatEur(dynamicSubtotal, currencySymbol)}
+                </Text>
               </View>
 
               <View style={styles.aisleCard}>
@@ -644,7 +679,9 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                                   inPantry && styles.itemPriceStriked,
                                 ]}
                               >
-                                {inPantry ? '€0.00' : formatEur(item.line_total_eur)}
+                                {inPantry
+                                  ? formatEur(0, currencySymbol)
+                                  : formatEur(item.line_total_eur, currencySymbol)}
                               </Text>
                               <Text style={styles.unitPrice}>
                                 {item.unit_price_label}
@@ -748,11 +785,13 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         animationType="slide"
         onRequestClose={() => setExportModalOpen(false)}
       >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setExportModalOpen(false)}
-        >
-          <Pressable style={styles.exportSheet} onPress={() => {}}>
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setExportModalOpen(false)}
+            accessibilityLabel="Cerrar fondo"
+          />
+          <View style={[styles.exportSheet, { maxHeight: sheetMaxHeight }]}>
             <View style={styles.dragHandleWrap}>
               <View style={styles.dragHandle} />
             </View>
@@ -762,7 +801,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                 <Text style={styles.exportTitle}>Exportar lista de compra</Text>
                 <Text style={styles.exportSub}>
                   {plan.shopping_list.store_name} · {stats.pendingCount} pendientes ·{' '}
-                  {formatEur(stats.remainingTotalEur)}
+                  {formatEur(stats.remainingTotalEur, currencySymbol)}
                 </Text>
               </View>
               <Pressable
@@ -774,7 +813,13 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               </Pressable>
             </View>
 
-            <View style={styles.exportActions}>
+            <ScrollView
+              style={[styles.exportScroll, { maxHeight: scrollMaxHeight }]}
+              contentContainerStyle={styles.exportActions}
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={true}
+              keyboardShouldPersistTaps="handled"
+            >
               <Pressable
                 onPress={() => handleCopyText(false)}
                 style={({ pressed }) => [
@@ -914,9 +959,9 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -1415,9 +1460,13 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.md,
+    overflow: 'hidden',
     ...shadows.level3,
+  },
+  exportScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 0,
   },
   dragHandleWrap: {
     alignItems: 'center',
@@ -1456,6 +1505,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   exportActions: {
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
   exportOption: {

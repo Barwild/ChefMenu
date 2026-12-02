@@ -2,6 +2,8 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ChecklistState,
+  CountryCode,
+  CountryInfo,
   HealthResponse,
   IngredientMeta,
   PlanRequest,
@@ -223,17 +225,27 @@ async function fetchJson<T>(
 export const api = {
   getHealth: (): Promise<HealthResponse> => fetchJson<HealthResponse>('/api/v1/health'),
 
-  getStores: (): Promise<StoreInfo[]> => fetchJson<StoreInfo[]>('/api/v1/stores'),
+  getCountries: (): Promise<CountryInfo[]> =>
+    fetchJson<CountryInfo[]>('/api/v1/countries'),
+
+  getStores: (country?: CountryCode): Promise<StoreInfo[]> => {
+    const qs = country ? `?country=${encodeURIComponent(country)}` : '';
+    return fetchJson<StoreInfo[]>(`/api/v1/stores${qs}`);
+  },
 
   getIngredients: (): Promise<IngredientMeta[]> =>
     fetchJson<IngredientMeta[]>('/api/v1/ingredients'),
 
   getPrices: (params?: {
+    country?: CountryCode;
     store?: StoreId | 'all';
     q?: string;
     category?: string;
   }): Promise<StoreProductPrice[]> => {
     const qs = new URLSearchParams();
+    if (params?.country) {
+      qs.set('country', params.country);
+    }
     if (params?.store && params.store !== 'all') {
       qs.set('store', params.store);
     }
@@ -394,6 +406,6 @@ export async function loadPantryOverrides(planId: string): Promise<string[]> {
   }
 }
 
-export function formatEur(amount: number): string {
-  return `€${amount.toFixed(2)}`;
+export function formatEur(amount: number, symbol: string = '€'): string {
+  return `${symbol}${amount.toFixed(2)}`;
 }

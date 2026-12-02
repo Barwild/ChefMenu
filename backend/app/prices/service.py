@@ -1,10 +1,12 @@
-"""Ireland Supermarket Real-Time Price Service.
+"""Multi-Country European Supermarket Real-Time Price Service.
 
 Combines:
-1. Curated 100% canonical Ireland reference catalog (72 ingredients x 5 stores).
-2. SQLite cache with 6-hour TTL and persistent runtime provider settings.
-3. Pluggable BasketWatch / Apify dataset connector and direct Irish store HTTP
-   connectors with strict timeouts and graceful per-store fallback.
+1. Curated & country-calibrated reference catalog across 7 European countries
+   and 52 supermarkets (72 ingredients x 52 stores = 3,744 items).
+2. SQLite cache with 6-hour live window / 7-day TTL and runtime settings.
+3. Zero-cost live connectors (Mercadona public JSON API, Consum public JSON API,
+   Open Food Facts Open Prices API across all 7 countries, and direct supermarket
+   LD+JSON / __NEXT_DATA__ web connectors) + optional Apify/BasketWatch feed.
 """
 from __future__ import annotations
 
@@ -17,17 +19,24 @@ from typing import Optional
 from app.catalog_ids import CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
 from app.prices.cache import DEFAULT_TTL_SECONDS, PriceCache, utc_now_iso
 from app.prices.catalog_data import (
+    ALL_EUROPE_STORE_IDS,
+    COUNTRIES_META,
+    COUNTRY_ORDER,
     REFERENCE_CATALOG,
     REFERENCE_CATALOG_UPDATED_AT,
     STORE_IDS,
+    STORE_META_SPECS,
     build_store_info,
 )
 from app.prices.connectors import (
     BasketWatchApifyConnector,
     ConnectorResult,
     DirectIrishStoreConnector,
+    OpenPricesConnector,
 )
 from app.schemas import (
+    CountryCode,
+    CountryInfo,
     IngredientMeta,
     PriceSource,
     RefreshReport,
@@ -44,13 +53,14 @@ def _norm_search(text: str) -> str:
 
 
 class PriceService:
-    """Facade for Ireland supermarket pricing, live refreshes, and provider settings."""
+    """Facade for multi-country European supermarket pricing, live refreshes, and settings."""
 
     def __init__(
         self,
         cache: Optional[PriceCache] = None,
         direct_connector: Optional[DirectIrishStoreConnector] = None,
         external_connector: Optional[BasketWatchApifyConnector] = None,
+        open_prices_connector: Optional[OpenPricesConnector] = None,
         ttl_seconds: int = DEFAULT_TTL_SECONDS,
     ) -> None:
         self.cache = cache if cache is not None else PriceCache(ttl_seconds=ttl_seconds)
@@ -60,6 +70,11 @@ class PriceService:
         self.external_connector = (
             external_connector if external_connector is not None else BasketWatchApifyConnector()
         )
+        if open_prices_connector is not None:
+            self.open_prices_connector = open_prices_connector
+        else:
+            injected_http = getattr(self.direct_connector, "_injected_client", None)
+            self.open_prices_connector = OpenPricesConnector(client=injected_http)
         self.ttl_seconds = ttl_seconds
         self._lock = threading.RLock()
 
@@ -82,12 +97,20 @@ class PriceService:
             enabled = env_live not in ("0", "false", "no", "off")
             self.cache.set_setting("live_scraping_enabled", "true" if enabled else "false")
 
+    def _validate_country(self, country: str) -> CountryCode:
+        code = country.strip().upper()
+        if code not in COUNTRIES_META:
+            supported = ", ".join(COUNTRY_ORDER)
+            raise ValueError(f"Unsupported country '{country}'. Supported countries: {supported}")
+        return code  # type: ignore[return-value]
+
     def _validate_store_id(self, store_id: str) -> StoreId:
-        if store_id not in STORE_IDS:
+        cleaned = store_id.strip()
+        if cleaned not in STORE_META_SPECS:
             raise ValueError(
-                f"Unknown Irish supermarket '{store_id}'. Supported stores: {', '.join(STORE_IDS)}"
+                f"Unknown supermarket '{store_id}'. Supported stores: {', '.join(ALL_EUROPE_STORE_IDS)}"
             )
-        return store_id  # type: ignore[return-value]
+        return cleaned
 
     def _resolve_store_freshness(
         self,
@@ -100,12 +123,12 @@ class PriceService:
             return "live"
         return "cached"
 
-    def get_stores(self) -> list[StoreInfo]:
+    def _build_store_infos(self, store_ids: list[StoreId] | tuple[StoreId, ...]) -> list[StoreInfo]:
         all_cached = self.cache.get_all_valid_prices(ttl_seconds=self.ttl_seconds)
         refresh_meta = self.cache.get_all_refresh_meta()
         stores: list[StoreInfo] = []
 
-        for store_id in STORE_IDS:
+        for store_id in store_ids:
             cached_map = all_cached.get(store_id, {})
             freshness = self._resolve_store_freshness(store_id, cached_map)
             meta = refresh_meta.get(store_id)
@@ -125,6 +148,38 @@ class PriceService:
                 )
             )
         return stores
+
+    def get_countries(self) -> list[CountryInfo]:
+        """Return all 7 supported European countries with their full supermarket metadata."""
+        all_store_infos = {
+            s.store_id: s for s in self._build_store_infos(ALL_EUROPE_STORE_IDS)
+        }
+        countries: list[CountryInfo] = []
+        for ccode in COUNTRY_ORDER:
+            cspec = COUNTRIES_META[ccode]
+            countries.append(
+                CountryInfo(
+                    country_code=cspec.country_code,
+                    name=cspec.name,
+                    flag=cspec.flag,
+                    currency_code=cspec.currency_code,
+                    currency_symbol=cspec.currency_symbol,
+                    default_weekly_budget=cspec.default_weekly_budget,
+                    stores=[all_store_infos[sid] for sid in cspec.store_ids],
+                )
+            )
+        return countries
+
+    def get_stores(self, country: Optional[str] = None) -> list[StoreInfo]:
+        """Return StoreInfo list for the given country (defaults to IE; 'ALL' returns all 52)."""
+        if country is None or not country.strip():
+            target_ids: tuple[StoreId, ...] = STORE_IDS
+        elif country.strip().upper() == "ALL":
+            target_ids = ALL_EUROPE_STORE_IDS
+        else:
+            ccode = self._validate_country(country)
+            target_ids = COUNTRIES_META[ccode].store_ids
+        return self._build_store_infos(target_ids)
 
     def get_ingredient_catalog(self) -> list[IngredientMeta]:
         return list(CANONICAL_INGREDIENTS)
@@ -157,12 +212,25 @@ class PriceService:
         store_id: Optional[str] = None,
         query: Optional[str] = None,
         category: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> list[StoreProductPrice]:
-        target_stores: list[StoreId] = (
-            [self._validate_store_id(store_id.strip())]
-            if store_id and store_id.strip()
-            else list(STORE_IDS)
-        )
+        if store_id and store_id.strip():
+            valid_sid = self._validate_store_id(store_id)
+            if country and country.strip() and country.strip().upper() != "ALL":
+                ccode = self._validate_country(country)
+                if STORE_META_SPECS[valid_sid].country_code != ccode:
+                    raise ValueError(
+                        f"Store '{valid_sid}' does not belong to country '{ccode}'."
+                    )
+            target_stores: list[StoreId] = [valid_sid]
+        elif country and country.strip():
+            if country.strip().upper() == "ALL":
+                target_stores = list(ALL_EUROPE_STORE_IDS)
+            else:
+                ccode = self._validate_country(country)
+                target_stores = list(COUNTRIES_META[ccode].store_ids)
+        else:
+            target_stores = list(STORE_IDS)
 
         norm_query = _norm_search(query) if query else ""
         norm_category = _norm_search(category) if category else ""
@@ -236,11 +304,19 @@ class PriceService:
         self,
         stores: Optional[list[str]] = None,
         force: bool = False,
+        country: Optional[str] = None,
     ) -> RefreshReport:
-        target_stores: list[StoreId] = (
-            [self._validate_store_id(s) for s in stores] if stores else list(STORE_IDS)
-        )
-        # Preserve order, deduplicate
+        if stores:
+            target_stores: list[StoreId] = [self._validate_store_id(s) for s in stores]
+        elif country and country.strip():
+            if country.strip().upper() == "ALL":
+                target_stores = list(ALL_EUROPE_STORE_IDS)
+            else:
+                ccode = self._validate_country(country)
+                target_stores = list(COUNTRIES_META[ccode].store_ids)
+        else:
+            target_stores = list(STORE_IDS)
+
         unique_stores: list[StoreId] = list(dict.fromkeys(target_stores))
         refreshed_at = utc_now_iso()
         results: dict[str, RefreshStoreResult] = {}
@@ -267,10 +343,13 @@ class PriceService:
         bw_key = (self.cache.get_setting("basketwatch_api_key") or "").strip() or None
         live_enabled = self.get_runtime_settings()["live_scraping_enabled"]
 
-        external_items_by_store: dict[StoreId, list[StoreProductPrice]] = {}
+        live_by_store: dict[StoreId, dict[str, StoreProductPrice]] = {
+            sid: {} for sid in stores_to_fetch
+        }
+        source_notes: dict[StoreId, list[str]] = {sid: [] for sid in stores_to_fetch}
         external_note: Optional[str] = None
 
-        # Step 1: Try BasketWatch / Apify feed when credentials are configured
+        # Step 1 (Strictly optional): BasketWatch / Apify only if user configured credentials
         if apify_token or bw_key:
             ext_res = self.external_connector.fetch_prices(
                 apify_token=apify_token or "",
@@ -280,18 +359,19 @@ class PriceService:
             external_note = ext_res.message
             if ext_res.ok:
                 for sid, items in ext_res.items_by_store.items():
-                    if items:
-                        self.cache.save_prices(items, sync_blob=False)
-                        external_items_by_store[sid] = items
+                    if sid in live_by_store and items:
+                        for it in items:
+                            live_by_store[sid][it.ingredient_id] = it
+                        if ext_res.message:
+                            source_notes[sid].append(ext_res.message)
 
-        # Step 2: Direct Irish supermarket connectors for stores still missing live data
-        stores_for_direct = [
-            sid for sid in stores_to_fetch if sid not in external_items_by_store
-        ]
+        # Step 2 (100% Free): Direct store connectors (Mercadona JSON, Consum JSON, LD+JSON web)
+        # + Open Food Facts Open Prices crowd-verified public API per country
+        stores_for_direct = [sid for sid in stores_to_fetch if not live_by_store[sid]]
         direct_results: dict[StoreId, ConnectorResult] = {}
 
         if live_enabled and stores_for_direct:
-            max_workers = min(5, len(stores_for_direct))
+            max_workers = min(8, len(stores_for_direct))
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
                 future_map = {
                     executor.submit(self.direct_connector.fetch_store_prices, sid): sid
@@ -310,21 +390,49 @@ class PriceService:
                             error=str(exc),
                         )
                     direct_results[sid] = conn_res
-                    if conn_res.items:
-                        self.cache.save_prices(conn_res.items, sync_blob=False)
+                    for it in conn_res.items:
+                        live_by_store[sid][it.ingredient_id] = it
+                    if conn_res.items and conn_res.message:
+                        source_notes[sid].append(conn_res.message)
+
+            # Enrich with Open Food Facts Open Prices public API across active countries
+            countries_to_query: dict[CountryCode, list[StoreId]] = {}
+            for sid in stores_for_direct:
+                ccode = STORE_META_SPECS[sid].country_code
+                countries_to_query.setdefault(ccode, []).append(sid)
+
+            for ccode, country_sids in countries_to_query.items():
+                op_res = self.open_prices_connector.fetch_country_prices(
+                    country=ccode,
+                    target_stores=country_sids,
+                )
+                if op_res.ok:
+                    for sid, items in op_res.items_by_store.items():
+                        added_for_sid = 0
+                        for it in items:
+                            if it.ingredient_id not in live_by_store[sid]:
+                                live_by_store[sid][it.ingredient_id] = it
+                                added_for_sid += 1
+                        if added_for_sid > 0:
+                            source_notes[sid].append(
+                                f"Open Prices: +{added_for_sid} precios verificados en {STORE_META_SPECS[sid].name}."
+                            )
+
+        # Persist all newly discovered live items once per store
+        for sid, imap in live_by_store.items():
+            if imap:
+                self.cache.save_prices(list(imap.values()), sync_blob=False)
 
         # Step 3: Build per-store RefreshStoreResult and persist metadata
         for sid in stores_to_fetch:
-            ext_items = external_items_by_store.get(sid, [])
+            matched_items = live_by_store[sid]
+            new_live_count = len(matched_items)
             dir_res = direct_results.get(sid)
-            dir_items = dir_res.items if dir_res else []
-            new_live_count = len(ext_items) + len(dir_items)
+            country_name = COUNTRIES_META[STORE_META_SPECS[sid].country_code].name
 
             if new_live_count > 0:
-                msg = (
-                    external_note
-                    if ext_items and external_note
-                    else (dir_res.message if dir_res else f"Updated {new_live_count} live prices.")
+                msg = " · ".join(source_notes[sid]) if source_notes[sid] else (
+                    f"Updated {new_live_count} live prices for {STORE_META_SPECS[sid].name}."
                 )
                 store_result = RefreshStoreResult(
                     store_id=sid,
@@ -351,14 +459,14 @@ class PriceService:
                 else:
                     if not live_enabled and not (apify_token or bw_key):
                         fallback_reason = (
-                            "Live scraping disabled in settings; using Ireland reference catalog."
+                            f"Live scraping disabled in settings; using {country_name} reference catalog."
                         )
                     elif dir_res and dir_res.message:
                         fallback_reason = dir_res.message
                     elif external_note:
-                        fallback_reason = f"{external_note}. Using Ireland reference catalog."
+                        fallback_reason = f"{external_note}. Using {country_name} reference catalog."
                     else:
-                        fallback_reason = "Using curated Ireland reference catalog."
+                        fallback_reason = f"Using curated {country_name} reference catalog."
                     store_result = RefreshStoreResult(
                         store_id=sid,
                         status="reference",
@@ -381,11 +489,11 @@ class PriceService:
         settings = self.get_runtime_settings()
 
         stores_freshness: dict[str, PriceSource] = {}
-        cached_items_count = 0
         for sid in STORE_IDS:
             cmap = all_cached.get(sid, {})
-            cached_items_count += len(cmap)
             stores_freshness[sid] = self._resolve_store_freshness(sid, cmap)
+
+        cached_items_count = sum(len(cmap) for cmap in all_cached.values())
 
         fresh_values = set(stores_freshness.values())
         if fresh_values == {"live"}:
@@ -393,6 +501,7 @@ class PriceService:
         elif (
             "live" in fresh_values
             or "cached" in fresh_values
+            or cached_items_count > 0
             or settings["live_scraping_enabled"]
             or settings["apify_token_configured"]
             or settings["basketwatch_key_configured"]

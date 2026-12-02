@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
-StoreId = Literal["tesco", "dunnes", "supervalu", "aldi", "lidl"]
-PreferredStoreId = Literal["auto", "tesco", "dunnes", "supervalu", "aldi", "lidl"]
+CountryCode = Literal["IE", "ES", "GB", "PT", "FR", "DE", "IT"]
+StoreId = str
+PreferredStoreId = str
 DietType = Literal[
     "omnivora",
     "mediterranea",
@@ -37,6 +38,9 @@ class IngredientMeta(BaseModel):
 
 class StoreInfo(BaseModel):
     store_id: StoreId
+    country_code: CountryCode = "IE"
+    currency_code: str = "EUR"
+    currency_symbol: str = "€"
     name: str
     short_name: str
     brand_color: str
@@ -49,9 +53,21 @@ class StoreInfo(BaseModel):
     last_updated: Optional[str] = None
 
 
+class CountryInfo(BaseModel):
+    country_code: CountryCode
+    name: str
+    flag: str
+    currency_code: str = "EUR"
+    currency_symbol: str = "€"
+    default_weekly_budget: float = 80.0
+    stores: list[StoreInfo] = Field(default_factory=list)
+
+
 class StoreProductPrice(BaseModel):
     ingredient_id: str
     store_id: StoreId
+    country_code: CountryCode = "IE"
+    currency_symbol: str = "€"
     product_name: str
     brand: str
     pack_size: float
@@ -80,6 +96,7 @@ class RefreshReport(BaseModel):
 
 
 class RefreshRequest(BaseModel):
+    country: Optional[CountryCode] = None
     stores: Optional[list[StoreId]] = None
     force: bool = True
 
@@ -148,6 +165,8 @@ class ShoppingAisle(BaseModel):
 class ShoppingList(BaseModel):
     store_id: StoreId
     store_name: str
+    country_code: CountryCode = "IE"
+    currency_symbol: str = "€"
     total_eur: float
     pantry_savings_eur: float = 0.0
     total_items: int
@@ -177,6 +196,7 @@ class NutritionSummary(BaseModel):
 
 
 class PlanRequest(BaseModel):
+    country: CountryCode = "IE"
     people: int = Field(default=2, ge=1, le=12)
     diet_type: DietType = "mediterranea"
     diet_types: list[DietType] = Field(default_factory=list)
@@ -200,6 +220,10 @@ class PlanResponse(BaseModel):
     plan_id: str
     created_at: str
     request: PlanRequest
+    country: CountryCode = "IE"
+    country_name: str = "Irlanda"
+    currency_code: str = "EUR"
+    currency_symbol: str = "€"
     selected_store: StoreId
     selected_store_name: str
     period_days: int

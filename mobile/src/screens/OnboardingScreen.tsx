@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   BudgetPeriod,
+  CountryCode,
+  CountryInfo,
   DietType,
   IngredientMeta,
   NutritionGoal,
@@ -20,12 +22,14 @@ import {
 } from '../types/api';
 import {
   ALLERGY_OPTIONS,
+  buildPreferredStoreOptions,
   COMMON_DISLIKES,
   DEFAULT_PANTRY_OPTIONS,
   DIET_EXTRA_OPTIONS,
   DIET_OPTIONS,
+  FALLBACK_COUNTRIES,
+  getCountryByCode,
   GOAL_OPTIONS,
-  PREFERRED_STORE_OPTIONS,
 } from '../constants/onboardingData';
 import { api, ApiError, getApiBaseUrl, saveApiBaseUrl } from '../services/api';
 import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
@@ -49,7 +53,32 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   hasExistingPlan,
   initialRequest,
 }) => {
+  const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(1);
+
+  // Country & Stores
+  const [countries, setCountries] = useState<CountryInfo[]>(FALLBACK_COUNTRIES);
+  const [country, setCountry] = useState<CountryCode>(
+    initialRequest?.country ?? 'IE'
+  );
+  const [budgetTouched, setBudgetTouched] = useState<boolean>(() => {
+    if (!initialRequest?.budget_eur) return false;
+    const initDef = getCountryByCode(initialRequest.country ?? 'IE').default_weekly_budget;
+    return (
+      initialRequest.budget_eur !== initDef &&
+      initialRequest.budget_eur !== initDef * 4
+    );
+  });
+
+  const activeCountry = useMemo(
+    () => getCountryByCode(country, countries),
+    [country, countries]
+  );
+
+  const preferredStoreOptions = useMemo(
+    () => buildPreferredStoreOptions(activeCountry),
+    [activeCountry]
+  );
 
   // Step 1
   const [people, setPeople] = useState(initialRequest?.people ?? 2);
@@ -87,9 +116,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [budgetPeriod, setBudgetPeriod] = useState<BudgetPeriod>(
     initialRequest?.budget_period ?? 'weekly'
   );
-  const [budgetText, setBudgetText] = useState(
-    String(initialRequest?.budget_eur ?? 85)
-  );
+  const [budgetText, setBudgetText] = useState(() => {
+    if (initialRequest?.budget_eur) {
+      return String(initialRequest.budget_eur);
+    }
+    const initCountry = getCountryByCode(initialRequest?.country ?? 'IE');
+    return String(Math.round(initCountry.default_weekly_budget));
+  });
   const [preferredStore, setPreferredStore] = useState<PreferredStoreId>(
     initialRequest?.preferred_store ?? 'auto'
   );
@@ -100,8 +133,32 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [showUrlEditor, setShowUrlEditor] = useState(false);
   const [apiUrlInput, setApiUrlInput] = useState(getApiBaseUrl());
 
+  const scrollToTop = () => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+    }
+  };
+
+  useEffect(() => {
+    scrollToTop();
+  }, [step]);
+
   useEffect(() => {
     let active = true;
+    api
+      .getCountries()
+      .then((remoteCountries) => {
+        if (active && Array.isArray(remoteCountries) && remoteCountries.length > 0) {
+          setCountries(remoteCountries);
+        }
+      })
+      .catch(() => {
+        // FALLBACK_COUNTRIES keeps UI instant & offline-resilient
+      });
+
     api
       .getIngredients()
       .then((items) => {
@@ -114,6 +171,19 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       active = false;
     };
   }, []);
+
+  const handleSelectCountry = (nextCode: CountryCode) => {
+    if (nextCode === country) return;
+    const nextCountry = getCountryByCode(nextCode, countries);
+    setCountry(nextCode);
+    setPreferredStore('auto');
+    if (!budgetTouched) {
+      const baseWeekly = Math.round(nextCountry.default_weekly_budget);
+      setBudgetText(
+        String(budgetPeriod === 'monthly' ? baseWeekly * 4 : baseWeekly)
+      );
+    }
+  };
 
   const searchMatches = useMemo(() => {
     const q = dislikeSearch.trim().toLowerCase();
@@ -143,11 +213,18 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   }, [catalog]);
 
   const budgetPresets = useMemo(() => {
+    const base = Math.round(activeCountry.default_weekly_budget || 75);
+    const weeklyPresets = [
+      Math.max(35, Math.round((base * 0.65) / 5) * 5),
+      base,
+      Math.round((base * 1.25) / 5) * 5,
+      Math.round((base * 1.65) / 5) * 5,
+    ];
     if (budgetPeriod === 'monthly') {
-      return [180, 260, 350, 480];
+      return weeklyPresets.map((v) => v * 4);
     }
-    return [45, 70, 95, 130];
-  }, [budgetPeriod]);
+    return weeklyPresets;
+  }, [budgetPeriod, activeCountry.default_weekly_budget]);
 
   const toggleItem = (list: string[], setter: (v: string[]) => void, id: string) => {
     if (list.includes(id)) {
@@ -213,14 +290,22 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const handleGenerate = async () => {
     setError(null);
     const parsedBudget = parseFloat(budgetText.replace(',', '.'));
+    const sym = activeCountry.currency_symbol;
     if (Number.isNaN(parsedBudget) || parsedBudget < 10 || parsedBudget > 5000) {
-      setError('Introduce un presupuesto válido entre €10 y €5000.');
+      setError(`Introduce un presupuesto válido entre ${sym}10 y ${sym}5000.`);
       return;
     }
+
+    const validStoreIds = new Set(activeCountry.stores.map((s) => s.store_id));
+    const safePreferredStore: PreferredStoreId =
+      preferredStore === 'auto' || validStoreIds.has(preferredStore)
+        ? preferredStore
+        : 'auto';
 
     setLoading(true);
     try {
       const payload: PlanRequest = {
+        country,
         people,
         diet_type: dietTypes[0],
         diet_types: dietTypes,
@@ -231,7 +316,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         allergies,
         budget_eur: parsedBudget,
         budget_period: budgetPeriod,
-        preferred_store: preferredStore,
+        preferred_store: safePreferredStore,
         meals_per_day: includeSnacks ? 4 : 3,
         include_snacks: includeSnacks,
         pantry_items: pantryItems,
@@ -258,16 +343,22 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     setShowUrlEditor(false);
     setError(null);
     api
+      .getCountries()
+      .then((remote) => {
+        if (Array.isArray(remote) && remote.length > 0) setCountries(remote);
+      })
+      .catch(() => {});
+    api
       .getIngredients()
       .then((items) => setCatalog(items))
       .catch(() => {});
   };
 
   const stepTitles = [
-    'Tu hogar y objetivo',
+    'País, hogar y objetivo',
     'Tipo de alimentación',
     'Gustos, alergias y despensa',
-    'Presupuesto y súper en Irlanda',
+    `Presupuesto y súper en ${activeCountry.name}`,
   ];
 
   return (
@@ -277,8 +368,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         <View style={styles.brandRow}>
           <AppLogo size={42} elevated />
           <View style={styles.brandTextWrap}>
-            <Text style={styles.brandTitle}>ChefMenu Irlanda</Text>
-            <Text style={styles.brandSub}>
+            <Text style={styles.brandTitle} numberOfLines={1}>
+              ChefMenu · {activeCountry.flag} {activeCountry.name}
+            </Text>
+            <Text style={styles.brandSub} numberOfLines={1}>
               Paso {step} de {TOTAL_STEPS} · {stepTitles[step - 1]}
             </Text>
           </View>
@@ -303,6 +396,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -339,6 +433,65 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         {/* STEP 1 */}
         {step === 1 ? (
           <View style={styles.stepWrap}>
+            {/* Prominent M3 Country Selector Card */}
+            <View style={styles.countryHeroCard}>
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.countryTitleGroup}>
+                  <Ionicons name="globe-outline" size={20} color={colors.primary} />
+                  <Text style={styles.cardTitle}>¿En qué país haces la compra?</Text>
+                </View>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {activeCountry.stores.length} súpers · {activeCountry.currency_symbol}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardSubtitle}>
+                Comparamos los precios reales de los supermercados principales de tu país.
+              </Text>
+
+              <View style={styles.countryGrid}>
+                {countries.map((item) => {
+                  const active = item.country_code === country;
+                  return (
+                    <Pressable
+                      key={item.country_code}
+                      onPress={() => handleSelectCountry(item.country_code)}
+                      style={[
+                        styles.countryCard,
+                        active && styles.countryCardActive,
+                      ]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={styles.countryFlag}>{item.flag}</Text>
+                      <View style={styles.countryTextCol}>
+                        <Text
+                          style={[
+                            styles.countryName,
+                            active && styles.countryNameActive,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.name}
+                        </Text>
+                        <Text style={styles.countryMeta}>
+                          {item.stores.length} súpers · {item.currency_symbol}
+                        </Text>
+                      </View>
+                      {active ? (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={18}
+                          color={colors.primary}
+                        />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
             <View style={styles.card}>
               <Text style={styles.cardTitle}>¿Para cuántas personas cocinas?</Text>
               <Text style={styles.cardSubtitle}>
@@ -833,8 +986,52 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         {/* STEP 4 */}
         {step === 4 ? (
           <View style={styles.stepWrap}>
+            {/* Quick Country Switcher Strip in Step 4 */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Periodo y presupuesto en €</Text>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>País de compra</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {activeCountry.flag} {activeCountry.name} ({activeCountry.currency_code})
+                  </Text>
+                </View>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.countryStripRow}
+              >
+                {countries.map((c) => {
+                  const active = c.country_code === country;
+                  return (
+                    <Pressable
+                      key={c.country_code}
+                      onPress={() => handleSelectCountry(c.country_code)}
+                      style={[
+                        styles.filterChip,
+                        active && styles.filterChipActive,
+                      ]}
+                    >
+                      <Text style={styles.countryChipFlag}>{c.flag}</Text>
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {c.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                Periodo y presupuesto en {activeCountry.currency_symbol} (
+                {activeCountry.currency_code})
+              </Text>
 
               {/* M3 Segmented Button for Budget Period */}
               <View style={styles.segmentedContainer}>
@@ -894,13 +1091,16 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               </View>
 
               <View style={styles.budgetInputBox}>
-                <Text style={styles.euroSign}>€</Text>
+                <Text style={styles.euroSign}>{activeCountry.currency_symbol}</Text>
                 <TextInput
                   style={styles.budgetInput}
                   value={budgetText}
-                  onChangeText={setBudgetText}
+                  onChangeText={(txt) => {
+                    setBudgetTouched(true);
+                    setBudgetText(txt);
+                  }}
                   keyboardType="numeric"
-                  placeholder="85"
+                  placeholder={String(Math.round(activeCountry.default_weekly_budget))}
                   placeholderTextColor={colors.textLight}
                 />
                 <Text style={styles.budgetPeriodSuffix} numberOfLines={1}>
@@ -914,7 +1114,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   return (
                     <Pressable
                       key={amount}
-                      onPress={() => setBudgetText(String(amount))}
+                      onPress={() => {
+                        setBudgetTouched(true);
+                        setBudgetText(String(amount));
+                      }}
                       style={[
                         styles.filterChip,
                         styles.budgetChipFlex,
@@ -934,7 +1137,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           active && styles.filterChipTextActive,
                         ]}
                       >
-                        €{amount}
+                        {activeCountry.currency_symbol}
+                        {amount}
                       </Text>
                     </Pressable>
                   );
@@ -943,12 +1147,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Supermercado preferido en Irlanda</Text>
+              <Text style={styles.cardTitle}>
+                Supermercado preferido en {activeCountry.flag} {activeCountry.name}
+              </Text>
               <Text style={styles.cardSubtitle}>
-                Siempre podrás comparar los 5 supermercados y cambiar con un toque.
+                Siempre podrás comparar los {activeCountry.stores.length} supermercados de{' '}
+                {activeCountry.name} y cambiar con un toque.
               </Text>
               <View style={styles.storeList}>
-                {PREFERRED_STORE_OPTIONS.map((store) => {
+                {preferredStoreOptions.map((store) => {
                   const active = preferredStore === store.id;
                   return (
                     <Pressable
@@ -998,7 +1205,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       <View style={styles.bottomBar}>
         {step > 1 ? (
           <Pressable
-            onPress={() => setStep((s) => Math.max(1, s - 1))}
+            onPress={() => {
+              scrollToTop();
+              setStep((s) => Math.max(1, s - 1));
+            }}
             disabled={loading}
             style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.85 }]}
           >
@@ -1009,7 +1219,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
         {step < TOTAL_STEPS ? (
           <Pressable
-            onPress={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))}
+            onPress={() => {
+              scrollToTop();
+              setStep((s) => Math.min(TOTAL_STEPS, s + 1));
+            }}
             style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}
           >
             <Text style={styles.primaryBtnText}>Siguiente</Text>
@@ -1127,6 +1340,71 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+  },
+  countryHeroCard: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    ...shadows.level2,
+  },
+  countryTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+  },
+  countryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  countryCard: {
+    width: '48%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  countryCardActive: {
+    backgroundColor: colors.secondaryContainer,
+    borderColor: colors.primary,
+    borderWidth: 1.5,
+  },
+  countryFlag: {
+    fontSize: 22,
+  },
+  countryTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  countryName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  countryNameActive: {
+    color: colors.onSecondaryContainer,
+  },
+  countryMeta: {
+    fontSize: 11,
+    color: colors.onSurfaceVariant,
+    marginTop: 1,
+  },
+  countryStripRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  countryChipFlag: {
+    fontSize: 15,
   },
   card: {
     backgroundColor: colors.surfaceContainerLowest,

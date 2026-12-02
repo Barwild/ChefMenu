@@ -1,20 +1,24 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { StoreId } from '../types/api';
-import { colors, radius, STORE_THEMES } from '../theme/tokens';
+import { colors, getStoreTheme, radius } from '../theme/tokens';
 
 interface StoreBadgeProps {
   storeId: StoreId;
+  storeName?: string;
+  brandColor?: string;
   size?: 'sm' | 'md';
   showFullName?: boolean;
 }
 
 export const StoreBadge: React.FC<StoreBadgeProps> = ({
   storeId,
+  storeName,
+  brandColor,
   size = 'md',
   showFullName = false,
 }) => {
-  const theme = STORE_THEMES[storeId];
+  const theme = getStoreTheme(storeId, storeName, brandColor);
   return (
     <View
       style={[
@@ -24,7 +28,7 @@ export const StoreBadge: React.FC<StoreBadgeProps> = ({
       ]}
     >
       <View style={[styles.accentDot, { backgroundColor: theme.accentColor }]} />
-      <Text style={[styles.text, size === 'sm' && styles.textSm]}>
+      <Text style={[styles.text, size === 'sm' && styles.textSm]} numberOfLines={1}>
         {showFullName ? theme.name : theme.shortName}
       </Text>
     </View>
@@ -36,7 +40,7 @@ interface FreshnessBadgeProps {
 }
 
 export const FreshnessBadge: React.FC<FreshnessBadgeProps> = ({ source }) => {
-  let label = 'Referencia IE';
+  let label = 'Referencia';
   let bg = colors.surfaceContainerHigh;
   let fg = colors.onSurfaceVariant;
   let dot = colors.outline;
@@ -47,7 +51,7 @@ export const FreshnessBadge: React.FC<FreshnessBadgeProps> = ({ source }) => {
     fg = colors.success;
     dot = colors.success;
   } else if (source === 'cached' || source === 'hybrid') {
-    label = source === 'hybrid' ? 'Híbrido IE' : 'Caché semanal';
+    label = source === 'hybrid' ? 'Híbrido' : 'Caché semanal';
     bg = colors.infoBg;
     fg = colors.info;
     dot = colors.info;

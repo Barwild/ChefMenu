@@ -17,7 +17,7 @@ const TABS: {
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
   { id: 'plan', label: 'Mi Menú', icon: 'restaurant-outline', activeIcon: 'restaurant' },
-  { id: 'comparator', label: 'Súpers IE', icon: 'storefront-outline', activeIcon: 'storefront' },
+  { id: 'comparator', label: 'Súpers', icon: 'storefront-outline', activeIcon: 'storefront' },
   { id: 'shopping', label: 'Compra', icon: 'cart-outline', activeIcon: 'cart' },
   { id: 'prices', label: 'Precios', icon: 'pricetag-outline', activeIcon: 'pricetag' },
 ];

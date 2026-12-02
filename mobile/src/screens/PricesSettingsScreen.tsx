@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  CountryCode,
+  CountryInfo,
   HealthResponse,
   LlmProvider,
   RefreshReport,
@@ -28,13 +30,17 @@ import {
   saveAdminKey,
   saveApiBaseUrl,
 } from '../services/api';
-import { AISLE_LABELS } from '../constants/onboardingData';
+import {
+  AISLE_LABELS,
+  FALLBACK_COUNTRIES,
+  getCountryByCode,
+} from '../constants/onboardingData';
 import {
   colors,
+  getStoreTheme,
   radius,
   shadows,
   spacing,
-  STORE_THEMES,
   typography,
 } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
@@ -43,16 +49,8 @@ import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
 
 interface PricesSettingsScreenProps {
   onNewQuestionnaire: () => void;
+  initialCountry?: CountryCode;
 }
-
-const STORE_FILTERS: { id: StoreId | 'all'; label: string }[] = [
-  { id: 'all', label: 'Todos' },
-  { id: 'aldi', label: 'Aldi' },
-  { id: 'lidl', label: 'Lidl' },
-  { id: 'tesco', label: 'Tesco' },
-  { id: 'dunnes', label: 'Dunnes' },
-  { id: 'supervalu', label: 'SuperValu' },
-];
 
 const AISLE_FILTERS: { id: string; label: string }[] = [
   { id: 'all', label: 'Todos los pasillos' },
@@ -67,10 +65,14 @@ const LLM_PROVIDERS: { id: LlmProvider; label: string }[] = [
 
 export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   onNewQuestionnaire,
+  initialCountry = 'IE',
 }) => {
+  const scrollRef = useRef<ScrollView>(null);
   const [section, setSection] = useState<'prices' | 'settings'>('prices');
 
-  // Prices explorer state
+  // Countries & Prices explorer state
+  const [countries, setCountries] = useState<CountryInfo[]>(FALLBACK_COUNTRIES);
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(initialCountry);
   const [selectedStore, setSelectedStore] = useState<StoreId | 'all'>('all');
   const [selectedAisle, setSelectedAisle] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -78,6 +80,57 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   const [loadingPrices, setLoadingPrices] = useState(false);
   const [refreshingPrices, setRefreshingPrices] = useState(false);
   const [refreshReport, setRefreshReport] = useState<RefreshReport | null>(null);
+
+  const activeCountry = useMemo(
+    () => getCountryByCode(selectedCountry, countries),
+    [selectedCountry, countries]
+  );
+
+  const storeFilters = useMemo<{ id: StoreId | 'all'; label: string }[]>(
+    () => [
+      { id: 'all', label: 'Todos' },
+      ...activeCountry.stores.map((st) => ({
+        id: st.store_id,
+        label: st.short_name,
+      })),
+    ],
+    [activeCountry]
+  );
+
+  const scrollToTop = () => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      });
+    }
+  };
+
+  useEffect(() => {
+    setSelectedCountry(initialCountry);
+    setSelectedStore('all');
+  }, [initialCountry]);
+
+  useEffect(() => {
+    scrollToTop();
+  }, [section, selectedCountry, selectedStore]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getCountries()
+      .then((remote) => {
+        if (active && Array.isArray(remote) && remote.length > 0) {
+          setCountries(remote);
+        }
+      })
+      .catch(() => {
+        // Fallback countries work seamlessly offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Settings state
   const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
@@ -156,6 +209,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
     setError(null);
     try {
       const data = await api.getPrices({
+        country: selectedCountry,
         store: selectedStore,
         category: selectedAisle,
         q: searchQuery,
@@ -170,7 +224,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
     } finally {
       setLoadingPrices(false);
     }
-  }, [selectedStore, selectedAisle, searchQuery]);
+  }, [selectedCountry, selectedStore, selectedAisle, searchQuery]);
 
   const fetchSettingsAndHealth = useCallback(async () => {
     try {
@@ -201,12 +255,13 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
     setNotice(null);
     try {
       const report = await api.refreshPrices({
+        country: selectedCountry,
         stores: selectedStore === 'all' ? undefined : [selectedStore],
         force: true,
       });
       setRefreshReport(report);
       await fetchPrices();
-      setNotice('Precios de supermercados de Irlanda actualizados.');
+      setNotice(`Precios de supermercados de ${activeCountry.name} actualizados.`);
     } catch (err: unknown) {
       setError(
         err instanceof ApiError
@@ -279,17 +334,20 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
           <Text style={styles.topTitle}>Precios y Ajustes</Text>
-          <Text style={styles.topSubtitle}>
-            Catálogo Irlanda y sincronización semanal
+          <Text style={styles.topSubtitle} numberOfLines={1}>
+            7 países europeos · 52 supermercados · €0/mes
           </Text>
         </View>
       </View>
 
-      {/* Authentic M3 Segmented Button (Precios Irlanda / Ajustes) */}
+      {/* Authentic M3 Segmented Button (Precios / Ajustes) */}
       <View style={styles.segmentedWrap}>
         <View style={styles.segmentedContainer}>
           <Pressable
-            onPress={() => setSection('prices')}
+            onPress={() => {
+              scrollToTop();
+              setSection('prices');
+            }}
             style={[
               styles.segmentedBtn,
               styles.segmentedDivider,
@@ -311,12 +369,15 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 section === 'prices' && styles.segmentedBtnTextActive,
               ]}
             >
-              Precios Irlanda
+              Precios ({activeCountry.flag} {activeCountry.country_code})
             </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => setSection('settings')}
+            onPress={() => {
+              scrollToTop();
+              setSection('settings');
+            }}
             style={[
               styles.segmentedBtn,
               section === 'settings' && styles.segmentedBtnActive,
@@ -344,6 +405,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -360,20 +422,59 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
 
         {section === 'prices' ? (
           <>
+            {/* Horizontal M3 Country Selector Chip Bar */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}
+            >
+              {countries.map((c) => {
+                const active = c.country_code === selectedCountry;
+                return (
+                  <Pressable
+                    key={c.country_code}
+                    onPress={() => {
+                      if (c.country_code !== selectedCountry) {
+                        setSelectedCountry(c.country_code);
+                        setSelectedStore('all');
+                        scrollToTop();
+                      }
+                    }}
+                    style={[styles.countryChip, active && styles.countryChipActive]}
+                  >
+                    <Text style={styles.countryFlagText}>{c.flag}</Text>
+                    <Text
+                      style={[
+                        styles.countryChipText,
+                        active && styles.countryChipTextActive,
+                      ]}
+                    >
+                      {c.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
             <View style={styles.explorerHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.title}>Explorador de Precios IE</Text>
-                <Text style={styles.subtitle}>
-                  {prices.length} productos en Tesco, Dunnes, SuperValu, Aldi y Lidl
+                <Text style={styles.title}>
+                  Explorador · {activeCountry.flag} {activeCountry.name}
+                </Text>
+                <Text style={styles.subtitle} numberOfLines={2}>
+                  {prices.length} productos en{' '}
+                  {activeCountry.stores.map((s) => s.short_name).join(', ')}
                 </Text>
               </View>
               <View style={styles.weeklyBadge}>
                 <Ionicons
-                  name="calendar-outline"
+                  name="leaf-outline"
                   size={13}
                   color={colors.onPrimaryContainer}
                 />
-                <Text style={styles.weeklyBadgeText}>Jue 06:00 IE</Text>
+                <Text style={styles.weeklyBadgeText}>
+                  {activeCountry.currency_code} ({activeCountry.currency_symbol})
+                </Text>
               </View>
             </View>
 
@@ -384,7 +485,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 style={styles.searchInput}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Buscar producto (pollo, salmon, oats, milk...)"
+                placeholder="Buscar producto (pollo, salmón, avena, leche...)"
                 placeholderTextColor={colors.textMuted}
               />
               {searchQuery.length > 0 ? (
@@ -400,12 +501,15 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterRow}
             >
-              {STORE_FILTERS.map((st) => {
+              {storeFilters.map((st) => {
                 const active = selectedStore === st.id;
                 return (
                   <Pressable
                     key={st.id}
-                    onPress={() => setSelectedStore(st.id)}
+                    onPress={() => {
+                      setSelectedStore(st.id);
+                      scrollToTop();
+                    }}
                     style={[styles.filterChip, active && styles.filterChipActive]}
                   >
                     {active ? (
@@ -466,7 +570,9 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
             {loadingPrices ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.loadingText}>Cargando precios de Irlanda...</Text>
+                <Text style={styles.loadingText}>
+                  Cargando precios de {activeCountry.name}...
+                </Text>
               </View>
             ) : prices.length === 0 ? (
               <View style={styles.emptyBox}>
@@ -478,54 +584,58 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               </View>
             ) : (
               <View style={styles.pricesList}>
-                {prices.slice(0, 80).map((item, idx) => (
-                  <View
-                    key={`${item.store_id}-${item.ingredient_id}-${idx}`}
-                    style={styles.priceCard}
-                  >
-                    <View style={styles.priceCardTop}>
-                      <StoreBadge storeId={item.store_id} size="sm" />
-                      <FreshnessBadge source={item.source} />
-                    </View>
-
-                    <View style={styles.priceCardMain}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={styles.productName}>{item.product_name}</Text>
-                        <Text style={styles.productMeta}>
-                          {item.brand} · {item.pack_size} {item.pack_unit}
-                        </Text>
-                        {item.loyalty_label ? (
-                          <View style={styles.promoPill}>
-                            <Ionicons
-                              name="pricetag"
-                              size={11}
-                              color={colors.onPrimaryContainer}
-                            />
-                            <Text style={styles.promoLabel}>{item.loyalty_label}</Text>
-                          </View>
-                        ) : null}
+                {prices.slice(0, 80).map((item, idx) => {
+                  const sym =
+                    item.currency_symbol || activeCountry.currency_symbol || '€';
+                  return (
+                    <View
+                      key={`${item.store_id}-${item.ingredient_id}-${idx}`}
+                      style={styles.priceCard}
+                    >
+                      <View style={styles.priceCardTop}>
+                        <StoreBadge storeId={item.store_id} size="sm" />
+                        <FreshnessBadge source={item.source} />
                       </View>
 
-                      <View style={styles.priceRight}>
-                        {item.promo_price_eur != null ? (
-                          <>
-                            <Text style={styles.promoPrice}>
-                              {formatEur(item.promo_price_eur)}
-                            </Text>
-                            <Text style={styles.originalPrice}>
-                              {formatEur(item.price_eur)}
-                            </Text>
-                          </>
-                        ) : (
-                          <Text style={styles.regularPrice}>
-                            {formatEur(item.price_eur)}
+                      <View style={styles.priceCardMain}>
+                        <View style={{ flex: 1, gap: 3 }}>
+                          <Text style={styles.productName}>{item.product_name}</Text>
+                          <Text style={styles.productMeta}>
+                            {item.brand} · {item.pack_size} {item.pack_unit}
                           </Text>
-                        )}
-                        <Text style={styles.unitLabel}>{item.unit_price_label}</Text>
+                          {item.loyalty_label ? (
+                            <View style={styles.promoPill}>
+                              <Ionicons
+                                name="pricetag"
+                                size={11}
+                                color={colors.onPrimaryContainer}
+                              />
+                              <Text style={styles.promoLabel}>{item.loyalty_label}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        <View style={styles.priceRight}>
+                          {item.promo_price_eur != null ? (
+                            <>
+                              <Text style={styles.promoPrice}>
+                                {formatEur(item.promo_price_eur, sym)}
+                              </Text>
+                              <Text style={styles.originalPrice}>
+                                {formatEur(item.price_eur, sym)}
+                              </Text>
+                            </>
+                          ) : (
+                            <Text style={styles.regularPrice}>
+                              {formatEur(item.price_eur, sym)}
+                            </Text>
+                          )}
+                          <Text style={styles.unitLabel}>{item.unit_price_label}</Text>
+                        </View>
                       </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
                 {prices.length > 80 ? (
                   <Text style={styles.moreHint}>
                     Mostrando 80 de {prices.length} productos. Usa el buscador o filtros
@@ -551,17 +661,64 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               </Text>
             </Pressable>
 
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Estado del servicio</Text>
-              <Text style={styles.cardSub}>
-                Los precios de Irlanda se actualizan automáticamente cada semana (jueves
-                06:00 hora de Dublín).
+            <View style={styles.weeklySyncCard}>
+              <View style={styles.weeklySyncTop}>
+                <View style={styles.weeklySyncIcon}>
+                  <Ionicons
+                    name="globe-outline"
+                    size={22}
+                    color={colors.onPrimary}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.weeklySyncTitle}>
+                    Conectores directos gratuitos + Open Prices
+                  </Text>
+                  <Text style={styles.weeklySyncSchedule}>
+                    €0/mes sin gastar en Apify · 7 países y 52 supermercados
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.weeklySyncBody}>
+                ChefMenu consulta conectores directos gratuitos a supermercados europeos
+                (Mercadona, Consum, SuperValu, Sainsbury's, Continente, Carrefour, etc.)
+                combinados con la API pública colaborativa Open Food Facts Open Prices en
+                Irlanda, España, Reino Unido, Portugal, Francia, Alemania e Italia.
               </Text>
+
+              <View style={styles.weeklyBadgesRow}>
+                <View style={styles.weeklyBadge}>
+                  <Ionicons
+                    name="wallet-outline"
+                    size={12}
+                    color={colors.onPrimaryContainer}
+                  />
+                  <Text style={styles.weeklyBadgeText}>€0/mes · Sin Apify</Text>
+                </View>
+                <View style={styles.weeklyBadge}>
+                  <Ionicons
+                    name="storefront-outline"
+                    size={12}
+                    color={colors.onPrimaryContainer}
+                  />
+                  <Text style={styles.weeklyBadgeText}>52 súpers UE + UK</Text>
+                </View>
+                <View style={styles.weeklyBadge}>
+                  <Ionicons
+                    name="cloud-done-outline"
+                    size={12}
+                    color={colors.onPrimaryContainer}
+                  />
+                  <Text style={styles.weeklyBadgeText}>Open Prices Live</Text>
+                </View>
+              </View>
+
               {health ? (
                 <View style={styles.healthPill}>
                   <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
                   <Text style={styles.healthText}>
-                    Online · v{health.version} · 5 supermercados de Irlanda
+                    Online · v{health.version} · 7 países activos (€/£)
                   </Text>
                 </View>
               ) : null}
@@ -628,7 +785,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardTitle}>Panel Administrador activo</Text>
                       <Text style={styles.cardSub}>
-                        Puedes actualizar manualmente los precios de los 5 supermercados.
+                        Puedes actualizar manualmente los precios de {activeCountry.name} (
+                        {activeCountry.stores.length} supermercados).
                       </Text>
                     </View>
                     <Pressable onPress={handleLockAdmin} style={styles.weeklyBadge}>
@@ -658,7 +816,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     <Text style={styles.primaryBtnText}>
                       {refreshingPrices
                         ? 'Actualizando precios...'
-                        : 'Actualizar precios ahora (Admin)'}
+                        : `Actualizar precios ${activeCountry.flag} ${activeCountry.country_code} ahora`}
                     </Text>
                   </Pressable>
 
@@ -668,8 +826,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       <View style={styles.reportGrid}>
                         {Object.values(refreshReport.results).map((res) => (
                           <View key={res.store_id} style={styles.reportRow}>
-                            <Text style={styles.reportStore}>
-                              {STORE_THEMES[res.store_id]?.shortName ?? res.store_id}
+                            <Text style={styles.reportStore} numberOfLines={1}>
+                              {getStoreTheme(res.store_id).shortName}
                             </Text>
                             <FreshnessBadge source={res.status} />
                             <Text style={styles.reportCount}>
@@ -682,102 +840,57 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                   ) : null}
                 </View>
 
-                {/* Informative M3 Tonal Card: Weekly Auto-Sync (€0/mo Apify Free + Vercel Blob) */}
-                <View style={styles.weeklySyncCard}>
-              <View style={styles.weeklySyncTop}>
-                <View style={styles.weeklySyncIcon}>
-                  <Ionicons
-                    name="calendar-outline"
-                    size={22}
-                    color={colors.onPrimary}
-                  />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.weeklySyncTitle}>
-                    Actualización semanal automática
+                {/* Optional External Token Card (Zero-Cost Direct + Open Prices default) */}
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>
+                    Token Apify externo (100% opcional)
                   </Text>
-                  <Text style={styles.weeklySyncSchedule}>
-                    Jueves 06:00 Dublín · €0/mes con Apify Free ($5/mes) + Vercel Blob
+                  <Text style={styles.cardSub}>
+                    No necesitas Apify: los conectores directos gratuitos a supermercados y
+                    Open Prices ya funcionan a €0/mes. Configúralo solo si deseas un proveedor
+                    adicional.
                   </Text>
-                </View>
-              </View>
 
-              <Text style={styles.weeklySyncBody}>
-                Los 5 supermercados de Irlanda se sincronizan automáticamente cada jueves
-                a las 06:00 (hora de Dublín) aprovechando los $5/mes gratuitos de Apify y
-                almacenamiento persistente en Vercel Blob. Introduce tu token gratuito de
-                Apify para activar la sincronización semanal en vivo:
-              </Text>
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      Apify Token opcional{' '}
+                      {settings?.apify_token_configured ? '· Configurado ✓' : ''}
+                    </Text>
+                    <TextInput
+                      style={styles.input}
+                      value={apifyToken}
+                      onChangeText={setApifyToken}
+                      placeholder="apify_api_... (opcional)"
+                      placeholderTextColor={colors.textMuted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      secureTextEntry
+                    />
+                  </View>
 
-              <View style={styles.weeklyBadgesRow}>
-                <View style={styles.weeklyBadge}>
-                  <Ionicons
-                    name="time-outline"
-                    size={12}
-                    color={colors.onPrimaryContainer}
-                  />
-                  <Text style={styles.weeklyBadgeText}>Jueves 06:00 IE</Text>
+                  <Pressable
+                    onPress={handleSaveServerSettings}
+                    disabled={savingSettings}
+                    style={({ pressed }) => [
+                      styles.tonalBtn,
+                      pressed && { opacity: 0.88 },
+                      savingSettings && { opacity: 0.65 },
+                    ]}
+                  >
+                    {savingSettings ? (
+                      <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
+                    ) : (
+                      <Ionicons
+                        name="cloud-upload-outline"
+                        size={16}
+                        color={colors.onSecondaryContainer}
+                      />
+                    )}
+                    <Text style={styles.tonalBtnText}>
+                      {savingSettings ? 'Guardando...' : 'Guardar token opcional'}
+                    </Text>
+                  </Pressable>
                 </View>
-                <View style={styles.weeklyBadge}>
-                  <Ionicons
-                    name="wallet-outline"
-                    size={12}
-                    color={colors.onPrimaryContainer}
-                  />
-                  <Text style={styles.weeklyBadgeText}>€0/mes · Apify Free $5</Text>
-                </View>
-                <View style={styles.weeklyBadge}>
-                  <Ionicons
-                    name="cloud-done-outline"
-                    size={12}
-                    color={colors.onPrimaryContainer}
-                  />
-                  <Text style={styles.weeklyBadgeText}>Vercel Blob</Text>
-                </View>
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.weeklyFieldLabel}>
-                  Apify Token gratuito ($5/mes incluidos){' '}
-                  {settings?.apify_token_configured ? '· Configurado ✓' : ''}
-                </Text>
-                <TextInput
-                  style={styles.weeklyInput}
-                  value={apifyToken}
-                  onChangeText={setApifyToken}
-                  placeholder="apify_api_..."
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry
-                />
-              </View>
-
-              <Pressable
-                onPress={handleSaveServerSettings}
-                disabled={savingSettings}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  pressed && { opacity: 0.88 },
-                  savingSettings && { opacity: 0.65 },
-                ]}
-              >
-                {savingSettings ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Ionicons
-                    name="cloud-upload-outline"
-                    size={16}
-                    color={colors.onPrimary}
-                  />
-                )}
-                <Text style={styles.primaryBtnText}>
-                  {savingSettings
-                    ? 'Guardando token...'
-                    : 'Guardar token Apify gratuito'}
-                </Text>
-              </Pressable>
-            </View>
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Conexión con el Backend</Text>
@@ -831,7 +944,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 <View style={{ flex: 1 }}>
                   <Text style={styles.switchLabel}>Activar consulta en vivo</Text>
                   <Text style={styles.switchSub}>
-                    Obtiene precios reales con degradación automática a caché semanal IE
+                    Conectores directos gratuitos + Open Prices con degradación automática a caché
                   </Text>
                 </View>
                 <Switch
@@ -1125,6 +1238,34 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     gap: spacing.sm,
+  },
+  countryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    height: 38,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  countryChipActive: {
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primary,
+    borderWidth: 1.5,
+  },
+  countryFlagText: {
+    fontSize: 16,
+  },
+  countryChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  countryChipTextActive: {
+    color: colors.onPrimaryContainer,
+    fontWeight: '700',
   },
   filterChip: {
     flexDirection: 'row',

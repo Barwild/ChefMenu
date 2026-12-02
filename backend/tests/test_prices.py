@@ -60,7 +60,7 @@ def test_full_canonical_coverage_across_all_5_irish_stores(tmp_path: Path) -> No
 
     stores = service.get_stores()
     assert [s.store_id for s in stores] == list(STORE_IDS)
-    assert len(stores) == 5
+    assert len(stores) == 7
 
     for store in stores:
         assert store.item_count == len(CANONICAL_INGREDIENTS)
@@ -73,7 +73,7 @@ def test_full_canonical_coverage_across_all_5_irish_stores(tmp_path: Path) -> No
         assert set(store_map.keys()) == set(INGREDIENTS_BY_ID.keys())
 
     all_prices = service.get_all_prices()
-    assert len(all_prices) == len(CANONICAL_INGREDIENTS) * 5
+    assert len(all_prices) == len(CANONICAL_INGREDIENTS) * len(STORE_IDS)
 
 
 def test_positive_prices_pack_sizes_units_and_unit_price_math() -> None:
@@ -141,7 +141,7 @@ def test_search_and_filter_queries_and_validation(tmp_path: Path) -> None:
 
     # Filter by category (aisle_id)
     frozen_prices = service.get_all_prices(category="congelados")
-    assert len(frozen_prices) == 3 * 5
+    assert len(frozen_prices) == 3 * len(STORE_IDS)
     assert {p.ingredient_id for p in frozen_prices} == {
         "guisantes_congelados",
         "frutos_rojos_congelados",
@@ -151,8 +151,8 @@ def test_search_and_filter_queries_and_validation(tmp_path: Path) -> None:
     # Accent-insensitive Spanish search
     banana_no_accent = service.get_all_prices(query="platano")
     banana_with_accent = service.get_all_prices(query="Plátano")
-    assert len(banana_no_accent) == 5
-    assert len(banana_with_accent) == 5
+    assert len(banana_no_accent) == len(STORE_IDS)
+    assert len(banana_with_accent) == len(STORE_IDS)
     assert all(p.ingredient_id == "platano" for p in banana_no_accent)
 
     # English search + store filter
@@ -370,6 +370,20 @@ def test_mocked_apify_and_basketwatch_live_payload_ingestion(tmp_path: Path) -> 
                 "pack_size": 12,
                 "pack_unit": "ud",
             },
+            {
+                "store_id": "marks_spencer_ie",
+                "ingredient_id": "leche",
+                "product_name": "M&S Irish Dairy Milk 2L",
+                "brand": "M&S Irish Dairy",
+                "price_eur": 2.49,
+            },
+            {
+                "store_id": "eurospar_ie",
+                "ingredient_id": "leche",
+                "product_name": "Spar Irish Milk 2L",
+                "brand": "Spar Irish",
+                "price_eur": 2.35,
+            },
         ]
     }
 
@@ -419,23 +433,27 @@ def test_mocked_apify_and_basketwatch_live_payload_ingestion(tmp_path: Path) -> 
     assert cached_report.results["aldi"].status == "cached"
     assert cached_report.results["aldi"].live_matches >= 1
 
-    # 2. Test BasketWatch API ingestion for Lidl and Dunnes
+    # 2. Test BasketWatch API ingestion for Lidl, Dunnes, M&S IE, and Eurospar IE
     service.configure_external_provider(
         apify_token="",
         basketwatch_api_key="bw-test-key",
         live_scraping_enabled=False,
     )
-    report_bw = service.refresh_prices(stores=["lidl", "dunnes"], force=True)
+    report_bw = service.refresh_prices(
+        stores=["lidl", "dunnes", "marks_spencer_ie", "eurospar_ie"], force=True
+    )
     assert report_bw.results["lidl"].status == "live"
     assert report_bw.results["dunnes"].status == "live"
+    assert report_bw.results["marks_spencer_ie"].status == "live"
+    assert report_bw.results["eurospar_ie"].status == "live"
 
     assert service.get_price("leche", "lidl").price_eur == 1.95
     assert service.get_price("huevos", "dunnes").price_eur == 3.49
 
-    # All 5 stores now have live items -> health mode reports "live"
+    # All 7 Irish stores now have live items -> health mode reports "live"
     health = service.get_health_meta()
     assert health["price_source_mode"] == "live"
-    assert health["cached_items_count"] == 5
+    assert health["cached_items_count"] == 7
 
     stores_info = {s.store_id: s for s in service.get_stores()}
     for sid in STORE_IDS:
@@ -475,7 +493,7 @@ def test_cached_fallback_when_forced_refresh_fails_and_disabled_scraping_mode(
 
     # Empty string filters should behave like None
     assert len(service.get_all_prices(store_id="", query="", category="")) == (
-        len(CANONICAL_INGREDIENTS) * 5
+        len(CANONICAL_INGREDIENTS) * len(STORE_IDS)
     )
 
     # Disabled live scraping with no external credentials -> reference mode
