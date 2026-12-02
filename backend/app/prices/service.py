@@ -320,7 +320,7 @@ class PriceService:
             meta = self.cache.get_store_refresh_meta(valid_store)
             if meta and meta.get("last_refreshed_epoch") is not None:
                 age = time.time() - float(meta["last_refreshed_epoch"])
-                if age < self.cache.live_window_seconds:
+                if age < self.ttl_seconds:
                     return
             try:
                 self.refresh_prices(stores=[valid_store], force=True)
@@ -399,7 +399,7 @@ class PriceService:
         direct_results: dict[StoreId, ConnectorResult] = {}
 
         if live_enabled and stores_for_direct:
-            max_workers = min(8, len(stores_for_direct))
+            max_workers = min(12, len(stores_for_direct))
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
                 future_map = {
                     executor.submit(self.direct_connector.fetch_store_prices, sid): sid
@@ -423,32 +423,36 @@ class PriceService:
                     if conn_res.items and conn_res.message:
                         source_notes[sid].append(conn_res.message)
 
-            # Enrich with Open Food Facts Open Prices public API across active countries
+            # Enrich with Open Food Facts Open Prices public API across active countries in parallel
             countries_to_query: dict[CountryCode, list[StoreId]] = {}
             for sid in stores_for_direct:
                 ccode = STORE_META_SPECS[sid].country_code
                 countries_to_query.setdefault(ccode, []).append(sid)
 
-            for ccode, country_sids in countries_to_query.items():
-                op_res = self.open_prices_connector.fetch_country_prices(
+            def _query_op_country(item: tuple[CountryCode, list[StoreId]]):
+                ccode, country_sids = item
+                return self.open_prices_connector.fetch_country_prices(
                     country=ccode,
                     target_stores=country_sids,
                 )
-                if op_res.ok:
-                    for sid, items in op_res.items_by_store.items():
-                        added_for_sid = 0
-                        for it in items:
-                            if it.ingredient_id not in live_by_store[sid]:
-                                live_by_store[sid][it.ingredient_id] = it
-                                added_for_sid += 1
-                        if added_for_sid > 0:
-                            source_notes[sid].append(
-                                f"Open Prices: +{added_for_sid} precios verificados en {STORE_META_SPECS[sid].name}."
-                            )
 
-            # Targeted per-store Open Prices lookup for any store still below 10 live items
+            with ThreadPoolExecutor(max_workers=min(7, max(1, len(countries_to_query)))) as op_exec:
+                for op_res in op_exec.map(_query_op_country, countries_to_query.items()):
+                    if op_res.ok:
+                        for sid, items in op_res.items_by_store.items():
+                            added_for_sid = 0
+                            for it in items:
+                                if it.ingredient_id not in live_by_store[sid]:
+                                    live_by_store[sid][it.ingredient_id] = it
+                                    added_for_sid += 1
+                            if added_for_sid > 0:
+                                source_notes[sid].append(
+                                    f"Open Prices: +{added_for_sid} precios verificados en {STORE_META_SPECS[sid].name}."
+                                )
+
+            # Targeted per-store Open Prices lookup for focused single-store/country refreshes
             fetch_store_fn = getattr(self.open_prices_connector, "fetch_store_prices", None)
-            if callable(fetch_store_fn):
+            if callable(fetch_store_fn) and len(stores_to_fetch) <= 10:
                 sparse_stores = [sid for sid in stores_for_direct if len(live_by_store[sid]) < 10]
                 for sid in sparse_stores:
                     ccode = STORE_META_SPECS[sid].country_code

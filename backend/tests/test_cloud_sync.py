@@ -391,7 +391,7 @@ def test_vercel_json_weekly_schedule_config() -> None:
 
     schedule = vercel_cfg["schedules"]["weekly-ireland-prices"]
     assert schedule == {
-        "schedule": "0 6 * * *",
+        "schedule": "0 6 * * 4",
         "timezone": "Europe/Dublin",
         "path": "/api/v1/cron/refresh-prices",
         "requestMethod": "POST",
