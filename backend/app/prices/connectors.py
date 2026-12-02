@@ -51,21 +51,16 @@ MERCADONA_CATEGORIES_URL = "https://tienda.mercadona.es/api/categories/"
 CONSUM_SEARCH_URL = "https://tienda.consum.es/api/rest/V1.0/catalog/product"
 OPEN_PRICES_API_URL = "https://prices.openfoodfacts.org/api/v1/prices"
 
-# Core Mercadona grocery subcategory IDs covering produce, meat, fish, dairy, bakery, pantry, frozen
+# High-yield Mercadona grocery subcategory IDs (~16 core food aisles for fast live fetch)
 MERCADONA_DEFAULT_SUBCATEGORY_IDS: tuple[int, ...] = (
-    27, 28, 29,           # Fruta y verdura
-    31, 32, 34, 36,       # Pescado y marisco
-    37, 38, 40, 42, 43, 44, 45, 46,  # Carne
-    48, 49, 51, 52, 54,   # Charcuteria y quesos
-    59, 60, 62, 65, 78, 80,  # Panaderia y cereales
-    72, 75, 77,           # Huevos, leche y mantequilla
-    83, 86,               # Cafe y cacao
-    103, 105, 108, 109,   # Yogures y postres
-    112, 115, 116, 117,   # Aceite, especias y salsas
-    118, 120, 121,        # Arroz, legumbres y pasta
-    122, 123, 126, 127,   # Conservas y caldos
-    132, 133,             # Frutos secos
-    147, 148, 151,        # Congelados
+    27, 29,           # Fruta y verdura
+    31, 32,           # Pescado y marisco
+    38, 42,           # Carne (pollo, vacuno/cerdo)
+    52,               # Quesos
+    59, 78,           # Panaderia y cereales/avena
+    72, 77,           # Leche y huevos
+    112, 118, 120, 121,  # Aceite, arroz, pasta, legumbres
+    122,              # Conservas de pescado
 )
 
 DEFAULT_APIFY_ACTOR_SYNC_URL = (
@@ -1055,14 +1050,23 @@ class MercadonaDirectConnector:
             else:
                 def _fetch_sub(sub_id: int) -> dict[str, StoreProductPrice]:
                     try:
-                        sub_resp = client.get(f"{MERCADONA_CATEGORIES_URL}{sub_id}/?lang=es")
-                        if sub_resp.status_code == 200:
-                            return self.parse_mercadona_payload(sub_resp.json())
+                        with httpx.Client(
+                            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+                            headers={
+                                "User-Agent": DEFAULT_HEADERS["User-Agent"],
+                                "Accept": "application/json",
+                                "Accept-Language": "es-ES,es;q=0.9",
+                            },
+                            follow_redirects=True,
+                        ) as tclient:
+                            sub_resp = tclient.get(f"{MERCADONA_CATEGORIES_URL}{sub_id}/?lang=es")
+                            if sub_resp.status_code == 200:
+                                return self.parse_mercadona_payload(sub_resp.json())
                     except (httpx.HTTPError, ValueError):
                         pass
                     return {}
 
-                with ThreadPoolExecutor(max_workers=8) as pool:
+                with ThreadPoolExecutor(max_workers=6) as pool:
                     for sub_matched in pool.map(_fetch_sub, sub_ids_to_query):
                         for iid, price_obj in sub_matched.items():
                             matched.setdefault(iid, price_obj)
@@ -1125,7 +1129,7 @@ class ConsumDirectConnector:
     def __init__(
         self,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
-        max_queries: int = 20,
+        max_queries: int = 12,
         client: Optional[httpx.Client] = None,
     ) -> None:
         self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
@@ -1271,7 +1275,7 @@ class OpenPricesConnector:
         self,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         page_size: int = 100,
-        max_pages: int = 3,
+        max_pages: int = 2,
         api_url: str = OPEN_PRICES_API_URL,
         client: Optional[httpx.Client] = None,
     ) -> None:
