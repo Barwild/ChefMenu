@@ -446,6 +446,23 @@ class PriceService:
                                 f"Open Prices: +{added_for_sid} precios verificados en {STORE_META_SPECS[sid].name}."
                             )
 
+            # Targeted per-store Open Prices lookup for any store still below 10 live items
+            fetch_store_fn = getattr(self.open_prices_connector, "fetch_store_prices", None)
+            if callable(fetch_store_fn):
+                sparse_stores = [sid for sid in stores_for_direct if len(live_by_store[sid]) < 10]
+                for sid in sparse_stores:
+                    ccode = STORE_META_SPECS[sid].country_code
+                    store_op_items = fetch_store_fn(sid, ccode)
+                    added_store_op = 0
+                    for it in store_op_items:
+                        if it.ingredient_id not in live_by_store[sid]:
+                            live_by_store[sid][it.ingredient_id] = it
+                            added_store_op += 1
+                    if added_store_op > 0:
+                        source_notes[sid].append(
+                            f"Open Prices tiendas ({STORE_META_SPECS[sid].name}): +{added_store_op} precios."
+                        )
+
         # Persist all newly discovered live items once per store
         for sid, imap in live_by_store.items():
             if imap:

@@ -49,7 +49,9 @@ APIFY_ACTOR_DEFAULT_LIMIT = 400
 
 MERCADONA_CATEGORIES_URL = "https://tienda.mercadona.es/api/categories/"
 CONSUM_SEARCH_URL = "https://tienda.consum.es/api/rest/V1.0/catalog/product"
+CARREFOUR_EMPATHY_URL = "https://api.empathy.co/search/v1/query/carrefour/search"
 OPEN_PRICES_API_URL = "https://prices.openfoodfacts.org/api/v1/prices"
+OPEN_PRICES_LOCATIONS_URL = "https://prices.openfoodfacts.org/api/v1/locations"
 
 # High-yield Mercadona grocery subcategory IDs (~16 core food aisles for fast live fetch)
 MERCADONA_DEFAULT_SUBCATEGORY_IDS: tuple[int, ...] = (
@@ -1268,6 +1270,188 @@ class ConsumDirectConnector:
                 client.close()
 
 
+class CarrefourEsDirectConnector:
+    """Zero-cost direct public JSON connector for Carrefour Spain via Empathy search API."""
+
+    DEFAULT_QUERIES: tuple[str, ...] = (
+        "leche semidesnatada",
+        "huevos",
+        "pechuga de pollo",
+        "platano",
+        "arroz basmati",
+        "aceite de oliva virgen extra",
+        "garbanzos",
+        "copos de avena",
+        "salmon",
+        "atun claro",
+        "tomate",
+        "yogur griego",
+    )
+
+    def __init__(
+        self,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        max_queries: int = 12,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.max_queries = max(1, int(max_queries))
+        self._injected_client = client
+
+    def _get_client(self) -> tuple[httpx.Client, bool]:
+        if self._injected_client is not None:
+            return self._injected_client, False
+        client = httpx.Client(
+            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+            headers={
+                "User-Agent": DEFAULT_HEADERS["User-Agent"],
+                "Accept": "application/json",
+                "Accept-Language": "es-ES,es;q=0.9",
+            },
+            follow_redirects=True,
+        )
+        return client, True
+
+    def parse_carrefour_payload(self, payload: Any) -> dict[str, StoreProductPrice]:
+        matched: dict[str, StoreProductPrice] = {}
+        content = payload.get("catalog", {}).get("content", []) if isinstance(payload, dict) else []
+        if not isinstance(content, list):
+            return matched
+
+        for entry in content:
+            if not isinstance(entry, dict):
+                continue
+            raw_name = str(entry.get("display_name") or entry.get("name") or "").strip()
+            if not raw_name:
+                continue
+            iid = match_ingredient_id(raw_name, entry.get("ingredient_id"))
+            if iid is None or iid in matched:
+                continue
+
+            active_val = parse_price_eur(entry.get("active_price") or entry.get("price"))
+            list_val = parse_price_eur(entry.get("list_price"))
+            if active_val is None:
+                continue
+
+            if list_val is not None and list_val > active_val:
+                base_price = list_val
+                promo_price: Optional[float] = active_val
+                badge: Optional[str] = "Oferta Carrefour"
+            else:
+                base_price = active_val
+                promo_price = None
+                badge = None
+
+            brand_raw = entry.get("brand")
+            brand_name = str(brand_raw).title() if brand_raw else "Carrefour"
+            built = build_validated_live_price(
+                ingredient_id=iid,
+                store_id="carrefour_es",
+                product_name=raw_name,
+                brand=brand_name,
+                price_eur=base_price,
+                promo_price_eur=promo_price,
+                loyalty_label=badge,
+                product_url=str(entry.get("url") or "https://www.carrefour.es/supermercado"),
+            )
+            if built is not None:
+                matched[iid] = built
+        return matched
+
+    def fetch_prices(self) -> ConnectorResult:
+        client, owns_client = self._get_client()
+        matched: dict[str, StoreProductPrice] = {}
+        try:
+            queries = list(self.DEFAULT_QUERIES[: self.max_queries])
+            if self._injected_client is not None or len(queries) <= 1:
+                for q_text in queries:
+                    resp = client.get(
+                        CARREFOUR_EMPATHY_URL,
+                        params={
+                            "query": q_text,
+                            "scope": "desktop",
+                            "lang": "es",
+                            "rows": "12",
+                            "start": "0",
+                            "origin": "default:external",
+                        },
+                    )
+                    if _is_waf_blocked(resp.status_code, resp.text or ""):
+                        return ConnectorResult(
+                            store_id="carrefour_es",
+                            items=list(matched.values()),
+                            ok=bool(matched),
+                            blocked=True,
+                            message=f"Carrefour API devolvió HTTP {resp.status_code}; usando referencia.",
+                            error=f"http_{resp.status_code}",
+                        )
+                    if resp.status_code != 200:
+                        continue
+                    for iid, item in self.parse_carrefour_payload(resp.json()).items():
+                        matched.setdefault(iid, item)
+            else:
+                def _fetch_query(q_text: str) -> dict[str, StoreProductPrice]:
+                    try:
+                        with httpx.Client(
+                            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+                            headers={
+                                "User-Agent": DEFAULT_HEADERS["User-Agent"],
+                                "Accept": "application/json",
+                                "Accept-Language": "es-ES,es;q=0.9",
+                            },
+                            follow_redirects=True,
+                        ) as tclient:
+                            resp = tclient.get(
+                                CARREFOUR_EMPATHY_URL,
+                                params={
+                                    "query": q_text,
+                                    "scope": "desktop",
+                                    "lang": "es",
+                                    "rows": "12",
+                                    "start": "0",
+                                    "origin": "default:external",
+                                },
+                            )
+                            if resp.status_code == 200 and not _is_waf_blocked(resp.status_code, resp.text or ""):
+                                return self.parse_carrefour_payload(resp.json())
+                    except (httpx.HTTPError, ValueError):
+                        pass
+                    return {}
+
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    for q_matched in pool.map(_fetch_query, queries):
+                        for iid, item in q_matched.items():
+                            matched.setdefault(iid, item)
+
+            if matched:
+                return ConnectorResult(
+                    store_id="carrefour_es",
+                    items=list(matched.values()),
+                    ok=True,
+                    blocked=False,
+                    message=f"Actualizados {len(matched)} precios en vivo desde Carrefour España.",
+                )
+            return ConnectorResult(
+                store_id="carrefour_es",
+                items=[],
+                ok=False,
+                blocked=False,
+                message="Sin coincidencias directas en Carrefour España; usando catálogo de referencia.",
+            )
+        except Exception as exc:
+            return ConnectorResult(
+                store_id="carrefour_es",
+                items=list(matched.values()),
+                ok=bool(matched),
+                blocked=True,
+                message="Error de red consultando Carrefour España; usando catálogo de referencia.",
+                error=str(exc),
+            )
+        finally:
+            if owns_client:
+                client.close()
+
+
 class OpenPricesConnector:
     """100% Free Public API connector for Open Food Facts — Open Prices across Europe."""
 
@@ -1477,6 +1661,80 @@ class OpenPricesConnector:
             if owns_client:
                 client.close()
 
+    def _store_brand_query(self, store_id: StoreId) -> str:
+        spec = STORE_META_SPECS.get(store_id)
+        if not spec:
+            return store_id
+        name = spec.name
+        for suffix in (" Ireland", " España", " UK", " Portugal", " France", " Deutschland", " Italia", " Stores"):
+            if name.endswith(suffix):
+                name = name[: -len(suffix)].strip()
+        if store_id == "el_corte_ingles":
+            return "El Corte"
+        if store_id in ("marks_spencer_ie", "marks_spencer_uk"):
+            return "Marks"
+        return name
+
+    def fetch_store_prices(
+        self,
+        store_id: StoreId,
+        country: Optional[CountryCode] = None,
+    ) -> list[StoreProductPrice]:
+        """Fetch crowd-verified prices from the top Open Prices locations for a specific store."""
+        if store_id not in STORE_META_SPECS:
+            return []
+        ccode = country or STORE_META_SPECS[store_id].country_code
+        brand_q = self._store_brand_query(store_id)
+        client, owns_client = self._get_client()
+        merged: dict[str, StoreProductPrice] = {}
+        try:
+            loc_resp = client.get(
+                OPEN_PRICES_LOCATIONS_URL,
+                params={
+                    "osm_address_country_code": ccode,
+                    "osm_name__like": brand_q,
+                    "order_by": "-price_count",
+                    "size": "5",
+                },
+            )
+            if loc_resp.status_code != 200:
+                return []
+            locs = loc_resp.json().get("items", []) if isinstance(loc_resp.json(), dict) else []
+            loc_ids = [
+                loc["id"]
+                for loc in locs
+                if isinstance(loc, dict)
+                and isinstance(loc.get("id"), int)
+                and (loc.get("price_count") or 0) > 0
+            ][:3]
+            if not loc_ids:
+                return []
+
+            def _fetch_loc(loc_id: int) -> list[StoreProductPrice]:
+                try:
+                    p_resp = client.get(
+                        self.api_url,
+                        params={"location_id": str(loc_id), "size": "100", "order_by": "-created"},
+                    )
+                    if p_resp.status_code != 200:
+                        return []
+                    parsed = self.parse_open_prices_payload(
+                        p_resp.json(), country=ccode, target_stores=[store_id]
+                    )
+                    return parsed.get(store_id, [])
+                except (httpx.HTTPError, ValueError):
+                    return []
+
+            for loc_id in loc_ids:
+                for it in _fetch_loc(loc_id):
+                    merged.setdefault(it.ingredient_id, it)
+            return list(merged.values())
+        except Exception:
+            return []
+        finally:
+            if owns_client:
+                client.close()
+
 
 class DirectIrishStoreConnector:
     """Direct HTTP search/catalog connector for supermarkets across all 7 European countries.
@@ -1536,6 +1794,12 @@ class DirectIrishStoreConnector:
 
         if store_id == "consum":
             return ConsumDirectConnector(
+                timeout_seconds=self.timeout_seconds,
+                client=self._injected_client,
+            ).fetch_prices()
+
+        if store_id == "carrefour_es":
+            return CarrefourEsDirectConnector(
                 timeout_seconds=self.timeout_seconds,
                 client=self._injected_client,
             ).fetch_prices()
