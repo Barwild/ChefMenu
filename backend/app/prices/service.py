@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
@@ -299,6 +300,33 @@ class PriceService:
             "apify_token_configured": apify_configured,
             "basketwatch_key_configured": bw_configured,
         }
+
+    def ensure_store_fresh(self, store_id: Optional[str]) -> None:
+        """Auto-refresh live prices for `store_id` if never refreshed or older than live window."""
+        if not store_id or not store_id.strip():
+            return
+        try:
+            valid_store = self._validate_store_id(store_id)
+        except ValueError:
+            return
+
+        settings = self.get_runtime_settings()
+        if not settings["live_scraping_enabled"] and not (
+            settings["apify_token_configured"] or settings["basketwatch_key_configured"]
+        ):
+            return
+
+        with self._lock:
+            meta = self.cache.get_store_refresh_meta(valid_store)
+            if meta and meta.get("last_refreshed_epoch") is not None:
+                age = time.time() - float(meta["last_refreshed_epoch"])
+                if age < self.cache.live_window_seconds:
+                    return
+            try:
+                self.refresh_prices(stores=[valid_store], force=True)
+            except Exception:
+                # Never break plan generation or catalog browsing if live fetch fails
+                return
 
     def refresh_prices(
         self,

@@ -85,7 +85,10 @@ def list_prices(
     category: Optional[str] = Query(default=None, description="Aisle/category ID or name"),
 ) -> list[StoreProductPrice]:
     try:
-        return get_price_service().get_all_prices(
+        ps = get_price_service()
+        if store:
+            ps.ensure_store_fresh(store)
+        return ps.get_all_prices(
             store_id=store,
             query=q,
             category=category,
@@ -153,7 +156,7 @@ def cron_refresh_prices(
             raise HTTPException(status_code=401, detail="Unauthorized cron request")
 
     price_service = get_price_service()
-    report = price_service.refresh_prices(force=True)
+    report = price_service.refresh_prices(force=True, country="ALL")
     blob_persisted = bool(getattr(price_service.cache, "last_blob_persisted", False))
     if (
         not blob_persisted
@@ -173,6 +176,8 @@ def cron_refresh_prices(
 @router.post("/plans/generate", response_model=PlanResponse)
 async def generate_plan(request: PlanRequest) -> PlanResponse:
     planner = _planner()
+    if request.preferred_store:
+        planner.price_service.ensure_store_fresh(request.preferred_store)
     try:
         plan = planner.generate_plan(request)
     except ValueError as exc:
@@ -222,6 +227,7 @@ def update_plan_checklist(plan_id: str, payload: ChecklistState) -> ChecklistSta
 @router.post("/plans/{plan_id}/switch-store", response_model=PlanResponse)
 def switch_plan_store(plan_id: str, payload: SwitchStoreRequest) -> PlanResponse:
     planner = _planner()
+    planner.price_service.ensure_store_fresh(payload.store_id)
     try:
         return planner.switch_store(plan_id=plan_id, store_id=payload.store_id)
     except KeyError as exc:

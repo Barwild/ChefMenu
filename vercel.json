@@ -9,7 +9,7 @@
   },
   "schedules": {
     "weekly-ireland-prices": {
-      "schedule": "0 6 * * 4",
+      "schedule": "0 6 * * *",
       "timezone": "Europe/Dublin",
       "path": "/api/v1/cron/refresh-prices",
       "requestMethod": "POST"

@@ -18,7 +18,7 @@ from app.prices.cache import (
     PRICES_SNAPSHOT_BLOB_PATH,
     PriceCache,
 )
-from app.prices.catalog_data import STORE_IDS
+from app.prices.catalog_data import ALL_EUROPE_STORE_IDS, STORE_IDS
 from app.prices.connectors import (
     APIFY_ACTOR_TIMEOUT_SECONDS,
     DEFAULT_APIFY_ACTOR_SYNC_URL,
@@ -360,7 +360,7 @@ def test_cron_refresh_prices_auth_and_blob_persistence(
         assert r_ok.status_code == 200, r_ok.text
         body = r_ok.json()
         assert body["refreshed_at"]
-        assert set(body["results"].keys()) == set(STORE_IDS)
+        assert set(body["results"].keys()) == set(ALL_EUROPE_STORE_IDS)
         assert body["blob_persisted"] is True
         assert body["schedule"] == "weekly_thursday_06_dublin"
         assert PRICES_SNAPSHOT_BLOB_PATH in blob_transport.blobs
@@ -391,7 +391,7 @@ def test_vercel_json_weekly_schedule_config() -> None:
 
     schedule = vercel_cfg["schedules"]["weekly-ireland-prices"]
     assert schedule == {
-        "schedule": "0 6 * * 4",
+        "schedule": "0 6 * * *",
         "timezone": "Europe/Dublin",
         "path": "/api/v1/cron/refresh-prices",
         "requestMethod": "POST",

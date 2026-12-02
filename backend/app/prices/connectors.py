@@ -21,6 +21,7 @@ import json
 import os
 import re
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Literal, Optional
 from urllib.parse import quote_plus
@@ -50,8 +51,22 @@ MERCADONA_CATEGORIES_URL = "https://tienda.mercadona.es/api/categories/"
 CONSUM_SEARCH_URL = "https://tienda.consum.es/api/rest/V1.0/catalog/product"
 OPEN_PRICES_API_URL = "https://prices.openfoodfacts.org/api/v1/prices"
 
-# Key Mercadona grocery subcategory IDs (milk/plant drinks, eggs, fruit, veg, poultry, rice, legumes, oil)
-MERCADONA_DEFAULT_SUBCATEGORY_IDS: tuple[int, ...] = (72, 77, 27, 29, 38, 118, 121, 112)
+# Core Mercadona grocery subcategory IDs covering produce, meat, fish, dairy, bakery, pantry, frozen
+MERCADONA_DEFAULT_SUBCATEGORY_IDS: tuple[int, ...] = (
+    27, 28, 29,           # Fruta y verdura
+    31, 32, 34, 36,       # Pescado y marisco
+    37, 38, 40, 42, 43, 44, 45, 46,  # Carne
+    48, 49, 51, 52, 54,   # Charcuteria y quesos
+    59, 60, 62, 65, 78, 80,  # Panaderia y cereales
+    72, 75, 77,           # Huevos, leche y mantequilla
+    83, 86,               # Cafe y cacao
+    103, 105, 108, 109,   # Yogures y postres
+    112, 115, 116, 117,   # Aceite, especias y salsas
+    118, 120, 121,        # Arroz, legumbres y pasta
+    122, 123, 126, 127,   # Conservas y caldos
+    132, 133,             # Frutos secos
+    147, 148, 151,        # Congelados
+)
 
 DEFAULT_APIFY_ACTOR_SYNC_URL = (
     "https://api.apify.com/v2/acts/hawkish_gym~basketwatch-irish-grocery-data/run-sync-get-dataset-items"
@@ -922,7 +937,7 @@ class MercadonaDirectConnector:
         self,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         subcategory_ids: Iterable[int] = MERCADONA_DEFAULT_SUBCATEGORY_IDS,
-        max_subcategories: int = 8,
+        max_subcategories: int = 56,
         client: Optional[httpx.Client] = None,
     ) -> None:
         self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
@@ -1028,14 +1043,29 @@ class MercadonaDirectConnector:
             sub_ids_to_query = [
                 sid for sid in self.subcategory_ids if (not available_sub_ids or sid in available_sub_ids)
             ]
-            for sub_id in sub_ids_to_query:
-                try:
-                    sub_resp = client.get(f"{MERCADONA_CATEGORIES_URL}{sub_id}/?lang=es")
-                    if sub_resp.status_code == 200:
-                        for iid, price_obj in self.parse_mercadona_payload(sub_resp.json()).items():
+            if self._injected_client is not None or len(sub_ids_to_query) <= 1:
+                for sub_id in sub_ids_to_query:
+                    try:
+                        sub_resp = client.get(f"{MERCADONA_CATEGORIES_URL}{sub_id}/?lang=es")
+                        if sub_resp.status_code == 200:
+                            for iid, price_obj in self.parse_mercadona_payload(sub_resp.json()).items():
+                                matched.setdefault(iid, price_obj)
+                    except (httpx.HTTPError, ValueError):
+                        continue
+            else:
+                def _fetch_sub(sub_id: int) -> dict[str, StoreProductPrice]:
+                    try:
+                        sub_resp = client.get(f"{MERCADONA_CATEGORIES_URL}{sub_id}/?lang=es")
+                        if sub_resp.status_code == 200:
+                            return self.parse_mercadona_payload(sub_resp.json())
+                    except (httpx.HTTPError, ValueError):
+                        pass
+                    return {}
+
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    for sub_matched in pool.map(_fetch_sub, sub_ids_to_query):
+                        for iid, price_obj in sub_matched.items():
                             matched.setdefault(iid, price_obj)
-                except (httpx.HTTPError, ValueError):
-                    continue
 
             if matched:
                 return ConnectorResult(
@@ -1078,12 +1108,24 @@ class ConsumDirectConnector:
         ("aceite_oliva", "aceite de oliva virgen extra"),
         ("garbanzos", "garbanzo cocido"),
         ("avena", "copos de avena"),
+        ("salmon", "salmon"),
+        ("atun_lata", "atun claro"),
+        ("tomate", "tomate"),
+        ("patata", "patata"),
+        ("cebolla", "cebolla"),
+        ("pan_integral", "pan integral"),
+        ("yogur_griego", "yogur griego"),
+        ("queso_fresco", "queso fresco"),
+        ("pasta_integral", "pasta integral"),
+        ("lentejas", "lentejas"),
+        ("manzana", "manzana"),
+        ("espinacas", "espinacas"),
     )
 
     def __init__(
         self,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
-        max_queries: int = 6,
+        max_queries: int = 20,
         client: Optional[httpx.Client] = None,
     ) -> None:
         self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
@@ -1161,21 +1203,37 @@ class ConsumDirectConnector:
         client, owns_client = self._get_client()
         matched: dict[str, StoreProductPrice] = {}
         try:
-            for _, q_text in self.DEFAULT_QUERIES[: self.max_queries]:
-                resp = client.get(CONSUM_SEARCH_URL, params={"q": q_text, "limit": "5"})
-                if _is_waf_blocked(resp.status_code, resp.text or ""):
-                    return ConnectorResult(
-                        store_id="consum",
-                        items=list(matched.values()),
-                        ok=bool(matched),
-                        blocked=True,
-                        message=f"Consum API devolvió HTTP {resp.status_code}; usando referencia.",
-                        error=f"http_{resp.status_code}",
-                    )
-                if resp.status_code != 200:
-                    continue
-                for iid, item in self.parse_consum_payload(resp.json()).items():
-                    matched.setdefault(iid, item)
+            queries = [q_text for _, q_text in self.DEFAULT_QUERIES[: self.max_queries]]
+            if self._injected_client is not None or len(queries) <= 1:
+                for q_text in queries:
+                    resp = client.get(CONSUM_SEARCH_URL, params={"q": q_text, "limit": "12"})
+                    if _is_waf_blocked(resp.status_code, resp.text or ""):
+                        return ConnectorResult(
+                            store_id="consum",
+                            items=list(matched.values()),
+                            ok=bool(matched),
+                            blocked=True,
+                            message=f"Consum API devolvió HTTP {resp.status_code}; usando referencia.",
+                            error=f"http_{resp.status_code}",
+                        )
+                    if resp.status_code != 200:
+                        continue
+                    for iid, item in self.parse_consum_payload(resp.json()).items():
+                        matched.setdefault(iid, item)
+            else:
+                def _fetch_query(q_text: str) -> dict[str, StoreProductPrice]:
+                    try:
+                        resp = client.get(CONSUM_SEARCH_URL, params={"q": q_text, "limit": "12"})
+                        if resp.status_code == 200 and not _is_waf_blocked(resp.status_code, resp.text or ""):
+                            return self.parse_consum_payload(resp.json())
+                    except (httpx.HTTPError, ValueError):
+                        pass
+                    return {}
+
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    for q_matched in pool.map(_fetch_query, queries):
+                        for iid, item in q_matched.items():
+                            matched.setdefault(iid, item)
 
             if matched:
                 return ConnectorResult(
@@ -1213,11 +1271,13 @@ class OpenPricesConnector:
         self,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         page_size: int = 100,
+        max_pages: int = 3,
         api_url: str = OPEN_PRICES_API_URL,
         client: Optional[httpx.Client] = None,
     ) -> None:
         self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
         self.page_size = max(10, min(int(page_size), 100))
+        self.max_pages = max(1, min(int(max_pages), 5))
         self.api_url = api_url
         self._injected_client = client
 
@@ -1342,24 +1402,54 @@ class OpenPricesConnector:
     ) -> ExternalConnectorResult:
         client, owns_client = self._get_client()
         try:
-            resp = client.get(
-                self.api_url,
-                params={
-                    "osm_address_country_code": country,
-                    "location__osm_address_country_code": country,
-                    "size": str(self.page_size),
-                    "order_by": "-created",
-                },
-            )
-            if resp.status_code != 200:
+            def _fetch_page(page_num: int) -> tuple[int, Any]:
+                resp = client.get(
+                    self.api_url,
+                    params={
+                        "osm_address_country_code": country,
+                        "location__osm_address_country_code": country,
+                        "size": str(self.page_size),
+                        "page": str(page_num),
+                        "order_by": "-created",
+                    },
+                )
+                if resp.status_code != 200:
+                    return resp.status_code, None
+                return 200, resp.json()
+
+            page_payloads: list[Any] = []
+            last_status = 200
+            if self._injected_client is not None or self.max_pages == 1:
+                status, data = _fetch_page(1)
+                last_status = status
+                if data is not None:
+                    page_payloads.append(data)
+            else:
+                with ThreadPoolExecutor(max_workers=self.max_pages) as pool:
+                    for status, data in pool.map(_fetch_page, range(1, self.max_pages + 1)):
+                        if status != 200:
+                            last_status = status
+                        if data is not None:
+                            page_payloads.append(data)
+
+            if not page_payloads:
                 return ExternalConnectorResult(
                     items_by_store={},
                     provider_used="open_prices",
                     ok=False,
-                    message=f"Open Prices HTTP {resp.status_code} para {country}.",
-                    error=f"http_{resp.status_code}",
+                    message=f"Open Prices HTTP {last_status} para {country}.",
+                    error=f"http_{last_status}",
                 )
-            parsed = self.parse_open_prices_payload(resp.json(), country=country, target_stores=target_stores)
+
+            merged_by_store: dict[StoreId, dict[str, StoreProductPrice]] = {}
+            for payload in page_payloads:
+                parsed_page = self.parse_open_prices_payload(payload, country=country, target_stores=target_stores)
+                for sid, items in parsed_page.items():
+                    smap = merged_by_store.setdefault(sid, {})
+                    for it in items:
+                        smap.setdefault(it.ingredient_id, it)
+
+            parsed = {sid: list(m.values()) for sid, m in merged_by_store.items() if m}
             total = sum(len(v) for v in parsed.values())
             return ExternalConnectorResult(
                 items_by_store=parsed,
@@ -1437,14 +1527,12 @@ class DirectIrishStoreConnector:
         if store_id == "mercadona":
             return MercadonaDirectConnector(
                 timeout_seconds=self.timeout_seconds,
-                max_subcategories=min(8, max(2, self.max_queries_per_store)),
                 client=self._injected_client,
             ).fetch_prices()
 
         if store_id == "consum":
             return ConsumDirectConnector(
                 timeout_seconds=self.timeout_seconds,
-                max_queries=min(6, max(2, self.max_queries_per_store)),
                 client=self._injected_client,
             ).fetch_prices()
 

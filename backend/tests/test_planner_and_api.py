@@ -694,3 +694,40 @@ def test_custom_days_budget_period(client: TestClient):
     assert plan.period_days == 4
     assert len(plan.days) == 4
     assert plan.selected_store == "mercadona"
+
+
+def test_ensure_store_fresh_auto_updates_once_within_window(isolated_services):
+    price_service, _ = isolated_services
+    price_service.configure_external_provider(live_scraping_enabled=True)
+
+    calls: list[list[str] | None] = []
+    original_refresh = price_service.refresh_prices
+
+    def _spy_refresh(stores=None, force=False, country=None):
+        calls.append(stores)
+        # Simulate saving refresh metadata without making real network calls
+        from app.schemas import RefreshReport, RefreshStoreResult
+        from app.prices.cache import utc_now_iso
+
+        now_iso = utc_now_iso()
+        results = {}
+        for sid in stores or []:
+            res = RefreshStoreResult(
+                store_id=sid,
+                status="live",
+                items_updated=1,
+                live_matches=1,
+                message="Mocked live refresh",
+            )
+            price_service.cache.save_store_refresh_meta(res, refreshed_at=now_iso, sync_blob=False)
+            results[sid] = res
+        return RefreshReport(refreshed_at=now_iso, results=results)
+
+    price_service.refresh_prices = _spy_refresh  # type: ignore[method-assign]
+    try:
+        price_service.ensure_store_fresh("mercadona")
+        price_service.ensure_store_fresh("mercadona")
+        assert calls == [["mercadona"]]
+    finally:
+        price_service.refresh_prices = original_refresh  # type: ignore[method-assign]
+        price_service.configure_external_provider(live_scraping_enabled=False)
