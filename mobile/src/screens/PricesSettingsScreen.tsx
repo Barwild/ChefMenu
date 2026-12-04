@@ -45,7 +45,9 @@ import {
 } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
+import { useLanguage } from '../i18n';
 
 interface PricesSettingsScreenProps {
   onNewQuestionnaire: () => void;
@@ -67,6 +69,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   onNewQuestionnaire,
   initialCountry = 'IE',
 }) => {
+  const { tx } = useLanguage();
   const scrollRef = useRef<ScrollView>(null);
   const [section, setSection] = useState<'prices' | 'settings'>('prices');
 
@@ -333,11 +336,15 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       <View style={styles.topAppBar}>
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
-          <Text style={styles.topTitle}>Precios y Ajustes</Text>
+          <Text style={styles.topTitle}>{tx('Precios y Ajustes', 'Prices & Settings')}</Text>
           <Text style={styles.topSubtitle} numberOfLines={1}>
-            7 países europeos · 52 supermercados · €0/mes
+            {tx(
+              '7 países europeos · 52 supermercados · €0/mes',
+              '7 European countries · 52 supermarkets · €0/mo'
+            )}
           </Text>
         </View>
+        <LanguageToggle />
       </View>
 
       {/* Authentic M3 Segmented Button (Precios / Ajustes) */}
@@ -369,7 +376,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 section === 'prices' && styles.segmentedBtnTextActive,
               ]}
             >
-              Precios ({activeCountry.flag} {activeCountry.country_code})
+              {tx('Precios', 'Prices')} ({activeCountry.flag} {activeCountry.country_code})
             </Text>
           </Pressable>
 
@@ -398,7 +405,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 section === 'settings' && styles.segmentedBtnTextActive,
               ]}
             >
-              Ajustes
+              {tx('Ajustes', 'Settings')}
             </Text>
           </Pressable>
         </View>

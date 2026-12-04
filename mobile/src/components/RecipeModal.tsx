@@ -19,6 +19,7 @@ import {
   typography,
 } from '../theme/tokens';
 import { formatEur } from '../services/api';
+import { useLanguage } from '../i18n';
 import { MacroPill } from './MacroPill';
 
 interface RecipeModalProps {
@@ -38,6 +39,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   swapping = false,
   currencySymbol = '€',
 }) => {
+  const { tx, tSlotLabel, tMeasure } = useLanguage();
   const { height: windowHeight } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -79,7 +81,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
           <View style={styles.header}>
             <View style={styles.headerMeta}>
               <View style={styles.slotBadge}>
-                <Text style={styles.slotText}>{meal.slot_label}</Text>
+                <Text style={styles.slotText}>{tSlotLabel(meal.slot, meal.slot_label)}</Text>
               </View>
               <Text style={styles.costText}>
                 {formatEur(meal.estimated_cost_eur, currencySymbol)}
@@ -112,7 +114,8 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <View style={styles.infoChip}>
                 <Ionicons name="people-outline" size={14} color={colors.primary} />
                 <Text style={styles.infoText}>
-                  {meal.servings} {meal.servings === 1 ? 'ración' : 'raciones'}
+                  {meal.servings}{' '}
+                  {meal.servings === 1 ? tx('ración', 'serving') : tx('raciones', 'servings')}
                 </Text>
               </View>
             </View>
@@ -121,7 +124,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <MacroPill label="Kcal" value={meal.kcal_per_serving} variant="kcal" />
               <MacroPill label="P" value={`${meal.protein_g}g`} variant="protein" />
               <MacroPill label="C" value={`${meal.carbs_g}g`} variant="carbs" />
-              <MacroPill label="G" value={`${meal.fat_g}g`} variant="fat" />
+              <MacroPill label={tx('G', 'F')} value={`${meal.fat_g}g`} variant="fat" />
             </View>
 
             {meal.tags.length > 0 ? (
@@ -136,8 +139,8 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>
-                Ingredientes exactos ({meal.servings}{' '}
-                {meal.servings === 1 ? 'persona' : 'personas'})
+                {tx('Ingredientes exactos', 'Exact ingredients')} ({meal.servings}{' '}
+                {meal.servings === 1 ? tx('persona', 'person') : tx('personas', 'people')})
               </Text>
               <View style={styles.ingredientsCard}>
                 {meal.ingredients.map((ing, idx) => (
@@ -150,14 +153,16 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                   >
                     <View style={styles.bullet} />
                     <Text style={styles.ingredientName}>{ing.name}</Text>
-                    <Text style={styles.ingredientAmount}>{ing.display_measure}</Text>
+                    <Text style={styles.ingredientAmount}>{tMeasure(ing.display_measure)}</Text>
                   </View>
                 ))}
               </View>
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Preparación paso a paso</Text>
+              <Text style={styles.sectionTitle}>
+                {tx('Preparación paso a paso', 'Step-by-step instructions')}
+              </Text>
               <View style={styles.stepsList}>
                 {meal.steps.map((step, index) => (
                   <View key={index} style={styles.stepRow}>
@@ -184,7 +189,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               >
                 <Ionicons name="shuffle" size={16} color={colors.onSecondaryContainer} />
                 <Text style={styles.swapBtnText}>
-                  {swapping ? 'Cambiando...' : 'Cambiar plato'}
+                  {swapping ? tx('Cambiando...', 'Swapping...') : tx('Cambiar plato', 'Swap meal')}
                 </Text>
               </Pressable>
             ) : null}
@@ -192,7 +197,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               onPress={onClose}
               style={({ pressed }) => [styles.doneBtn, pressed && { opacity: 0.88 }]}
             >
-              <Text style={styles.doneBtnText}>Entendido</Text>
+              <Text style={styles.doneBtnText}>{tx('Entendido', 'Got it')}</Text>
             </Pressable>
           </View>
         </View>

@@ -1,7 +1,7 @@
 {
-  "name": "ChefMenu Irlanda",
-  "short_name": "ChefMenu",
-  "description": "Dietas personalizadas y lista de la compra con precios de supermercados de Irlanda",
+  "name": "ChefMenu Europa",
+  "short_name": "ChefMenu EU",
+  "description": "Dietas personalizadas y lista de la compra con precios de supermercados de Europa / Personalised meal plans and grocery lists across Europe",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F4FBF8",

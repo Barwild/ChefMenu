@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PlanResponse, StoreId } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
 import { getCountryByCode } from '../constants/onboardingData';
+import { useLanguage } from '../i18n';
 import {
   colors,
   getStoreTheme,
@@ -21,6 +22,7 @@ import {
 } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
 
 interface ComparatorScreenProps {
@@ -34,6 +36,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   onPlanUpdated,
   onGoToShopping,
 }) => {
+  const { tx, tCountry } = useLanguage();
   const [switchingStore, setSwitchingStore] = useState<StoreId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -87,12 +90,16 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
           <Text style={styles.title} numberOfLines={1}>
-            Comparador · {activeCountry.flag} {countryName}
+            {tx('Comparador', 'Price Comparison')} · {activeCountry.flag} {tCountry(countryName)}
           </Text>
           <Text style={styles.subtitle} numberOfLines={1}>
-            Tu cesta comparada en los {rankedStores.length} supermercados de {countryName}
+            {tx(
+              `Tu cesta comparada en los ${rankedStores.length} supermercados de ${tCountry(countryName)}`,
+              `Your basket across ${rankedStores.length} supermarkets in ${tCountry(countryName)}`
+            )}
           </Text>
         </View>
+        <LanguageToggle />
       </View>
 
       <ScrollView
@@ -105,7 +112,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
           <View style={styles.summaryRow}>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.summaryLabel}>
-                Supermercado más barato para tu menú
+                {tx('Supermercado más barato para tu menú', 'Cheapest supermarket for your plan')}
               </Text>
               <Text style={styles.summaryStore}>
                 {cheapest?.store_name ?? plan.selected_store_name}
@@ -118,17 +125,17 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                 color={colors.onPrimary}
               />
               <Text style={styles.savingsPillText}>
-                Ahorra {formatEur(maxSavings, currencySymbol)}
+                {tx('Ahorra', 'Save')} {formatEur(maxSavings, currencySymbol)}
               </Text>
             </View>
           </View>
           <View style={styles.summaryMetaStrip}>
             <Text style={styles.summaryFoot}>
-              Presupuesto:{' '}
+              {tx('Presupuesto:', 'Budget:')}{' '}
               <Text style={styles.bold}>
                 {formatEur(plan.budget_eur, currencySymbol)}
               </Text>{' '}
-              ({plan.period_days} días) · Activo:{' '}
+              ({plan.period_days} {tx('días', 'days')}) · {tx('Activo:', 'Active:')}{' '}
               <Text style={styles.bold}>{plan.selected_store_name}</Text>
             </Text>
           </View>
@@ -144,7 +151,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
               onPress={onGoToShopping}
               style={({ pressed }) => [styles.goListBtn, pressed && { opacity: 0.85 }]}
             >
-              <Text style={styles.goListText}>Ver lista</Text>
+              <Text style={styles.goListText}>{tx('Ver lista', 'View list')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -152,8 +159,10 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
         {/* M3 Linear Progress Comparison Card */}
         <View style={styles.chartCard}>
           <View style={styles.chartHeaderRow}>
-            <Text style={styles.chartTitle}>Comparativa visual de cesta</Text>
-            <Text style={styles.chartSub}>Ordenado por precio</Text>
+            <Text style={styles.chartTitle}>
+              {tx('Comparativa visual de cesta', 'Basket price breakdown')}
+            </Text>
+            <Text style={styles.chartSub}>{tx('Ordenado por precio', 'Sorted by price')}</Text>
           </View>
           <View style={styles.barsWrap}>
             {rankedStores.map((store) => {
@@ -262,7 +271,9 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                           size={12}
                           color={colors.onPrimaryContainer}
                         />
-                        <Text style={styles.cheapestBadgeText}>Más barato</Text>
+                        <Text style={styles.cheapestBadgeText}>
+                          {tx('Más barato', 'Cheapest')}
+                        </Text>
                       </View>
                     ) : null}
 
@@ -295,7 +306,9 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                             : styles.budgetBadgeTextOver,
                         ]}
                       >
-                        {store.within_budget ? 'En presupuesto' : 'Sobre presupuesto'}
+                        {store.within_budget
+                          ? tx('En presupuesto', 'Within budget')
+                          : tx('Sobre presupuesto', 'Over budget')}
                       </Text>
                     </View>
 
@@ -305,11 +318,14 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                   <View style={styles.statsLine}>
                     <Text style={styles.statText}>
                       {store.savings_vs_most_expensive_eur > 0
-                        ? `Ahorras ${formatEur(store.savings_vs_most_expensive_eur, currencySymbol)} frente al más caro`
-                        : 'Referencia de precio más alto'}
+                        ? tx(
+                            `Ahorras ${formatEur(store.savings_vs_most_expensive_eur, currencySymbol)} frente al más caro`,
+                            `Save ${formatEur(store.savings_vs_most_expensive_eur, currencySymbol)} vs most expensive`
+                          )
+                        : tx('Referencia de precio más alto', 'Highest price reference')}
                     </Text>
                     <Text style={styles.statItems}>
-                      {store.matched_items}/{store.total_items} prod.
+                      {store.matched_items}/{store.total_items} {tx('prod.', 'items')}
                     </Text>
                   </View>
 
@@ -335,7 +351,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                         color={colors.primary}
                       />
                       <Text style={styles.activeStoreText}>
-                        Supermercado activo en tu lista
+                        {tx('Supermercado activo en tu lista', 'Active supermarket on your list')}
                       </Text>
                     </View>
                   ) : (

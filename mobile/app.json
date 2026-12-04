@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ChefMenu Irlanda",
-    "slug": "chefmenu-ireland",
+    "name": "ChefMenu Europa",
+    "slug": "chefmenu-europe",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -22,8 +22,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "ChefMenu Irlanda — Dietas y Lista de Compra",
-      "shortName": "ChefMenu IE",
+      "name": "ChefMenu Europa — Dietas y Lista de Compra",
+      "shortName": "ChefMenu EU",
       "themeColor": "#006A60",
       "backgroundColor": "#F4FBF8"
     }

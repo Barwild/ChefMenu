@@ -25,6 +25,7 @@ import {
 import { colors, MAX_SHELL_WIDTH, radius, shadows, typography } from './src/theme/tokens';
 import { AppLogo } from './src/components/AppLogo';
 import { BottomTabBar } from './src/components/BottomTabBar';
+import { LanguageProvider, useLanguage } from './src/i18n';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { MealPlanScreen } from './src/screens/MealPlanScreen';
 import { ComparatorScreen } from './src/screens/ComparatorScreen';
@@ -109,6 +110,15 @@ class AppErrorBoundary extends React.Component<
 }
 
 export default function App() {
+  return (
+    <LanguageProvider>
+      <AppInner />
+    </LanguageProvider>
+  );
+}
+
+function AppInner() {
+  const { appName, tx } = useLanguage();
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && width > MAX_SHELL_WIDTH + 32;
 
@@ -274,8 +284,10 @@ export default function App() {
         <View style={styles.splash}>
           <AppLogo size={76} elevated />
           <View style={styles.splashCopy}>
-            <Text style={styles.splashTitle}>ChefMenu</Text>
-            <Text style={styles.splashText}>Cargando tu plan y supermercados...</Text>
+            <Text style={styles.splashTitle}>{appName}</Text>
+            <Text style={styles.splashText}>
+              {tx('Cargando tu plan y supermercados...', 'Loading your plan and supermarkets...')}
+            </Text>
           </View>
           <ActivityIndicator size="small" color={colors.primary} />
         </View>
@@ -343,11 +355,14 @@ export default function App() {
                 pressed && styles.extendedFabPressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Abrir lista de compra, ${remainingToBuyCount} pendientes`}
+              accessibilityLabel={tx(
+                `Abrir lista de compra, ${remainingToBuyCount} pendientes`,
+                `Open shopping list, ${remainingToBuyCount} remaining`
+              )}
             >
               <Ionicons name="cart" size={20} color={colors.onPrimaryContainer} />
               <Text style={styles.extendedFabText}>
-                Lista ({remainingToBuyCount})
+                {tx(`Lista (${remainingToBuyCount})`, `List (${remainingToBuyCount})`)}
               </Text>
             </Pressable>
           ) : null}

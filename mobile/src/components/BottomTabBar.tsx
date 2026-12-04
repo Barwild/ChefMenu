@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppTab } from '../types/api';
+import { useLanguage } from '../i18n';
 import { colors, radius, spacing } from '../theme/tokens';
 
 interface BottomTabBarProps {
@@ -12,14 +13,15 @@ interface BottomTabBarProps {
 
 const TABS: {
   id: AppTab;
-  label: string;
+  labelEs: string;
+  labelEn: string;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { id: 'plan', label: 'Mi Menú', icon: 'restaurant-outline', activeIcon: 'restaurant' },
-  { id: 'comparator', label: 'Súpers', icon: 'storefront-outline', activeIcon: 'storefront' },
-  { id: 'shopping', label: 'Compra', icon: 'cart-outline', activeIcon: 'cart' },
-  { id: 'prices', label: 'Precios', icon: 'pricetag-outline', activeIcon: 'pricetag' },
+  { id: 'plan', labelEs: 'Mi Menú', labelEn: 'My Plan', icon: 'restaurant-outline', activeIcon: 'restaurant' },
+  { id: 'comparator', labelEs: 'Súpers', labelEn: 'Stores', icon: 'storefront-outline', activeIcon: 'storefront' },
+  { id: 'shopping', labelEs: 'Compra', labelEn: 'Shopping', icon: 'cart-outline', activeIcon: 'cart' },
+  { id: 'prices', labelEs: 'Precios', labelEn: 'Prices', icon: 'pricetag-outline', activeIcon: 'pricetag' },
 ];
 
 export const BottomTabBar: React.FC<BottomTabBarProps> = ({
@@ -27,10 +29,12 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   onSelectTab,
   shoppingBadgeCount,
 }) => {
+  const { isEn } = useLanguage();
   return (
     <View style={styles.container}>
       {TABS.map((tab) => {
         const active = activeTab === tab.id;
+        const label = isEn ? tab.labelEn : tab.labelEs;
         return (
           <Pressable
             key={tab.id}
@@ -38,7 +42,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
             style={({ pressed }) => [styles.tabItem, pressed && styles.tabPressed]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={tab.label}
+            accessibilityLabel={label}
           >
             <View
               style={[
@@ -62,7 +66,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
               ) : null}
             </View>
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
-              {tab.label}
+              {label}
             </Text>
           </Pressable>
         );

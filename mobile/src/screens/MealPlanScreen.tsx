@@ -16,7 +16,8 @@ import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { DIET_EXTRA_OPTIONS, getCountryByCode } from '../constants/onboardingData';
+import { DIET_EXTRA_OPTIONS, DIET_OPTIONS, getCountryByCode } from '../constants/onboardingData';
+import { useLanguage } from '../i18n';
 import {
   colors,
   MAX_SHELL_WIDTH,
@@ -27,6 +28,7 @@ import {
 } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { MacroPill } from '../components/MacroPill';
 import { ProgressBar } from '../components/ProgressBar';
 import { RecipeModal } from '../components/RecipeModal';
@@ -85,6 +87,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const { isEn, tx, tCountry, tDayName, tSlotLabel } = useLanguage();
   const activeCountry = useMemo(
     () => getCountryByCode(plan.country ?? plan.request.country),
     [plan.country, plan.request.country]
@@ -110,16 +113,20 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     const list = plan.request.diet_types?.length
       ? plan.request.diet_types
       : [plan.request.diet_type];
-    return list.map((d) => DIET_LABELS[d] ?? d);
-  }, [plan.request.diet_types, plan.request.diet_type]);
+    return list.map((d) => {
+      const found = DIET_OPTIONS.find((o) => o.id === d);
+      if (found) return isEn ? found.labelEn : found.label;
+      return DIET_LABELS[d] ?? d;
+    });
+  }, [plan.request.diet_types, plan.request.diet_type, isEn]);
 
   const dietOptionsList = useMemo(() => {
     const opts = plan.request.diet_options ?? [];
     return opts.map((id) => {
       const found = DIET_EXTRA_OPTIONS.find((o) => o.id === id);
-      return found ? found.label : id.replace(/_/g, ' ');
+      return found ? (isEn ? found.labelEn : found.label) : id.replace(/_/g, ' ');
     });
-  }, [plan.request.diet_options]);
+  }, [plan.request.diet_options, isEn]);
 
   const totalWeeks = useMemo(() => {
     const maxWeek = plan.days.reduce((acc, d) => Math.max(acc, d.week_number || 1), 1);
@@ -457,40 +464,41 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           <AppLogo size={38} />
           <View style={styles.topTitleCol}>
             <Text style={styles.pageTitle} numberOfLines={1}>
-              Tu Plan · {activeCountry.flag} {countryName}
+              {tx('Tu Plan', 'Your Plan')} · {activeCountry.flag} {tCountry(countryName)}
             </Text>
             <Text style={styles.pageSubtitle} numberOfLines={1}>
               {plan.request.people}{' '}
-              {plan.request.people === 1 ? 'persona' : 'personas'} · {plan.period_days}{' '}
-              días · {dietTypesList.join(' + ')}
+              {plan.request.people === 1 ? tx('persona', 'person') : tx('personas', 'people')} · {plan.period_days}{' '}
+              {tx('días', 'days')} · {dietTypesList.join(' + ')}
             </Text>
           </View>
         </View>
         <View style={styles.topActions}>
+          <LanguageToggle />
           <Pressable
             onPress={() => {
               setExportScope('full');
               setExportModalOpen(true);
             }}
             style={({ pressed }) => [styles.exportTopBtn, pressed && { opacity: 0.8 }]}
-            accessibilityLabel="Exportar o compartir dieta"
+            accessibilityLabel={tx('Exportar o compartir dieta', 'Export or share plan')}
           >
             <Ionicons name="share-outline" size={16} color={colors.primary} />
           </Pressable>
           <Pressable
             onPress={() => setNewWeekModalOpen(true)}
             style={({ pressed }) => [styles.newWeekTopBtn, pressed && { opacity: 0.8 }]}
-            accessibilityLabel="Nueva semana o reiniciar"
+            accessibilityLabel={tx('Nueva semana o reiniciar', 'New week or reset')}
           >
             <Ionicons name="refresh-outline" size={15} color={colors.primary} />
-            <Text style={styles.newWeekTopBtnText}>Nueva</Text>
+            <Text style={styles.newWeekTopBtnText}>{tx('Nueva', 'New')}</Text>
           </Pressable>
           <Pressable
             onPress={onOpenOnboarding}
             style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.8 }]}
           >
             <Ionicons name="options-outline" size={16} color={colors.onSecondaryContainer} />
-            <Text style={styles.editBtnText}>Editar</Text>
+            <Text style={styles.editBtnText}>{tx('Editar', 'Edit')}</Text>
           </Pressable>
         </View>
       </View>
@@ -541,7 +549,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               onPress={onGoToComparator}
               style={({ pressed }) => [styles.compareChip, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.compareChipText}>Comparar</Text>
+              <Text style={styles.compareChipText}>{tx('Comparar', 'Compare')}</Text>
               <Ionicons
                 name="chevron-forward"
                 size={14}
@@ -552,7 +560,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
 
           <View style={styles.budgetMainRow}>
             <View>
-              <Text style={styles.budgetLabel}>Coste estimado cesta</Text>
+              <Text style={styles.budgetLabel}>{tx('Coste estimado cesta', 'Estimated basket')}</Text>
               <View style={styles.priceLine}>
                 <Text style={styles.priceBig}>
                   {formatEur(plan.estimated_total_eur, currencySymbol)}
@@ -581,7 +589,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   !plan.within_budget && styles.statusBadgeTextWarn,
                 ]}
               >
-                {plan.within_budget ? 'En presupuesto' : 'Ajustar'}
+                {plan.within_budget ? tx('En presupuesto', 'Within budget') : tx('Ajustar', 'Over budget')}
               </Text>
             </View>
           </View>
@@ -598,14 +606,14 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Text style={styles.metricVal}>
                 {formatEur(plan.cost_per_person_day_eur, currencySymbol)}
               </Text>
-              <Text style={styles.metricKey}>{currencySymbol}/pers./día</Text>
+              <Text style={styles.metricKey}>{currencySymbol}/{tx('pers./día', 'ppl/day')}</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
               <Text style={styles.metricVal}>
                 {plan.nutrition_summary.avg_kcal_per_person_day}
               </Text>
-              <Text style={styles.metricKey}>kcal/día</Text>
+              <Text style={styles.metricKey}>{tx('kcal/día', 'kcal/day')}</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
@@ -614,7 +622,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 {plan.nutrition_summary.avg_carbs_g}g /{' '}
                 {plan.nutrition_summary.avg_fat_g}g
               </Text>
-              <Text style={styles.metricKey}>P / C / G</Text>
+              <Text style={styles.metricKey}>{tx('P / C / G', 'P / C / F')}</Text>
             </View>
           </View>
         </View>
@@ -625,7 +633,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             <View style={styles.tipsHeader}>
               <Ionicons name="bulb-outline" size={17} color={colors.tertiary} />
               <Text style={styles.tipsTitle}>
-                Consejos de ahorro en {countryName}
+                {tx(`Consejos de ahorro en ${countryName}`, `Saving tips in ${tCountry(countryName)}`)}
               </Text>
             </View>
             {plan.tips.slice(0, 3).map((tip, idx) => (
@@ -661,7 +669,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   <Text
                     style={[styles.weekChipText, active && styles.weekChipTextActive]}
                   >
-                    Semana {weekNum}
+                    {tx(`Semana ${weekNum}`, `Week ${weekNum}`)}
                   </Text>
                 </Pressable>
               );
@@ -677,7 +685,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         >
           {weekDays.map((day) => {
             const active = activeDay?.day_number === day.day_number;
-            const shortDay = day.day_name.slice(0, 3);
+            const shortDay = tDayName(day.day_name).slice(0, 3);
             return (
               <Pressable
                 key={day.day_number}
@@ -703,10 +711,10 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           <View style={styles.daySummaryRow}>
             <View>
               <Text style={styles.dayHeading}>
-                {activeDay.day_name} · Día {activeDay.day_number}
+                {tDayName(activeDay.day_name)} · {tx(`Día ${activeDay.day_number}`, `Day ${activeDay.day_number}`)}
               </Text>
               <Text style={styles.dayMeta}>
-                {activeDay.kcal_per_person} kcal/pers. ·{' '}
+                {activeDay.kcal_per_person} {tx('kcal/pers.', 'kcal/ppl')} ·{' '}
                 {formatEur(activeDay.total_cost_eur, currencySymbol)}
               </Text>
             </View>
@@ -718,7 +726,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               style={({ pressed }) => [styles.exportDayPill, pressed && { opacity: 0.82 }]}
             >
               <Ionicons name="share-outline" size={14} color={colors.primary} />
-              <Text style={styles.exportDayPillText}>Exportar día</Text>
+              <Text style={styles.exportDayPillText}>{tx('Exportar día', 'Export day')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -746,7 +754,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                       size={14}
                       color={colors.onSecondaryContainer}
                     />
-                    <Text style={styles.slotLabel}>{meal.slot_label}</Text>
+                    <Text style={styles.slotLabel}>{tSlotLabel(meal.slot, meal.slot_label)}</Text>
                   </View>
                   <View style={styles.mealMetaRight}>
                     <View style={styles.timeBadge}>
@@ -785,7 +793,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     compact
                   />
                   <MacroPill
-                    label="G"
+                    label={tx('G', 'F')}
                     value={`${meal.fat_g}g`}
                     variant="fat"
                     compact
@@ -796,7 +804,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   <View style={styles.recipeLink}>
                     <Ionicons name="book-outline" size={15} color={colors.primary} />
                     <Text style={styles.recipeLinkText}>
-                      Ver receta ({meal.ingredients.length} ingr.)
+                      {tx(`Ver receta (${meal.ingredients.length} ingr.)`, `View recipe (${meal.ingredients.length} ingr.)`)}
                     </Text>
                   </View>
 
@@ -822,7 +830,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                       />
                     )}
                     <Text style={styles.swapBtnText}>
-                      {isSwapping ? 'Cambiando...' : 'Cambiar'}
+                      {isSwapping ? tx('Cambiando...', 'Swapping...') : tx('Cambiar', 'Swap')}
                     </Text>
                   </Pressable>
                 </View>

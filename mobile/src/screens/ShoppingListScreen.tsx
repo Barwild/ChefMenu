@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PlanResponse, ShoppingItem, SubstituteOption } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
 import { getCountryByCode } from '../constants/onboardingData';
+import { useLanguage } from '../i18n';
 import {
   colors,
   MAX_SHELL_WIDTH,
@@ -27,6 +28,7 @@ import {
 } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { ProgressBar } from '../components/ProgressBar';
 import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
 import { exportShoppingListPdf } from '../utils/pdfExport';
@@ -78,6 +80,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   onPlanUpdated,
   onNewWeek,
 }) => {
+  const { tx, tAisleName, tMeasure, tLeftoverNote } = useLanguage();
   const { height: windowHeight } = useWindowDimensions();
   const [filter, setFilter] = useState<ListFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -462,14 +465,18 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
           <Text style={styles.pageTitle} numberOfLines={1}>
-            Lista de Compra
+            {tx('Lista de Compra', 'Shopping List')}
           </Text>
           <Text style={styles.pageSubtitle} numberOfLines={1}>
-            {activeCountry.flag} {plan.shopping_list.store_name} · {plan.period_days} días
+            {activeCountry.flag} {plan.shopping_list.store_name} · {plan.period_days}{' '}
+            {tx('días', 'days')}
           </Text>
         </View>
+        <LanguageToggle />
         <View style={styles.periodChip}>
-          <Text style={styles.periodChipText}>{stats.pendingCount} pend.</Text>
+          <Text style={styles.periodChipText}>
+            {stats.pendingCount} {tx('pend.', 'left')}
+          </Text>
         </View>
       </View>
 
@@ -489,18 +496,22 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               />
               <FreshnessBadge source={plan.shopping_list.price_freshness} />
             </View>
-            <Text style={styles.periodTag}>{plan.period_days} días</Text>
+            <Text style={styles.periodTag}>
+              {plan.period_days} {tx('días', 'days')}
+            </Text>
           </View>
 
           <View style={styles.totalsRow}>
             <View>
-              <Text style={styles.totalLabel}>Cesta restante por comprar</Text>
+              <Text style={styles.totalLabel}>
+                {tx('Cesta restante por comprar', 'Remaining basket to buy')}
+              </Text>
               <Text style={styles.totalValue}>
                 {formatEur(stats.remainingTotalEur, currencySymbol)}
               </Text>
             </View>
             <View style={styles.savingsBox}>
-              <Text style={styles.savingsLabel}>Ahorro despensa</Text>
+              <Text style={styles.savingsLabel}>{tx('Ahorro despensa', 'Pantry savings')}</Text>
               <Text style={styles.savingsValue}>
                 -{formatEur(stats.totalPantrySavings, currencySymbol)}
               </Text>
@@ -509,9 +520,11 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 
           <View style={styles.progressSection}>
             <View style={styles.progressLabels}>
-              <Text style={styles.progressText}>Progreso de compra</Text>
+              <Text style={styles.progressText}>
+                {tx('Progreso de compra', 'Shopping progress')}
+              </Text>
               <Text style={styles.progressCount}>
-                {stats.coveredCount}/{stats.totalItemsCount} productos
+                {stats.coveredCount}/{stats.totalItemsCount} {tx('productos', 'items')}
               </Text>
             </View>
             <ProgressBar
@@ -531,7 +544,9 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               ]}
             >
               <Ionicons name="share-outline" size={16} color={colors.onPrimary} />
-              <Text style={styles.actionBtnPrimaryText}>Exportar / Compartir lista</Text>
+              <Text style={styles.actionBtnPrimaryText}>
+                {tx('Exportar / Compartir lista', 'Export / Share list')}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -541,9 +556,9 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           <View style={styles.filterPills}>
             {(
               [
-                { id: 'all', label: `Todos (${stats.totalItemsCount})` },
-                { id: 'pending', label: `Pendientes (${stats.pendingCount})` },
-                { id: 'checked', label: `Marcados (${stats.coveredCount})` },
+                { id: 'all', label: `${tx('Todos', 'All')} (${stats.totalItemsCount})` },
+                { id: 'pending', label: `${tx('Pendientes', 'Pending')} (${stats.pendingCount})` },
+                { id: 'checked', label: `${tx('Marcados', 'Checked')} (${stats.coveredCount})` },
               ] as const
             ).map((opt) => {
               const active = filter === opt.id;
@@ -678,7 +693,9 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           return (
             <View key={aisle.aisle_id} style={styles.aisleSection}>
               <View style={styles.aisleHeader}>
-                <Text style={styles.aisleTitle}>{aisle.aisle_name}</Text>
+                <Text style={styles.aisleTitle}>
+                  {tAisleName(aisle.aisle_id, aisle.aisle_name)}
+                </Text>
                 <Text style={styles.aisleSubtotal}>
                   {formatEur(dynamicSubtotal, currencySymbol)}
                 </Text>
@@ -756,13 +773,17 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                           {/* Exact Recipe Measure & Supermarket Pack */}
                           <View style={styles.measuresBox}>
                             <View style={styles.measureRow}>
-                              <Text style={styles.measureKey}>Medida exacta:</Text>
+                              <Text style={styles.measureKey}>
+                                {tx('Medida exacta:', 'Exact amount:')}
+                              </Text>
                               <Text style={styles.measureVal}>
-                                {item.needed_display}
+                                {tMeasure(item.needed_display)}
                               </Text>
                             </View>
                             <View style={styles.measureRow}>
-                              <Text style={styles.measureKey}>Envase súper:</Text>
+                              <Text style={styles.measureKey}>
+                                {tx('Envase súper:', 'Store pack:')}
+                              </Text>
                               <Text style={styles.packVal}>
                                 {item.packs_to_buy} × {item.pack_name}
                               </Text>
@@ -772,7 +793,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                           {/* Leftover & loyalty notes */}
                           {item.leftover_note ? (
                             <Text style={styles.leftoverText}>
-                              ♻️ {item.leftover_note}
+                              ♻️ {tLeftoverNote(item.leftover_note)}
                             </Text>
                           ) : null}
 
@@ -792,7 +813,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                           {/* Used in meals */}
                           {item.used_in_meals.length > 0 ? (
                             <Text style={styles.mealsUsed} numberOfLines={2}>
-                              Usado en: {item.used_in_meals.join(' · ')}
+                              {tx('Usado en:', 'Used in:')} {item.used_in_meals.join(' · ')}
                             </Text>
                           ) : null}
 
@@ -807,14 +828,16 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                                   styles.subChip,
                                   pressed && { opacity: 0.8 },
                                 ]}
-                                accessibilityLabel={`Sustituir ${item.name}`}
+                                accessibilityLabel={tx(`Sustituir ${item.name}`, `Substitute ${item.name}`)}
                               >
                                 <Ionicons
                                   name="swap-horizontal-outline"
                                   size={13}
                                   color={colors.onTertiaryContainer}
                                 />
-                                <Text style={styles.subChipText}>Sustituir</Text>
+                                <Text style={styles.subChipText}>
+                                  {tx('Sustituir', 'Swap')}
+                                </Text>
                               </Pressable>
 
                               <Pressable
@@ -841,10 +864,8 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                                   ]}
                                 >
                                   {item.in_pantry
-                                    ? 'En despensa inicial'
-                                    : inPantry
-                                    ? 'Ya lo tengo'
-                                    : 'Ya lo tengo'}
+                                    ? tx('En despensa inicial', 'In initial pantry')
+                                    : tx('Ya lo tengo', 'Have it')}
                                 </Text>
                               </Pressable>
                             </View>
@@ -1067,11 +1088,13 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
             <View style={styles.exportHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.exportTitle}>
-                  Sustituir {subTargetItem?.name ?? ''}
+                  {tx('Sustituir', 'Substitute')} {subTargetItem?.name ?? ''}
                 </Text>
                 <Text style={styles.exportSub}>
-                  Elige un ingrediente parecido para no cambiar la esencia de la receta. Se
-                  actualizará el plato y su nombre.
+                  {tx(
+                    'Elige un ingrediente parecido para no cambiar la esencia de la receta. Se actualizará el plato y su nombre.',
+                    'Pick a similar ingredient to keep the recipe faithful. Both the recipe and dish name will update.'
+                  )}
                 </Text>
               </View>
               <Pressable

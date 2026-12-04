@@ -12,7 +12,9 @@ import { getStoreTheme } from '../theme/tokens';
 export interface DietOption {
   id: DietType;
   label: string;
+  labelEn: string;
   description: string;
+  descriptionEn: string;
   icon: string;
   badge?: string;
 }
@@ -21,51 +23,67 @@ export const DIET_OPTIONS: DietOption[] = [
   {
     id: 'mediterranea',
     label: 'Mediterránea',
+    labelEn: 'Mediterranean',
     description: 'Aceite de oliva, legumbres, verduras, pescado y granos integrales.',
+    descriptionEn: 'Olive oil, pulses, vegetables, fish and whole grains.',
     icon: 'leaf-outline',
     badge: 'Popular',
   },
   {
     id: 'omnivora',
     label: 'Omnívora equilibrada',
+    labelEn: 'Balanced omnivore',
     description: 'Menú variado con carnes magras, pescado, huevos, lácteos y vegetales.',
+    descriptionEn: 'Varied menu with lean meats, fish, eggs, dairy and vegetables.',
     icon: 'restaurant-outline',
   },
   {
     id: 'alta_proteina',
     label: 'Alta en proteína',
+    labelEn: 'High protein',
     description: 'Enfocada en saciedad y músculo con pollo, huevos, yogur griego y legumbres.',
+    descriptionEn: 'Focused on satiety and muscle with chicken, eggs, Greek yogurt and pulses.',
     icon: 'barbell-outline',
     badge: 'Fitness',
   },
   {
     id: 'vegetariana',
     label: 'Vegetariana',
+    labelEn: 'Vegetarian',
     description: 'Sin carne ni pescado. Rica en huevos, lácteos, tofu, legumbres y verduras.',
+    descriptionEn: 'No meat or fish. Rich in eggs, dairy, tofu, pulses and vegetables.',
     icon: 'nutrition-outline',
   },
   {
     id: 'vegana',
     label: 'Vegana 100%',
+    labelEn: '100% Vegan',
     description: 'Solo ingredientes vegetales: tofu, lentejas, garbanzos, avena y bebida vegetal.',
+    descriptionEn: 'Plant-based only: tofu, lentils, chickpeas, oats and oat drink.',
     icon: 'flower-outline',
   },
   {
     id: 'keto',
     label: 'Keto / Low-Carb',
+    labelEn: 'Keto / Low-Carb',
     description: 'Baja en hidratos, rica en grasas saludables, aguacate, huevo y proteína.',
+    descriptionEn: 'Low carb, rich in healthy fats, avocado, eggs and protein.',
     icon: 'flame-outline',
   },
   {
     id: 'sin_gluten',
     label: 'Sin gluten',
+    labelEn: 'Gluten-free',
     description: 'Apta para celíacos: arroz, patata, quinoa, pasta y pan sin gluten.',
+    descriptionEn: 'Coeliac-friendly: rice, potatoes, quinoa, gluten-free pasta and bread.',
     icon: 'shield-checkmark-outline',
   },
   {
     id: 'sin_lactosa',
     label: 'Sin lactosa',
+    labelEn: 'Lactose-free',
     description: 'Sin leche ni quesos tradicionales; usa bebida de avena y alternativas vegetales.',
+    descriptionEn: 'No dairy milk or cheese; uses oat drink and plant alternatives.',
     icon: 'water-outline',
   },
 ];
@@ -73,23 +91,26 @@ export const DIET_OPTIONS: DietOption[] = [
 export interface DietExtraOption {
   id: string;
   label: string;
+  labelEn: string;
   icon: string;
 }
 
 export const DIET_EXTRA_OPTIONS: DietExtraOption[] = [
-  { id: 'sin_gluten', label: 'Sin gluten', icon: 'ban-outline' },
-  { id: 'sin_lactosa', label: 'Sin lactosa', icon: 'water-outline' },
-  { id: 'alta_proteina', label: 'Extra proteína', icon: 'barbell-outline' },
-  { id: 'rapido', label: 'Recetas rápidas (≤15 min)', icon: 'flash-outline' },
-  { id: 'economico', label: 'Máximo ahorro', icon: 'wallet-outline' },
-  { id: 'bajo_carbohidratos', label: 'Bajo en carbohidratos', icon: 'flame-outline' },
-  { id: 'batch_cooking', label: 'Ideal para táper', icon: 'cube-outline' },
+  { id: 'sin_gluten', label: 'Sin gluten', labelEn: 'Gluten-free', icon: 'ban-outline' },
+  { id: 'sin_lactosa', label: 'Sin lactosa', labelEn: 'Lactose-free', icon: 'water-outline' },
+  { id: 'alta_proteina', label: 'Extra proteína', labelEn: 'Extra protein', icon: 'barbell-outline' },
+  { id: 'rapido', label: 'Recetas rápidas (≤15 min)', labelEn: 'Quick recipes (≤15 min)', icon: 'flash-outline' },
+  { id: 'economico', label: 'Máximo ahorro', labelEn: 'Max savings', icon: 'wallet-outline' },
+  { id: 'bajo_carbohidratos', label: 'Bajo en carbohidratos', labelEn: 'Low carb', icon: 'flame-outline' },
+  { id: 'batch_cooking', label: 'Ideal para táper', labelEn: 'Meal prep friendly', icon: 'cube-outline' },
 ];
 
 export interface PortionOption {
   id: PortionSize;
   label: string;
+  labelEn: string;
   subtitle: string;
+  subtitleEn: string;
   icon: string;
 }
 
@@ -97,19 +118,25 @@ export const PORTION_OPTIONS: PortionOption[] = [
   {
     id: 'poco',
     label: 'Como poco',
+    labelEn: 'Light eater',
     subtitle: 'Raciones ligeras (-22% cantidad)',
+    subtitleEn: 'Lighter portions (-22% amount)',
     icon: 'cafe-outline',
   },
   {
     id: 'normal',
     label: 'Normal',
+    labelEn: 'Regular',
     subtitle: 'Ración estándar equilibrada',
+    subtitleEn: 'Standard balanced portion',
     icon: 'restaurant-outline',
   },
   {
     id: 'mucho',
     label: 'Como mucho',
+    labelEn: 'Big appetite',
     subtitle: 'Raciones abundantes (+28% cantidad)',
+    subtitleEn: 'Hearty portions (+28% amount)',
     icon: 'flame-outline',
   },
 ];
@@ -117,49 +144,67 @@ export const PORTION_OPTIONS: PortionOption[] = [
 export interface CalorieOption {
   kcal: number | null;
   label: string;
+  labelEn: string;
   subtitle: string;
+  subtitleEn: string;
 }
 
 export const CALORIE_OPTIONS: CalorieOption[] = [
   {
     kcal: null,
     label: 'Automático',
+    labelEn: 'Automatic',
     subtitle: 'Según tu dieta y cantidad',
+    subtitleEn: 'Based on diet & appetite',
   },
   {
     kcal: 1200,
     label: '1.200 kcal',
+    labelEn: '1,200 kcal',
     subtitle: 'Déficit intenso',
+    subtitleEn: 'Intense deficit',
   },
   {
     kcal: 1400,
     label: '1.400 kcal',
+    labelEn: '1,400 kcal',
     subtitle: 'Déficit moderado',
+    subtitleEn: 'Moderate deficit',
   },
   {
     kcal: 1600,
     label: '1.600 kcal',
+    labelEn: '1,600 kcal',
     subtitle: 'Control ligero',
+    subtitleEn: 'Light control',
   },
   {
     kcal: 1800,
     label: '1.800 kcal',
+    labelEn: '1,800 kcal',
     subtitle: 'Mantenimiento ligero',
+    subtitleEn: 'Light maintenance',
   },
   {
     kcal: 2100,
     label: '2.100 kcal',
+    labelEn: '2,100 kcal',
     subtitle: 'Equilibrado',
+    subtitleEn: 'Balanced',
   },
   {
     kcal: 2500,
     label: '2.500 kcal',
+    labelEn: '2,500 kcal',
     subtitle: 'Activo / músculo',
+    subtitleEn: 'Active / muscle',
   },
   {
     kcal: 2900,
     label: '2.900 kcal',
+    labelEn: '2,900 kcal',
     subtitle: 'Alta energía',
+    subtitleEn: 'High energy',
   },
 ];
 
@@ -205,7 +250,9 @@ export function getRecommendedKcalForDiet(
 export interface GoalOption {
   id: NutritionGoal;
   label: string;
+  labelEn: string;
   subtitle: string;
+  subtitleEn: string;
   icon: string;
 }
 
@@ -213,25 +260,33 @@ export const GOAL_OPTIONS: GoalOption[] = [
   {
     id: 'ahorro',
     label: 'Máximo ahorro',
+    labelEn: 'Max savings',
     subtitle: 'Prioriza ingredientes económicos y cero desperdicio',
+    subtitleEn: 'Prioritises budget-friendly ingredients & zero waste',
     icon: 'wallet-outline',
   },
   {
     id: 'equilibrada',
     label: 'Equilibrada',
+    labelEn: 'Balanced',
     subtitle: 'Balance ideal entre sabor, nutrición y precio',
+    subtitleEn: 'Ideal balance of flavour, nutrition and price',
     icon: 'heart-outline',
   },
   {
     id: 'perder_peso',
     label: 'Perder peso',
+    labelEn: 'Lose weight',
     subtitle: 'Déficit calórico ligero y alta saciedad',
+    subtitleEn: 'Mild calorie deficit and high satiety',
     icon: 'trending-down-outline',
   },
   {
     id: 'ganar_musculo',
     label: 'Ganar músculo',
+    labelEn: 'Build muscle',
     subtitle: 'Más proteína y energía para entrenar',
+    subtitleEn: 'More protein and energy for training',
     icon: 'fitness-outline',
   },
 ];
@@ -239,45 +294,46 @@ export const GOAL_OPTIONS: GoalOption[] = [
 export interface ChipItem {
   id: string;
   label: string;
+  labelEn?: string;
 }
 
 export const COMMON_DISLIKES: ChipItem[] = [
-  { id: 'brocoli', label: 'Brócoli' },
-  { id: 'coliflor', label: 'Coliflor' },
-  { id: 'champinones', label: 'Champiñones' },
-  { id: 'espinacas', label: 'Espinacas' },
-  { id: 'tofu', label: 'Tofu' },
-  { id: 'atun_lata', label: 'Atún' },
-  { id: 'salmon', label: 'Salmón' },
-  { id: 'gambas', label: 'Gambas' },
-  { id: 'aceitunas', label: 'Aceitunas' },
-  { id: 'aguacate', label: 'Aguacate' },
-  { id: 'queso_cottage', label: 'Queso cottage' },
-  { id: 'cebolla', label: 'Cebolla' },
+  { id: 'brocoli', label: 'Brócoli', labelEn: 'Broccoli' },
+  { id: 'coliflor', label: 'Coliflor', labelEn: 'Cauliflower' },
+  { id: 'champinones', label: 'Champiñones', labelEn: 'Mushrooms' },
+  { id: 'espinacas', label: 'Espinacas', labelEn: 'Spinach' },
+  { id: 'tofu', label: 'Tofu', labelEn: 'Tofu' },
+  { id: 'atun_lata', label: 'Atún', labelEn: 'Tuna' },
+  { id: 'salmon', label: 'Salmón', labelEn: 'Salmon' },
+  { id: 'gambas', label: 'Gambas', labelEn: 'Prawns' },
+  { id: 'aceitunas', label: 'Aceitunas', labelEn: 'Olives' },
+  { id: 'aguacate', label: 'Aguacate', labelEn: 'Avocado' },
+  { id: 'queso_cottage', label: 'Queso cottage', labelEn: 'Cottage cheese' },
+  { id: 'cebolla', label: 'Cebolla', labelEn: 'Onion' },
 ];
 
 export const ALLERGY_OPTIONS: ChipItem[] = [
-  { id: 'gluten', label: 'Gluten' },
-  { id: 'lactosa', label: 'Lactosa' },
-  { id: 'frutos_secos', label: 'Frutos secos' },
-  { id: 'cacahuete', label: 'Cacahuete' },
-  { id: 'huevo', label: 'Huevo' },
-  { id: 'pescado', label: 'Pescado' },
-  { id: 'marisco', label: 'Marisco' },
-  { id: 'soja', label: 'Soja' },
-  { id: 'sesamo', label: 'Sésamo' },
+  { id: 'gluten', label: 'Gluten', labelEn: 'Gluten' },
+  { id: 'lactosa', label: 'Lactosa', labelEn: 'Lactose / Dairy' },
+  { id: 'frutos_secos', label: 'Frutos secos', labelEn: 'Tree nuts' },
+  { id: 'cacahuete', label: 'Cacahuete', labelEn: 'Peanuts' },
+  { id: 'huevo', label: 'Huevo', labelEn: 'Egg' },
+  { id: 'pescado', label: 'Pescado', labelEn: 'Fish' },
+  { id: 'marisco', label: 'Marisco', labelEn: 'Shellfish' },
+  { id: 'soja', label: 'Soja', labelEn: 'Soy' },
+  { id: 'sesamo', label: 'Sésamo', labelEn: 'Sesame' },
 ];
 
 export const DEFAULT_PANTRY_OPTIONS: ChipItem[] = [
-  { id: 'aceite_oliva', label: 'Aceite de oliva' },
-  { id: 'ajo', label: 'Ajo' },
-  { id: 'especias_curry', label: 'Especias / Curry' },
-  { id: 'salsa_soja', label: 'Salsa de soja' },
-  { id: 'caldo_verduras', label: 'Caldo de verduras' },
-  { id: 'miel', label: 'Miel' },
-  { id: 'arroz_basmati', label: 'Arroz basmati' },
-  { id: 'avena', label: 'Avena' },
-  { id: 'pasta_integral', label: 'Pasta integral' },
+  { id: 'aceite_oliva', label: 'Aceite de oliva', labelEn: 'Olive oil' },
+  { id: 'ajo', label: 'Ajo', labelEn: 'Garlic' },
+  { id: 'especias_curry', label: 'Especias / Curry', labelEn: 'Spices / Curry' },
+  { id: 'salsa_soja', label: 'Salsa de soja', labelEn: 'Soy sauce' },
+  { id: 'caldo_verduras', label: 'Caldo de verduras', labelEn: 'Veg stock' },
+  { id: 'miel', label: 'Miel', labelEn: 'Honey' },
+  { id: 'arroz_basmati', label: 'Arroz basmati', labelEn: 'Basmati rice' },
+  { id: 'avena', label: 'Avena', labelEn: 'Oats' },
+  { id: 'pasta_integral', label: 'Pasta integral', labelEn: 'Wholewheat pasta' },
 ];
 
 function makeFallbackStore(
@@ -451,11 +507,16 @@ export interface PreferredStoreOption {
   loyalty?: string;
 }
 
-export function buildPreferredStoreOptions(countryInfo: CountryInfo): PreferredStoreOption[] {
+export function buildPreferredStoreOptions(
+  countryInfo: CountryInfo,
+  isEn = false
+): PreferredStoreOption[] {
   const autoOpt: PreferredStoreOption = {
     id: 'auto',
-    label: 'Automático: el más barato',
-    subtitle: `Compara los ${countryInfo.stores.length} súper de ${countryInfo.name} y elige la cesta más económica`,
+    label: isEn ? 'Automatic: cheapest basket' : 'Automático: el más barato',
+    subtitle: isEn
+      ? `Compares ${countryInfo.stores.length} stores and picks the lowest total`
+      : `Compara los ${countryInfo.stores.length} súper de ${countryInfo.name} y elige la cesta más económica`,
     color: '#0F766E',
   };
 

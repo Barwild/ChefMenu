@@ -36,9 +36,11 @@ import {
   PORTION_OPTIONS,
 } from '../constants/onboardingData';
 import { api, ApiError, getApiBaseUrl, saveApiBaseUrl } from '../services/api';
+import { useLanguage } from '../i18n';
 import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { ProgressBar } from '../components/ProgressBar';
 
 interface OnboardingScreenProps {
@@ -57,6 +59,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   hasExistingPlan,
   initialRequest,
 }) => {
+  const { isEn, tx, tCountry, appName } = useLanguage();
   const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(1);
 
@@ -80,8 +83,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   );
 
   const preferredStoreOptions = useMemo(
-    () => buildPreferredStoreOptions(activeCountry),
-    [activeCountry]
+    () => buildPreferredStoreOptions(activeCountry, isEn),
+    [activeCountry, isEn]
   );
 
   // Step 1
@@ -409,10 +412,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   };
 
   const stepTitles = [
-    'País, hogar y objetivo',
-    'Tipo de alimentación',
-    'Gustos, alergias y despensa',
-    `Presupuesto y súper en ${activeCountry.name}`,
+    tx('País, hogar y objetivo', 'Country, household & goal'),
+    tx('Tipo de alimentación', 'Diet & calories'),
+    tx('Gustos, alergias y despensa', 'Dislikes, allergies & pantry'),
+    tx(
+      `Presupuesto y súper en ${tCountry(activeCountry.name)}`,
+      `Budget & stores in ${tCountry(activeCountry.name)}`
+    ),
   ];
 
   return (
@@ -423,12 +429,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           <AppLogo size={42} elevated />
           <View style={styles.brandTextWrap}>
             <Text style={styles.brandTitle} numberOfLines={1}>
-              ChefMenu · {activeCountry.flag} {activeCountry.name}
+              {appName} · {activeCountry.flag} {tCountry(activeCountry.name)}
             </Text>
             <Text style={styles.brandSub} numberOfLines={1}>
-              Paso {step} de {TOTAL_STEPS} · {stepTitles[step - 1]}
+              {tx(`Paso ${step} de ${TOTAL_STEPS}`, `Step ${step} of ${TOTAL_STEPS}`)} · {stepTitles[step - 1]}
             </Text>
           </View>
+          <LanguageToggle />
           {hasExistingPlan && onCancel ? (
             <Pressable
               onPress={onCancel}
@@ -437,7 +444,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 pressed && { opacity: 0.8 },
               ]}
             >
-              <Text style={styles.cancelPillText}>Volver</Text>
+              <Text style={styles.cancelPillText}>{tx('Volver', 'Back')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -492,16 +499,21 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               <View style={styles.cardHeaderRow}>
                 <View style={styles.countryTitleGroup}>
                   <Ionicons name="globe-outline" size={20} color={colors.primary} />
-                  <Text style={styles.cardTitle}>¿En qué país haces la compra?</Text>
+                  <Text style={styles.cardTitle}>
+                    {tx('¿En qué país haces la compra?', 'Which country do you shop in?')}
+                  </Text>
                 </View>
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>
-                    {activeCountry.stores.length} súpers · {activeCountry.currency_symbol}
+                    {activeCountry.stores.length} {tx('súpers', 'stores')} · {activeCountry.currency_symbol}
                   </Text>
                 </View>
               </View>
               <Text style={styles.cardSubtitle}>
-                Comparamos los precios reales de los supermercados principales de tu país.
+                {tx(
+                  'Comparamos los precios reales de los supermercados principales de tu país.',
+                  'We compare real prices across the main supermarkets in your country.'
+                )}
               </Text>
 
               <View style={styles.countryGrid}>
@@ -527,10 +539,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           ]}
                           numberOfLines={1}
                         >
-                          {item.name}
+                          {tCountry(item.name)}
                         </Text>
                         <Text style={styles.countryMeta}>
-                          {item.stores.length} súpers · {item.currency_symbol}
+                          {item.stores.length} {tx('súpers', 'stores')} · {item.currency_symbol}
                         </Text>
                       </View>
                       {active ? (
@@ -547,9 +559,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>¿Para cuántas personas cocinas?</Text>
+              <Text style={styles.cardTitle}>
+                {tx('¿Para cuántas personas cocinas?', 'How many people are you cooking for?')}
+              </Text>
               <Text style={styles.cardSubtitle}>
-                Escalaremos todas las recetas y envases reales del supermercado.
+                {tx(
+                  'Escalaremos todas las recetas y envases reales del supermercado.',
+                  'We will scale all recipes and real supermarket pack sizes.'
+                )}
               </Text>
 
               <View style={styles.stepperRow}>
@@ -568,7 +585,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 <View style={styles.stepperCenter}>
                   <Text style={styles.stepperNumber}>{people}</Text>
                   <Text style={styles.stepperLabel}>
-                    {people === 1 ? 'persona' : 'personas'}
+                    {people === 1 ? tx('persona', 'person') : tx('personas', 'people')}
                   </Text>
                 </View>
                 <Pressable
@@ -608,7 +625,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           active && styles.filterChipTextActive,
                         ]}
                       >
-                        {n} pers.
+                        {n} {tx('pers.', 'ppl')}
                       </Text>
                     </Pressable>
                   );
@@ -618,15 +635,22 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>¿Cuáles son tus objetivos?</Text>
+                <Text style={styles.cardTitle}>
+                  {tx('¿Cuáles son tus objetivos?', 'What are your goals?')}
+                </Text>
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>
-                    {goals.length > 1 ? `${goals.length} · Mix sano` : '1 elegido'}
+                    {goals.length > 1
+                      ? tx(`${goals.length} · Mix sano`, `${goals.length} · Healthy mix`)
+                      : tx('1 elegido', '1 selected')}
                   </Text>
                 </View>
               </View>
               <Text style={styles.cardSubtitle}>
-                Elige 1 o combina 2 o más para hacer un mix saludable equilibrado.
+                {tx(
+                  'Elige 1 o combina 2 o más para hacer un mix saludable equilibrado.',
+                  'Pick 1 or combine 2+ for a balanced healthy mix.'
+                )}
               </Text>
               <View style={styles.goalGrid}>
                 {GOAL_OPTIONS.map((item) => {
@@ -661,9 +685,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         ) : null}
                       </View>
                       <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
-                        {item.label}
+                        {isEn ? item.labelEn : item.label}
                       </Text>
-                      <Text style={styles.goalSub}>{item.subtitle}</Text>
+                      <Text style={styles.goalSub}>
+                        {isEn ? item.subtitleEn : item.subtitle}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -671,7 +697,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Comidas al día</Text>
+              <Text style={styles.cardTitle}>{tx('Comidas al día', 'Meals per day')}</Text>
               {/* Authentic M3 Segmented Button */}
               <View style={styles.segmentedContainer}>
                 <Pressable
@@ -696,10 +722,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         !includeSnacks && styles.segmentedTitleActive,
                       ]}
                     >
-                      3 comidas
+                      {tx('3 comidas', '3 meals')}
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>Desayuno, comida, cena</Text>
+                  <Text style={styles.segmentedSub}>
+                    {tx('Desayuno, comida, cena', 'Breakfast, lunch, dinner')}
+                  </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setIncludeSnacks(true)}
@@ -722,18 +750,25 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         includeSnacks && styles.segmentedTitleActive,
                       ]}
                     >
-                      4 comidas
+                      {tx('4 comidas', '4 meals')}
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>Con snack saludable</Text>
+                  <Text style={styles.segmentedSub}>
+                    {tx('Con snack saludable', 'With healthy snack')}
+                  </Text>
                 </Pressable>
               </View>
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>¿Qué cantidad sueles comer?</Text>
+              <Text style={styles.cardTitle}>
+                {tx('¿Qué cantidad sueles comer?', 'How much do you usually eat?')}
+              </Text>
               <Text style={styles.cardSubtitle}>
-                Ajustaremos el tamaño de las raciones, las calorías y las cantidades de la lista.
+                {tx(
+                  'Ajustaremos el tamaño de las raciones, las calorías y las cantidades de la lista.',
+                  'We will adjust portion sizes, calories and shopping list amounts.'
+                )}
               </Text>
               <View style={styles.segmentedContainer}>
                 {PORTION_OPTIONS.map((opt, idx) => {
@@ -770,10 +805,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                             active && styles.segmentedTitleActive,
                           ]}
                         >
-                          {opt.label}
+                          {isEn ? opt.labelEn : opt.label}
                         </Text>
                       </View>
-                      <Text style={styles.segmentedSub}>{opt.subtitle}</Text>
+                      <Text style={styles.segmentedSub}>
+                        {isEn ? opt.subtitleEn : opt.subtitle}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -852,12 +889,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           <View style={styles.stepWrap}>
             <View style={styles.stepLeadRow}>
               <Text style={[styles.sectionLead, styles.stepLeadFlex]}>
-                Elige uno o más estilos de dieta que encajen contigo
+                {tx(
+                  'Elige uno o más estilos de dieta que encajen contigo',
+                  'Pick one or more diet styles that fit you'
+                )}
               </Text>
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>
                   {dietTypes.length}{' '}
-                  {dietTypes.length === 1 ? 'seleccionada' : 'seleccionadas'}
+                  {dietTypes.length === 1
+                    ? tx('seleccionada', 'selected')
+                    : tx('seleccionadas', 'selected')}
                 </Text>
               </View>
             </View>
@@ -886,7 +928,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         <Text
                           style={[styles.dietTitle, active && styles.dietTitleActive]}
                         >
-                          {item.label}
+                          {isEn ? item.labelEn : item.label}
                         </Text>
                         {item.badge ? (
                           <View style={styles.dietBadge}>
@@ -894,7 +936,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           </View>
                         ) : null}
                       </View>
-                      <Text style={styles.dietDesc}>{item.description}</Text>
+                      <Text style={styles.dietDesc}>
+                        {isEn ? item.descriptionEn : item.description}
+                      </Text>
                     </View>
                     <Ionicons
                       name={active ? 'checkmark-circle' : 'ellipse-outline'}
@@ -909,7 +953,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>
-                  Opciones de dieta adicionales (opcional)
+                  {tx(
+                    'Opciones de dieta adicionales (opcional)',
+                    'Additional diet options (optional)'
+                  )}
                 </Text>
                 {dietOptions.length > 0 ? (
                   <View style={styles.countBadge}>
@@ -920,7 +967,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 ) : null}
               </View>
               <Text style={styles.cardSubtitle}>
-                Combina restricciones o preferencias extra para afinar tus recetas.
+                {tx(
+                  'Combina restricciones o preferencias extra para afinar tus recetas.',
+                  'Combine extra preferences or restrictions to fine-tune your recipes.'
+                )}
               </Text>
               <View style={styles.chipsWrap}>
                 {DIET_EXTRA_OPTIONS.map((opt) => {
@@ -957,7 +1007,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           selected && styles.filterChipTextActive,
                         ]}
                       >
-                        {opt.label}
+                        {isEn ? opt.labelEn : opt.label}
                       </Text>
                     </Pressable>
                   );
@@ -967,7 +1017,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>Calorías diarias para tu dieta</Text>
+                <Text style={styles.cardTitle}>
+                  {tx('Calorías diarias para tu dieta', 'Daily calories for your diet')}
+                </Text>
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>
                     {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
@@ -975,7 +1027,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 </View>
               </View>
               <Text style={styles.cardSubtitle}>
-                Adaptamos las recetas y cantidades de tu dieta ({dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.
+                {tx(
+                  `Adaptamos las recetas y cantidades de tu dieta (${dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.`,
+                  `We adapt the recipes and portions of your diet (${dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.labelEn ?? d).join(' + ')}) to your chosen calories.`
+                )}
               </Text>
               <View style={styles.goalGrid}>
                 {CALORIE_OPTIONS.map((opt) => {
@@ -1012,16 +1067,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           />
                         ) : isSuggested ? (
                           <View style={styles.dietBadge}>
-                            <Text style={styles.dietBadgeText}>Sugerida</Text>
+                            <Text style={styles.dietBadgeText}>
+                              {tx('Sugerida', 'Suggested')}
+                            </Text>
                           </View>
                         ) : null}
                       </View>
                       <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
-                        {opt.label}
+                        {isEn ? opt.labelEn : opt.label}
                       </Text>
                       <Text style={styles.goalSub}>
                         {opt.kcal === null
-                          ? `~${recommendedKcal} kcal/día según tu dieta`
+                          ? tx(
+                              `~${recommendedKcal} kcal/día según tu dieta`,
+                              `~${recommendedKcal} kcal/day for your diet`
+                            )
+                          : isEn
+                          ? opt.subtitleEn
                           : opt.subtitle}
                       </Text>
                     </Pressable>
@@ -1037,9 +1099,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           <View style={styles.stepWrap}>
             {/* Dislikes */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Alimentos que NO te gustan</Text>
+              <Text style={styles.cardTitle}>
+                {tx('Alimentos que NO te gustan', 'Foods you dislike')}
+              </Text>
               <Text style={styles.cardSubtitle}>
-                Los excluiremos por completo de tu menú semanal o mensual.
+                {tx(
+                  'Los excluiremos por completo de tu menú semanal o mensual.',
+                  'We will completely exclude them from your meal plan.'
+                )}
               </Text>
 
               <View style={styles.searchBar}>
@@ -1048,14 +1115,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   style={styles.searchInput}
                   value={dislikeSearch}
                   onChangeText={setDislikeSearch}
-                  placeholder="Buscar o escribir alimento (ej. brócoli, atún...)"
+                  placeholder={tx(
+                    'Buscar o escribir alimento (ej. brócoli, atún...)',
+                    'Search or type an ingredient (e.g. broccoli, tuna...)'
+                  )}
                   placeholderTextColor={colors.textMuted}
                   onSubmitEditing={addCustomDislike}
                   returnKeyType="done"
                 />
                 {dislikeSearch.trim().length > 0 ? (
                   <Pressable onPress={addCustomDislike} style={styles.addBtn}>
-                    <Text style={styles.addBtnText}>Añadir</Text>
+                    <Text style={styles.addBtnText}>{tx('Añadir', 'Add')}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -1104,7 +1174,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 </View>
               ) : null}
 
-              <Text style={styles.miniLabel}>Selección rápida:</Text>
+              <Text style={styles.miniLabel}>{tx('Selección rápida:', 'Quick pick:')}</Text>
               <View style={styles.chipsWrap}>
                 {COMMON_DISLIKES.map((item) => {
                   const selected = disliked.includes(item.id);
@@ -1130,7 +1200,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           selected && styles.chipTextSelectedRed,
                         ]}
                       >
-                        {item.label}
+                        {isEn ? item.labelEn ?? item.label : item.label}
                       </Text>
                     </Pressable>
                   );
@@ -1140,7 +1210,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             {/* Allergies */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Alergias e intolerancias</Text>
+              <Text style={styles.cardTitle}>
+                {tx('Alergias e intolerancias', 'Allergies & intolerances')}
+              </Text>
               <View style={styles.chipsWrap}>
                 {ALLERGY_OPTIONS.map((item) => {
                   const selected = allergies.includes(item.id);
@@ -1168,7 +1240,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           selected && styles.chipTextSelectedAmber,
                         ]}
                       >
-                        {item.label}
+                        {isEn ? item.labelEn ?? item.label : item.label}
                       </Text>
                     </Pressable>
                   );
@@ -1178,9 +1250,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             {/* Initial Pantry */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Despensa inicial ("Ya tengo en casa")</Text>
+              <Text style={styles.cardTitle}>
+                {tx(
+                  'Despensa inicial ("Ya tengo en casa")',
+                  'Initial pantry ("Already at home")'
+                )}
+              </Text>
               <Text style={styles.cardSubtitle}>
-                No los cobraremos en tu cesta para ahorrar desde el primer día.
+                {tx(
+                  'No los cobraremos en tu cesta para ahorrar desde el primer día.',
+                  'We will exclude them from your basket total to save from day one.'
+                )}
               </Text>
               <View style={styles.chipsWrap}>
                 {pantryOptions.map((item) => {
@@ -1207,72 +1287,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           selected && styles.filterChipTextActive,
                         ]}
                       >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>Calorías diarias para tu dieta</Text>
-                <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeText}>
-                    {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.cardSubtitle}>
-                Adaptamos las recetas y cantidades de tu dieta ({dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.
-              </Text>
-              <View style={styles.goalGrid}>
-                {CALORIE_OPTIONS.map((opt) => {
-                  const active = dailyKcalTarget === opt.kcal;
-                  const isSuggested = opt.kcal === closestPresetKcal;
-                  return (
-                    <Pressable
-                      key={opt.kcal === null ? 'auto' : String(opt.kcal)}
-                      onPress={() => setDailyKcalTarget(opt.kcal)}
-                      style={[styles.goalCard, active && styles.goalCardActive]}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: active }}
-                    >
-                      <View style={styles.goalCardTop}>
-                        <View
-                          style={[
-                            styles.goalIconWrap,
-                            active && styles.goalIconWrapActive,
-                          ]}
-                        >
-                          <Ionicons
-                            name={opt.kcal === null ? 'sparkles-outline' : 'flame-outline'}
-                            size={18}
-                            color={
-                              active ? colors.onPrimary : colors.onSecondaryContainer
-                            }
-                          />
-                        </View>
-                        {active ? (
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={18}
-                            color={colors.primary}
-                          />
-                        ) : isSuggested ? (
-                          <View style={styles.dietBadge}>
-                            <Text style={styles.dietBadgeText}>Sugerida</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
-                        {opt.label}
-                      </Text>
-                      <Text style={styles.goalSub}>
-                        {opt.kcal === null
-                          ? `~${recommendedKcal} kcal/día según tu dieta`
-                          : opt.subtitle}
+                        {isEn ? item.labelEn ?? item.label : item.label}
                       </Text>
                     </Pressable>
                   );
@@ -1288,10 +1303,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             {/* Quick Country Switcher Strip in Step 4 */}
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>País de compra</Text>
+                <Text style={styles.cardTitle}>{tx('País de compra', 'Shopping country')}</Text>
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>
-                    {activeCountry.flag} {activeCountry.name} ({activeCountry.currency_code})
+                    {activeCountry.flag} {tCountry(activeCountry.name)} ({activeCountry.currency_code})
                   </Text>
                 </View>
               </View>
@@ -1318,7 +1333,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           active && styles.filterChipTextActive,
                         ]}
                       >
-                        {c.name}
+                        {tCountry(c.name)}
                       </Text>
                     </Pressable>
                   );
@@ -1328,8 +1343,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>
-                Periodo y presupuesto en {activeCountry.currency_symbol} (
-                {activeCountry.currency_code})
+                {tx(
+                  `Periodo y presupuesto en ${activeCountry.currency_symbol} (${activeCountry.currency_code})`,
+                  `Period & budget in ${activeCountry.currency_symbol} (${activeCountry.currency_code})`
+                )}
               </Text>
 
               {/* M3 Segmented Button for Budget Period: Días / Semanal / Mensual */}
@@ -1356,10 +1373,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         budgetPeriod === 'days' && styles.segmentedTitleActive,
                       ]}
                     >
-                      Días
+                      {tx('Días', 'Days')}
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>{customDays} días</Text>
+                  <Text style={styles.segmentedSub}>{customDays} {tx('días', 'days')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handlePeriodChange('weekly')}
@@ -1383,10 +1400,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         budgetPeriod === 'weekly' && styles.segmentedTitleActive,
                       ]}
                     >
-                      Semanal
+                      {tx('Semanal', 'Weekly')}
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>7 días</Text>
+                  <Text style={styles.segmentedSub}>{tx('7 días', '7 days')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => handlePeriodChange('monthly')}
@@ -1409,10 +1426,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         budgetPeriod === 'monthly' && styles.segmentedTitleActive,
                       ]}
                     >
-                      Mensual
+                      {tx('Mensual', 'Monthly')}
                     </Text>
                   </View>
-                  <Text style={styles.segmentedSub}>28 días</Text>
+                  <Text style={styles.segmentedSub}>{tx('28 días', '28 days')}</Text>
                 </Pressable>
               </View>
 
@@ -1537,11 +1554,16 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>
-                Supermercado preferido en {activeCountry.flag} {activeCountry.name}
+                {tx(
+                  `Supermercado preferido en ${activeCountry.flag} ${tCountry(activeCountry.name)}`,
+                  `Preferred supermarket in ${activeCountry.flag} ${tCountry(activeCountry.name)}`
+                )}
               </Text>
               <Text style={styles.cardSubtitle}>
-                Siempre podrás comparar los {activeCountry.stores.length} supermercados de{' '}
-                {activeCountry.name} y cambiar con un toque.
+                {tx(
+                  `Siempre podrás comparar los ${activeCountry.stores.length} supermercados de ${tCountry(activeCountry.name)} y cambiar con un toque.`,
+                  `You can always compare all ${activeCountry.stores.length} supermarkets in ${tCountry(activeCountry.name)} and switch with one tap.`
+                )}
               </Text>
               <View style={styles.storeList}>
                 {preferredStoreOptions.map((store) => {
@@ -1602,7 +1624,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.85 }]}
           >
             <Ionicons name="arrow-back" size={18} color={colors.onSecondaryContainer} />
-            <Text style={styles.backBtnText}>Atrás</Text>
+            <Text style={styles.backBtnText}>{tx('Atrás', 'Back')}</Text>
           </Pressable>
         ) : null}
 
@@ -1614,7 +1636,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             }}
             style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}
           >
-            <Text style={styles.primaryBtnText}>Siguiente</Text>
+            <Text style={styles.primaryBtnText}>{tx('Siguiente', 'Next')}</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
           </Pressable>
         ) : (
@@ -1630,12 +1652,16 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             {loading ? (
               <>
                 <ActivityIndicator size="small" color={colors.onPrimary} />
-                <Text style={styles.primaryBtnText}>Generando dieta...</Text>
+                <Text style={styles.primaryBtnText}>
+                  {tx('Generando dieta...', 'Generating plan...')}
+                </Text>
               </>
             ) : (
               <>
                 <Ionicons name="sparkles" size={18} color={colors.onPrimary} />
-                <Text style={styles.primaryBtnText}>Generar mi dieta y lista</Text>
+                <Text style={styles.primaryBtnText}>
+                  {tx('Generar mi dieta y lista', 'Generate my plan & list')}
+                </Text>
               </>
             )}
           </Pressable>
