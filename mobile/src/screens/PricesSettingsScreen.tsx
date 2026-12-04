@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  AppAccessAdminConfig,
   CountryCode,
   CountryInfo,
   HealthResponse,
@@ -152,6 +153,10 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   const [adminKeyInput, setAdminKeyInput] = useState('');
   const [verifyingAdmin, setVerifyingAdmin] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [accessConfig, setAccessConfig] = useState<AppAccessAdminConfig | null>(null);
+  const [newDeviceIdInput, setNewDeviceIdInput] = useState('');
+  const [unlockPasscodeInput, setUnlockPasscodeInput] = useState('');
+  const [savingAccess, setSavingAccess] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -163,7 +168,15 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       if (!mounted || !storedKey) return;
       try {
         await api.verifyAdmin(storedKey);
-        if (mounted) setAdminUnlocked(true);
+        if (mounted) {
+          setAdminUnlocked(true);
+          api.getAppAccessConfig(storedKey).then((cfg) => {
+            if (mounted) {
+              setAccessConfig(cfg);
+              setUnlockPasscodeInput(cfg.unlock_passcode ?? '');
+            }
+          }).catch(() => {});
+        }
       } catch {
         // Saved key no longer valid
       }
@@ -189,6 +202,10 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       setAdminKeyInput('');
       setShowAdminLogin(false);
       setNotice('Modo administrador desbloqueado en este dispositivo.');
+      api.getAppAccessConfig(cleanKey).then((cfg) => {
+        setAccessConfig(cfg);
+        setUnlockPasscodeInput(cfg.unlock_passcode ?? '');
+      }).catch(() => {});
     } catch (err: unknown) {
       setError(
         err instanceof ApiError
@@ -1059,6 +1076,177 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                   {savingSettings ? 'Guardando...' : 'Guardar todos los ajustes'}
                 </Text>
               </Pressable>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                {tx('Control de acceso APK (Google Play)', 'APK Access Control (Google Play)')}
+              </Text>
+              <Text style={styles.cardSub}>
+                {tx(
+                  'Bloquea las APKs instaladas fuera de Google Play Store, salvo los dispositivos o clave que autorices.',
+                  'Blocks APKs installed outside Google Play Store unless authorized by device code or passcode.'
+                )}
+              </Text>
+
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>
+                    {tx('Solo Google Play Store', 'Google Play Store only')}
+                  </Text>
+                  <Text style={styles.switchSub}>
+                    {tx(
+                      'Exige descarga oficial o permiso expreso',
+                      'Requires official Play Store install or admin permission'
+                    )}
+                  </Text>
+                </View>
+                <Switch
+                  value={accessConfig?.play_store_only ?? true}
+                  onValueChange={async (val) => {
+                    setSavingAccess(true);
+                    try {
+                      const updated = await api.updateAppAccessConfig({ play_store_only: val });
+                      setAccessConfig(updated);
+                      setNotice(
+                        val
+                          ? tx('Bloqueo fuera de Google Play activado.', 'Google Play-only lock enabled.')
+                          : tx('Bloqueo desactivado temporalmente.', 'Google Play lock disabled.')
+                      );
+                    } catch (err: unknown) {
+                      setError(err instanceof ApiError ? err.message : 'Error');
+                    } finally {
+                      setSavingAccess(false);
+                    }
+                  }}
+                  disabled={savingAccess}
+                  trackColor={{
+                    false: colors.surfaceContainerHighest,
+                    true: colors.primary,
+                  }}
+                  thumbColor={colors.surface}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>
+                  {tx('Clave de permiso para usuarios', 'User unlock passcode')}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    value={unlockPasscodeInput}
+                    onChangeText={setUnlockPasscodeInput}
+                    placeholder={tx('Ej. CHEF2026', 'e.g. CHEF2026')}
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="none"
+                  />
+                  <Pressable
+                    onPress={async () => {
+                      setSavingAccess(true);
+                      try {
+                        const updated = await api.updateAppAccessConfig({
+                          unlock_passcode: unlockPasscodeInput.trim(),
+                        });
+                        setAccessConfig(updated);
+                        setNotice(tx('Clave de permiso actualizada.', 'Unlock passcode updated.'));
+                      } catch (err: unknown) {
+                        setError(err instanceof ApiError ? err.message : 'Error');
+                      } finally {
+                        setSavingAccess(false);
+                      }
+                    }}
+                    disabled={savingAccess}
+                    style={[styles.primaryBtn, { paddingHorizontal: 14, height: 42 }]}
+                  >
+                    <Text style={styles.primaryBtnText}>{tx('Guardar', 'Save')}</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>
+                  {tx('Autorizar código de dispositivo (CM-XXXX-XXXX)', 'Authorize device code (CM-XXXX-XXXX)')}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    value={newDeviceIdInput}
+                    onChangeText={setNewDeviceIdInput}
+                    placeholder="CM-XXXX-XXXX"
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="characters"
+                  />
+                  <Pressable
+                    onPress={async () => {
+                      const clean = newDeviceIdInput.trim().toUpperCase();
+                      if (!clean) return;
+                      setSavingAccess(true);
+                      try {
+                        const updated = await api.updateAppAccessConfig({ add_device_id: clean });
+                        setAccessConfig(updated);
+                        setNewDeviceIdInput('');
+                        setNotice(tx(`Dispositivo ${clean} autorizado.`, `Device ${clean} authorized.`));
+                      } catch (err: unknown) {
+                        setError(err instanceof ApiError ? err.message : 'Error');
+                      } finally {
+                        setSavingAccess(false);
+                      }
+                    }}
+                    disabled={savingAccess || !newDeviceIdInput.trim()}
+                    style={[styles.primaryBtn, { paddingHorizontal: 14, height: 42 }]}
+                  >
+                    <Text style={styles.primaryBtnText}>{tx('Dar permiso', 'Authorize')}</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {accessConfig && accessConfig.allowed_device_ids.length > 0 ? (
+                <View style={{ gap: 6, marginTop: spacing.xs }}>
+                  <Text style={styles.fieldLabel}>
+                    {tx('Dispositivos autorizados', 'Authorized devices')} ({accessConfig.allowed_device_ids.length})
+                  </Text>
+                  {accessConfig.allowed_device_ids.map((devId) => (
+                    <View
+                      key={devId}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        backgroundColor: colors.surface,
+                        paddingHorizontal: spacing.md,
+                        paddingVertical: 8,
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      }}
+                    >
+                      <Text style={{ fontWeight: '700', color: colors.onSurface, fontSize: 13 }}>
+                        {devId}
+                      </Text>
+                      <Pressable
+                        onPress={async () => {
+                          setSavingAccess(true);
+                          try {
+                            const updated = await api.updateAppAccessConfig({ remove_device_id: devId });
+                            setAccessConfig(updated);
+                            setNotice(tx(`Permiso revocado a ${devId}.`, `Permission revoked for ${devId}.`));
+                          } catch (err: unknown) {
+                            setError(err instanceof ApiError ? err.message : 'Error');
+                          } finally {
+                            setSavingAccess(false);
+                          }
+                        }}
+                        disabled={savingAccess}
+                      >
+                        <Text style={{ color: colors.error, fontWeight: '700', fontSize: 12 }}>
+                          {tx('Revocar', 'Revoke')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
               </>
             )}

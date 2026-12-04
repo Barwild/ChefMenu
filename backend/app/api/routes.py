@@ -11,6 +11,10 @@ from app.planner.ai_enhancer import enhance_plan_with_ai
 from app.planner.optimizer import get_planner_service
 from app.prices.service import get_price_service
 from app.schemas import (
+    AppAccessAdminConfig,
+    AppAccessAdminUpdate,
+    AppAccessVerifyRequest,
+    AppAccessVerifyResponse,
     ChecklistState,
     CountryCode,
     CountryInfo,
@@ -333,3 +337,40 @@ def update_settings(
         llm_api_key=payload.llm_api_key,
     )
     return get_settings()
+
+
+@router.post("/app-access/verify", response_model=AppAccessVerifyResponse)
+def verify_app_access(payload: AppAccessVerifyRequest) -> AppAccessVerifyResponse:
+    res = _planner().store.verify_app_access(
+        device_id=payload.device_id,
+        installer_package=payload.installer_package,
+        platform=payload.platform,
+        passcode=payload.passcode,
+    )
+    return AppAccessVerifyResponse(**res)
+
+
+@router.get("/app-access/config", response_model=AppAccessAdminConfig)
+def get_app_access_config(
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None),
+) -> AppAccessAdminConfig:
+    _require_admin(x_admin_key=x_admin_key, authorization=authorization)
+    cfg = _planner().store.get_app_access_config()
+    return AppAccessAdminConfig(**cfg)
+
+
+@router.put("/app-access/config", response_model=AppAccessAdminConfig)
+def update_app_access_config(
+    payload: AppAccessAdminUpdate,
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None),
+) -> AppAccessAdminConfig:
+    _require_admin(x_admin_key=x_admin_key, authorization=authorization)
+    cfg = _planner().store.update_app_access_config(
+        play_store_only=payload.play_store_only,
+        add_device_id=payload.add_device_id,
+        remove_device_id=payload.remove_device_id,
+        unlock_passcode=payload.unlock_passcode,
+    )
+    return AppAccessAdminConfig(**cfg)

@@ -1,6 +1,10 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  AppAccessAdminConfig,
+  AppAccessAdminUpdate,
+  AppAccessVerifyRequest,
+  AppAccessVerifyResponse,
   ChecklistState,
   CountryCode,
   CountryInfo,
@@ -56,6 +60,7 @@ const STORAGE_KEYS = {
   CURRENT_PLAN: '@chefmenu:current_plan',
   CHECKED_ITEMS: '@chefmenu:checked_items',
   PANTRY_OVERRIDES: '@chefmenu:pantry_overrides',
+  DEVICE_ID: '@chefmenu:device_id',
 } as const;
 
 export class ApiError extends Error {
@@ -355,7 +360,51 @@ export const api = {
       headers: adminHeaders(adminKey),
       body: JSON.stringify(body),
     }),
+
+  verifyAppAccess: (
+    body: AppAccessVerifyRequest
+  ): Promise<AppAccessVerifyResponse> =>
+    fetchJson<AppAccessVerifyResponse>('/api/v1/app-access/verify', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getAppAccessConfig: (adminKey?: string): Promise<AppAccessAdminConfig> =>
+    fetchJson<AppAccessAdminConfig>('/api/v1/app-access/config', {
+      headers: adminHeaders(adminKey),
+    }),
+
+  updateAppAccessConfig: (
+    body: AppAccessAdminUpdate,
+    adminKey?: string
+  ): Promise<AppAccessAdminConfig> =>
+    fetchJson<AppAccessAdminConfig>('/api/v1/app-access/config', {
+      method: 'PUT',
+      headers: adminHeaders(adminKey),
+      body: JSON.stringify(body),
+    }),
 };
+
+export async function getOrCreateDeviceId(): Promise<string> {
+  try {
+    const existing = await AsyncStorage.getItem(STORAGE_KEYS.DEVICE_ID);
+    if (existing && existing.trim()) {
+      return existing.trim().toUpperCase();
+    }
+  } catch {
+    // Ignore
+  }
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const seg = (len: number) =>
+    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  const created = `CM-${seg(4)}-${seg(4)}`;
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.DEVICE_ID, created);
+  } catch {
+    // Ignore
+  }
+  return created;
+}
 
 // Local AsyncStorage persistence helpers
 export async function saveCurrentPlan(plan: PlanResponse | null): Promise<void> {

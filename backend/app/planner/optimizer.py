@@ -1,6 +1,7 @@
 """Deterministic diet planner, budget optimizer, and plan persistence for ChefMenu Ireland."""
 from __future__ import annotations
 
+import hmac
 import json
 import math
 import os
@@ -784,6 +785,115 @@ class PlanStore:
                     )
                 conn.commit()
         return self.get_llm_settings()
+
+    @staticmethod
+    def _access_blob_path() -> str:
+        return "chefmenu/app_access.json"
+
+    def get_app_access_config(self) -> dict[str, Any]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT key, value FROM planner_settings WHERE key IN ('play_store_only', 'allowed_device_ids', 'unlock_passcode')"
+            ).fetchall()
+        data = dict(rows)
+        local_cfg = {
+            "play_store_only": data.get("play_store_only", "1") != "0",
+            "allowed_device_ids": json.loads(data["allowed_device_ids"])
+            if "allowed_device_ids" in data
+            else [],
+            "unlock_passcode": data.get("unlock_passcode") or None,
+        }
+        if self.blob_store.enabled:
+            remote = self.blob_store.get_json(self._access_blob_path())
+            if isinstance(remote, dict) and "play_store_only" in remote:
+                merged = {
+                    "play_store_only": bool(remote.get("play_store_only", True)),
+                    "allowed_device_ids": list(
+                        dict.fromkeys(str(x) for x in (remote.get("allowed_device_ids") or []))
+                    ),
+                    "unlock_passcode": remote.get("unlock_passcode") or None,
+                }
+                self._save_app_access_local(merged)
+                return merged
+        return local_cfg
+
+    def _save_app_access_local(self, cfg: dict[str, Any]) -> None:
+        pairs = {
+            "play_store_only": "1" if cfg["play_store_only"] else "0",
+            "allowed_device_ids": json.dumps(cfg["allowed_device_ids"]),
+            "unlock_passcode": cfg["unlock_passcode"] or "",
+        }
+        with self._connect() as conn:
+            for k, v in pairs.items():
+                conn.execute(
+                    """
+                    INSERT INTO planner_settings (key, value)
+                    VALUES (?, ?)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                    """,
+                    (k, v),
+                )
+            conn.commit()
+
+    def update_app_access_config(
+        self,
+        play_store_only: bool | None = None,
+        add_device_id: str | None = None,
+        remove_device_id: str | None = None,
+        unlock_passcode: str | None = None,
+    ) -> dict[str, Any]:
+        cfg = self.get_app_access_config()
+        if play_store_only is not None:
+            cfg["play_store_only"] = bool(play_store_only)
+        devices: list[str] = list(cfg.get("allowed_device_ids") or [])
+        if add_device_id is not None:
+            clean_add = add_device_id.strip().upper()
+            if clean_add and clean_add not in devices:
+                devices.append(clean_add)
+        if remove_device_id is not None:
+            clean_rem = remove_device_id.strip().upper()
+            devices = [d for d in devices if d != clean_rem]
+        cfg["allowed_device_ids"] = devices
+        if unlock_passcode is not None:
+            cfg["unlock_passcode"] = unlock_passcode.strip() or None
+
+        self._save_app_access_local(cfg)
+        if self.blob_store.enabled:
+            self.blob_store.put_json(self._access_blob_path(), cfg)
+        return cfg
+
+    def verify_app_access(
+        self,
+        device_id: str,
+        installer_package: str | None = None,
+        platform: str = "android",
+        passcode: str | None = None,
+    ) -> dict[str, Any]:
+        cfg = self.get_app_access_config()
+        play_store_only = bool(cfg.get("play_store_only", True))
+        if platform == "web":
+            return {"allowed": True, "reason": "web", "play_store_only": play_store_only}
+        if installer_package == "com.android.vending":
+            return {"allowed": True, "reason": "google_play", "play_store_only": play_store_only}
+        if not play_store_only:
+            return {"allowed": True, "reason": "gate_disabled", "play_store_only": False}
+
+        clean_device = device_id.strip().upper()
+        if clean_device and clean_device in (cfg.get("allowed_device_ids") or []):
+            return {"allowed": True, "reason": "device_authorized", "play_store_only": True}
+
+        candidate = (passcode or "").strip()
+        configured_pass = (cfg.get("unlock_passcode") or "").strip()
+        admin_secret = os.environ.get("ADMIN_SECRET", "").strip()
+        if candidate and (
+            (configured_pass and hmac.compare_digest(candidate, configured_pass))
+            or (admin_secret and hmac.compare_digest(candidate, admin_secret))
+        ):
+            if clean_device:
+                self.update_app_access_config(add_device_id=clean_device)
+            return {"allowed": True, "reason": "passcode_authorized", "play_store_only": True}
+
+        return {"allowed": False, "reason": "play_store_required", "play_store_only": True}
 
 
 class DietPlannerService:

@@ -304,4 +304,30 @@ export interface HealthResponse {
   last_price_refresh?: string | null;
 }
 
+export interface AppAccessVerifyRequest {
+  device_id: string;
+  installer_package?: string | null;
+  platform?: string;
+  passcode?: string | null;
+}
+
+export interface AppAccessVerifyResponse {
+  allowed: boolean;
+  reason: string;
+  play_store_only: boolean;
+}
+
+export interface AppAccessAdminConfig {
+  play_store_only: boolean;
+  allowed_device_ids: string[];
+  unlock_passcode?: string | null;
+}
+
+export interface AppAccessAdminUpdate {
+  play_store_only?: boolean;
+  add_device_id?: string;
+  remove_device_id?: string;
+  unlock_passcode?: string;
+}
+
 export type AppTab = 'plan' | 'comparator' | 'shopping' | 'prices';

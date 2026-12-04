@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  NativeModules,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,6 +15,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppTab, PlanResponse } from './src/types/api';
 import {
   api,
+  getOrCreateDeviceId,
   loadApiBaseUrl,
   loadCheckedItems,
   loadCurrentPlan,
@@ -27,6 +29,7 @@ import { AppLogo } from './src/components/AppLogo';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { LanguageProvider, useLanguage } from './src/i18n';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { PlayStoreGateScreen } from './src/screens/PlayStoreGateScreen';
 import { MealPlanScreen } from './src/screens/MealPlanScreen';
 import { ComparatorScreen } from './src/screens/ComparatorScreen';
 import { ShoppingListScreen } from './src/screens/ShoppingListScreen';
@@ -123,16 +126,71 @@ function AppInner() {
   const isWideWeb = Platform.OS === 'web' && width > MAX_SHELL_WIDTH + 32;
 
   const [booting, setBooting] = useState(true);
+  const [accessBlocked, setAccessBlocked] = useState(false);
+  const [accessChecking, setAccessChecking] = useState(false);
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const [deviceId, setDeviceId] = useState('');
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('plan');
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [pantryOverrideIds, setPantryOverrideIds] = useState<string[]>([]);
 
+  const verifyAndroidAccess = async (passcode?: string): Promise<boolean> => {
+    if (Platform.OS !== 'android' || __DEV__) {
+      setAccessBlocked(false);
+      return true;
+    }
+    setAccessChecking(true);
+    setAccessError(null);
+    try {
+      const installer: string | null =
+        (await NativeModules.InstallSourceModule?.getInstallerPackageName?.()) ?? null;
+      if (installer === 'com.android.vending') {
+        setAccessBlocked(false);
+        return true;
+      }
+      const id = await getOrCreateDeviceId();
+      setDeviceId(id);
+      const res = await api.verifyAppAccess({
+        device_id: id,
+        installer_package: installer,
+        platform: 'android',
+        passcode: passcode ?? null,
+      });
+      if (res.allowed) {
+        setAccessBlocked(false);
+        return true;
+      }
+      setAccessBlocked(true);
+      if (passcode) {
+        setAccessError(
+          tx(
+            'Código de permiso no válido o dispositivo aún no autorizado.',
+            'Invalid access code or device not yet authorized.'
+          )
+        );
+      }
+      return false;
+    } catch {
+      setAccessBlocked(true);
+      setAccessError(
+        tx(
+          'Conéctate a internet para verificar el permiso de acceso.',
+          'Connect to the internet to verify your access permission.'
+        )
+      );
+      return false;
+    } finally {
+      setAccessChecking(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     (async () => {
       await loadApiBaseUrl();
+      await verifyAndroidAccess();
       const { planId: sharedPlanId, tab: requestedTab } = parseWebParams();
 
       let loadedPlan: PlanResponse | null = null;
@@ -291,6 +349,17 @@ function AppInner() {
           </View>
           <ActivityIndicator size="small" color={colors.primary} />
         </View>
+      );
+    }
+
+    if (accessBlocked) {
+      return (
+        <PlayStoreGateScreen
+          deviceId={deviceId}
+          checking={accessChecking}
+          errorMessage={accessError}
+          onRetryVerify={verifyAndroidAccess}
+        />
       );
     }
 

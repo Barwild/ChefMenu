@@ -6,12 +6,22 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.routes import get_ingredient_substitutes, substitute_plan_ingredient
+from app.api.routes import (
+    get_ingredient_substitutes,
+    substitute_plan_ingredient,
+    update_app_access_config,
+    verify_app_access,
+)
 from app.catalog_ids import INGREDIENTS_BY_ID
 from app.planner.optimizer import DietPlannerService, PlanStore
 from app.prices.cache import PriceCache
 from app.prices.service import PriceService
-from app.schemas import PlanRequest, SubstituteIngredientRequest
+from app.schemas import (
+    AppAccessAdminUpdate,
+    AppAccessVerifyRequest,
+    PlanRequest,
+    SubstituteIngredientRequest,
+)
 from main import app
 
 
@@ -155,4 +165,54 @@ def test_daily_kcal_target_adapts_recipes_within_diet(isolated_services):
                 for ing in meal.ingredients:
                     meta = INGREDIENTS_BY_ID[ing.ingredient_id]
                     assert "vegetariana" not in meta.diet_exclusions
+
+
+def test_app_access_google_play_gate_and_admin_permissions(isolated_services):
+    # 1. Google Play Store install is always allowed
+    gp = verify_app_access(
+        AppAccessVerifyRequest(
+            device_id="CM-1111-2222",
+            installer_package="com.android.vending",
+            platform="android",
+        )
+    )
+    assert gp.allowed is True
+    assert gp.reason == "google_play"
+
+    # 2. Sideloaded APK is blocked by default
+    sideload = verify_app_access(
+        AppAccessVerifyRequest(
+            device_id="CM-AAAA-BBBB",
+            installer_package="com.google.android.packageinstaller",
+            platform="android",
+        )
+    )
+    assert sideload.allowed is False
+    assert sideload.reason == "play_store_required"
+
+    # 3. Admin grants permission by device_id
+    update_app_access_config(AppAccessAdminUpdate(add_device_id="CM-AAAA-BBBB"))
+    granted = verify_app_access(
+        AppAccessVerifyRequest(
+            device_id="CM-AAAA-BBBB",
+            installer_package=None,
+            platform="android",
+        )
+    )
+    assert granted.allowed is True
+    assert granted.reason == "device_authorized"
+
+    # 4. Admin sets unlock passcode for new devices
+    update_app_access_config(AppAccessAdminUpdate(unlock_passcode="SECRET123"))
+    by_code = verify_app_access(
+        AppAccessVerifyRequest(
+            device_id="CM-CCCC-DDDD",
+            installer_package=None,
+            platform="android",
+            passcode="SECRET123",
+        )
+    )
+    assert by_code.allowed is True
+    assert by_code.reason == "passcode_authorized"
+
 

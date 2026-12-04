@@ -295,3 +295,29 @@ class HealthResponse(BaseModel):
     price_source_mode: str
     ai_enhancer_enabled: bool
     last_price_refresh: Optional[str] = None
+
+
+class AppAccessVerifyRequest(BaseModel):
+    device_id: str
+    installer_package: Optional[str] = None
+    platform: str = "android"
+    passcode: Optional[str] = None
+
+
+class AppAccessVerifyResponse(BaseModel):
+    allowed: bool
+    reason: str
+    play_store_only: bool = True
+
+
+class AppAccessAdminConfig(BaseModel):
+    play_store_only: bool = True
+    allowed_device_ids: list[str] = Field(default_factory=list)
+    unlock_passcode: Optional[str] = None
+
+
+class AppAccessAdminUpdate(BaseModel):
+    play_store_only: Optional[bool] = None
+    add_device_id: Optional[str] = None
+    remove_device_id: Optional[str] = None
+    unlock_passcode: Optional[str] = None
