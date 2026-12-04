@@ -25,6 +25,8 @@ from app.planner.recipes import (
 )
 from app.planner.shopping import (
     ALL_STORE_IDS,
+    _convert_amount,
+    build_shopping_list,
     build_store_comparison,
     compute_meal_ingredients_cost_eur,
     compute_recipe_cost_eur,
@@ -316,17 +318,24 @@ def _fast_basket_total(
     effective_servings: float,
     store_prices: dict[str, StoreProductPrice],
     pantry_ids: set[str],
+    request: PlanRequest | None = None,
 ) -> tuple[float, dict[str, float]]:
     """Fast pack-rounded basket total (excluding pantry) for local search optimization."""
     totals: dict[str, float] = {}
     for day_recipes in grid:
+        day_servings = (
+            request.people * _day_calorie_multiplier(day_recipes, request)
+            if request is not None and getattr(request, "daily_kcal_target", None) is not None
+            else effective_servings
+        )
         for recipe in day_recipes:
             for ing in recipe.ingredients:
                 if ing.ingredient_id in pantry_ids:
                     continue
-                totals[ing.ingredient_id] = totals.get(ing.ingredient_id, 0.0) + (
-                    ing.amount * effective_servings
-                )
+                price = store_prices.get(ing.ingredient_id)
+                pack_unit = price.pack_unit if price is not None else ing.unit
+                amt = _convert_amount(ing.amount * day_servings, ing.unit, pack_unit, ing.ingredient_id)
+                totals[ing.ingredient_id] = totals.get(ing.ingredient_id, 0.0) + amt
 
     basket_total = 0.0
     for ing_id, needed in totals.items():
@@ -475,12 +484,17 @@ def _generate_tips(
                 f"Si cambias tu lista a {cheapest_comp.store_name} ahorrarías {sym}{diff:.2f} adicionales."
             )
 
-    if estimated_total_eur <= request.budget_eur:
+    if estimated_total_eur <= request.budget_eur + 1e-6:
         margin = round(request.budget_eur - estimated_total_eur, 2)
         if margin >= 1.0:
             tips.append(
                 f"Menú dentro de presupuesto con {sym}{margin:.2f} de margen sobre tu límite de {sym}{request.budget_eur:.2f}."
             )
+    elif estimated_total_eur <= (request.budget_eur * 1.02) + 1e-6:
+        diff = round(estimated_total_eur - request.budget_eur, 2)
+        tips.append(
+            f"Menú ajustado dentro del margen del 2% sobre tu presupuesto (+{sym}{diff:.2f})."
+        )
     else:
         over = round(estimated_total_eur - request.budget_eur, 2)
         tips.append(
@@ -958,7 +972,7 @@ class DietPlannerService:
         weeks = max(1.0, period_days / 7.0)
         weekly_equiv = round(estimated_total / weeks, 2)
         cost_per_person_day = round(estimated_total / max(1, period_days * request.people), 2)
-        within_budget = estimated_total <= request.budget_eur + 1e-6
+        within_budget = estimated_total <= (request.budget_eur * 1.02) + 1e-6
         utilization_pct = round((estimated_total / request.budget_eur) * 100.0, 1)
 
         reused_items = [
@@ -1182,12 +1196,21 @@ class DietPlannerService:
 
             grid.append(day_selected)
 
+        budget_cap = round(request.budget_eur * 1.02, 2)
+
         # Pack-aware local search refinement if real basket exceeds budget
-        current_total, _ = _fast_basket_total(grid, effective_servings, store_prices, pantry_ids)
-        if current_total > request.budget_eur + 1e-6:
-            max_iters = 28 if period_days == 7 else 36
+        current_total, _ = _fast_basket_total(
+            grid, effective_servings, store_prices, pantry_ids, request=request
+        )
+        for allow_adjacent_repeat, max_iters, cand_limit in (
+            (False, 32 if period_days <= 7 else 40, 12),
+            (True, 32 if period_days <= 7 else 40, 24),
+        ):
+            target_threshold = request.budget_eur if not allow_adjacent_repeat else budget_cap
+            if current_total <= target_threshold + 1e-6:
+                continue
             for _ in range(max_iters):
-                if current_total <= request.budget_eur + 1e-6:
+                if current_total <= target_threshold + 1e-6:
                     break
                 best_swap: tuple[int, int, RecipeDef, float] | None = None
                 best_new_total = current_total
@@ -1200,8 +1223,7 @@ class DietPlannerService:
                 ]
                 slot_positions.sort(key=lambda t: (-t[2], t[0], t[1]))
 
-                # Check top 12 highest-cost positions per pass
-                for d_idx, s_idx, _ in slot_positions[:12]:
+                for d_idx, s_idx, _ in slot_positions[:24]:
                     slot = slots[s_idx]
                     cands = candidates_by_slot[slot]
                     if len(cands) <= 1:
@@ -1210,15 +1232,22 @@ class DietPlannerService:
                     prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
                     next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
 
-                    # Test cheapest 6 alternatives for this slot
-                    cheaper_cands = sorted(cands, key=lambda r: (recipe_cost[r.recipe_id], r.recipe_id))[:6]
+                    cheaper_cands = sorted(
+                        cands, key=lambda r: (recipe_cost[r.recipe_id], r.recipe_id)
+                    )[:cand_limit]
                     for cand in cheaper_cands:
                         if cand.recipe_id == orig.recipe_id:
                             continue
-                        if len(cands) > 2 and cand.recipe_id in (prev_rid, next_rid):
+                        if (
+                            not allow_adjacent_repeat
+                            and len(cands) > 2
+                            and cand.recipe_id in (prev_rid, next_rid)
+                        ):
                             continue
                         grid[d_idx][s_idx] = cand
-                        cand_total, _ = _fast_basket_total(grid, effective_servings, store_prices, pantry_ids)
+                        cand_total, _ = _fast_basket_total(
+                            grid, effective_servings, store_prices, pantry_ids, request=request
+                        )
                         if cand_total < best_new_total - 0.01:
                             best_new_total = cand_total
                             best_swap = (d_idx, s_idx, cand, cand_total)
@@ -1237,6 +1266,103 @@ class DietPlannerService:
             portion_multiplier=portion_mult,
             request=request,
         )
+
+        # Stage 3: if still above 2% budget margin, substitute pricey ingredients
+        # with cheaper culinary-similar alternatives, then trim pack-crossing portions.
+        slist = build_shopping_list(
+            days=days,
+            store_id=working_store,
+            price_service=self.price_service,
+            pantry_items=request.pantry_items,
+        )
+        if slist.total_eur > budget_cap + 1e-6:
+            for _ in range(6):
+                if slist.total_eur <= budget_cap + 1e-6:
+                    break
+                costly_items = sorted(
+                    (
+                        item
+                        for aisle in slist.aisles
+                        for item in aisle.items
+                        if not item.in_pantry
+                    ),
+                    key=lambda i: -i.line_total_eur,
+                )
+                improved = False
+                for item in costly_items[:8]:
+                    subs = get_safe_substitutes(
+                        ingredient_id=item.ingredient_id,
+                        active_diets=active_diets,
+                        excluded_allergens=excluded_allergens,
+                        excluded_ing_ids=excluded_ing_ids,
+                    )
+                    for sub in subs:
+                        cand_days = substitute_ingredient_in_days(
+                            days=days,
+                            from_id=item.ingredient_id,
+                            to_id=sub.ingredient_id,
+                            store_prices=store_prices,
+                        )
+                        cand_slist = build_shopping_list(
+                            days=cand_days,
+                            store_id=working_store,
+                            price_service=self.price_service,
+                            pantry_items=request.pantry_items,
+                        )
+                        if cand_slist.total_eur < slist.total_eur - 0.05:
+                            days = cand_days
+                            slist = cand_slist
+                            improved = True
+                            break
+                    if improved:
+                        break
+                if not improved:
+                    break
+
+        if slist.total_eur > budget_cap + 1e-6:
+            trim_ratio = max(0.75, min(0.98, (budget_cap / slist.total_eur) * 0.99))
+            trimmed_days: list[PlannedDay] = []
+            for d in days:
+                new_meals: list[PlannedMeal] = []
+                for m in d.meals:
+                    new_ings: list[MealIngredient] = []
+                    for ing in m.ingredients:
+                        if ing.unit == "ud":
+                            amt = max(0.5, round(ing.amount * trim_ratio * 4) / 4.0)
+                        else:
+                            amt = max(1.0, round(ing.amount * trim_ratio, 2))
+                        new_ings.append(
+                            ing.model_copy(
+                                update={
+                                    "amount": amt,
+                                    "display_measure": format_meal_measure(amt, ing.unit),
+                                }
+                            )
+                        )
+                    new_meals.append(
+                        m.model_copy(
+                            update={
+                                "ingredients": new_ings,
+                                "kcal_per_serving": round(m.kcal_per_serving * trim_ratio),
+                                "protein_g": round(m.protein_g * trim_ratio),
+                                "carbs_g": round(m.carbs_g * trim_ratio),
+                                "fat_g": round(m.fat_g * trim_ratio),
+                                "estimated_cost_eur": compute_meal_ingredients_cost_eur(
+                                    new_ings, store_prices
+                                ),
+                            }
+                        )
+                    )
+                trimmed_days.append(
+                    d.model_copy(
+                        update={
+                            "meals": new_meals,
+                            "total_cost_eur": round(sum(m.estimated_cost_eur for m in new_meals), 2),
+                            "kcal_per_person": sum(m.kcal_per_serving for m in new_meals),
+                        }
+                    )
+                )
+            days = trimmed_days
         plan_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
         plan = self._assemble_plan_response(

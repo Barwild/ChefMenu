@@ -216,3 +216,22 @@ def test_app_access_google_play_gate_and_admin_permissions(isolated_services):
     assert by_code.reason == "passcode_authorized"
 
 
+def test_tight_budget_converges_within_two_percent_margin(isolated_services):
+    _, planner = isolated_services
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=2,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            budget_eur=45.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=False,
+        )
+    )
+    assert plan.estimated_total_eur <= 45.0 * 1.02 + 1e-6
+    assert plan.within_budget is True
+
+
+
