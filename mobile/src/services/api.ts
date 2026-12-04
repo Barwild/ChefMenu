@@ -14,6 +14,8 @@ import {
   StoreId,
   StoreInfo,
   StoreProductPrice,
+  SubstituteIngredientRequest,
+  SubstituteOption,
   SwapMealRequest,
   SwitchStoreRequest,
   UpdateSettingsRequest,
@@ -317,6 +319,28 @@ export const api = {
       `/api/v1/plans/${encodeURIComponent(planId)}/new-week`,
       { method: 'POST' },
       30000
+    ),
+
+  getIngredientSubstitutes: (
+    planId: string,
+    ingredientId: string
+  ): Promise<SubstituteOption[]> =>
+    fetchJson<SubstituteOption[]>(
+      `/api/v1/plans/${encodeURIComponent(planId)}/substitutes?ingredient_id=${encodeURIComponent(
+        ingredientId
+      )}`
+    ),
+
+  substituteIngredient: (
+    planId: string,
+    body: SubstituteIngredientRequest
+  ): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(
+      `/api/v1/plans/${encodeURIComponent(planId)}/substitute-ingredient`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
     ),
 
   getSettings: (): Promise<RuntimeSettings> =>

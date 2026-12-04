@@ -16,6 +16,8 @@ export type DietType =
 
 export type BudgetPeriod = 'days' | 'weekly' | 'monthly';
 
+export type PortionSize = 'poco' | 'normal' | 'mucho';
+
 export type NutritionGoal =
   | 'ahorro'
   | 'equilibrada'
@@ -207,6 +209,7 @@ export interface PlanRequest {
   diet_type: DietType;
   diet_types?: DietType[];
   diet_options?: string[];
+  portion_size?: PortionSize;
   goal: NutritionGoal;
   goals?: NutritionGoal[];
   disliked_ingredients: string[];
@@ -255,6 +258,18 @@ export interface SwitchStoreRequest {
 export interface SwapMealRequest {
   day_number: number;
   slot: MealSlot;
+}
+
+export interface SubstituteOption {
+  ingredient_id: string;
+  name: string;
+  aisle_name: string;
+  default_unit: UnitType;
+}
+
+export interface SubstituteIngredientRequest {
+  from_ingredient_id: string;
+  to_ingredient_id: string;
 }
 
 export interface ChecklistState {

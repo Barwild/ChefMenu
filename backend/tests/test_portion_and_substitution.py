@@ -1,0 +1,126 @@
+"""Tests for portion_size scaling and ingredient substitution across list, recipes, and titles."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.routes import get_ingredient_substitutes, substitute_plan_ingredient
+from app.planner.optimizer import DietPlannerService, PlanStore
+from app.prices.cache import PriceCache
+from app.prices.service import PriceService
+from app.schemas import PlanRequest, SubstituteIngredientRequest
+from main import app
+
+
+@pytest.fixture()
+def isolated_services(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    price_cache = PriceCache(db_path=tmp_path / "prices_test.db")
+    price_service = PriceService(cache=price_cache)
+    price_service.configure_external_provider(live_scraping_enabled=False)
+
+    plan_store = PlanStore(db_path=tmp_path / "plans_test.db")
+    planner_service = DietPlannerService(price_service=price_service, store=plan_store)
+
+    monkeypatch.setattr("app.api.routes.get_price_service", lambda: price_service)
+    monkeypatch.setattr("app.api.routes.get_planner_service", lambda _ps: planner_service)
+    return price_service, planner_service
+
+
+@pytest.fixture()
+def client(isolated_services):
+    return TestClient(app)
+
+
+def test_portion_size_scales_calories_and_quantities(isolated_services):
+    _, planner = isolated_services
+    base_req = PlanRequest(
+        country="IE",
+        people=2,
+        diet_type="mediterranea",
+        goal="equilibrada",
+        budget_eur=140.0,
+        budget_period="days",
+        custom_days=3,
+        meals_per_day=3,
+        include_snacks=False,
+    )
+    plan_poco = planner.generate_plan(base_req.model_copy(update={"portion_size": "poco"}))
+    plan_normal = planner.generate_plan(base_req.model_copy(update={"portion_size": "normal"}))
+    plan_mucho = planner.generate_plan(base_req.model_copy(update={"portion_size": "mucho"}))
+
+    assert plan_poco.nutrition_summary.avg_kcal_per_person_day < plan_normal.nutrition_summary.avg_kcal_per_person_day
+    assert plan_normal.nutrition_summary.avg_kcal_per_person_day < plan_mucho.nutrition_summary.avg_kcal_per_person_day
+    assert any("ligeras" in t.lower() for t in plan_poco.tips)
+    assert any("abundantes" in t.lower() for t in plan_mucho.tips)
+
+
+def test_ingredient_substitution_updates_list_recipes_and_titles(isolated_services):
+    _, planner = isolated_services
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=2,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            budget_eur=90.0,
+            budget_period="days",
+            custom_days=3,
+            meals_per_day=3,
+            include_snacks=False,
+            allergies=["cacahuete"],
+        )
+    )
+    plan_id = plan.plan_id
+
+    # Pick a non-pantry ingredient present in the shopping list
+    target_item = next(
+        item
+        for aisle in plan.shopping_list.aisles
+        for item in aisle.items
+        if not item.in_pantry
+    )
+    from_id = target_item.ingredient_id
+
+    subs = get_ingredient_substitutes(plan_id=plan_id, ingredient_id=from_id)
+    assert len(subs) >= 1
+    assert all(s.ingredient_id != "crema_cacahuete" for s in subs)
+
+    chosen_sub = subs[0]
+    to_id = chosen_sub.ingredient_id
+
+    updated = substitute_plan_ingredient(
+        plan_id=plan_id,
+        payload=SubstituteIngredientRequest(
+            from_ingredient_id=from_id,
+            to_ingredient_id=to_id,
+        ),
+    )
+
+    # Old ingredient must no longer be in the shopping list, new one must be present
+    all_list_ids = {
+        item.ingredient_id
+        for aisle in updated.shopping_list.aisles
+        for item in aisle.items
+    }
+    assert from_id not in all_list_ids
+    assert to_id in all_list_ids
+
+    # Affected meals must no longer contain `from_id`, must contain `to_id`,
+    # and their titles must have changed.
+    orig_meals_with_from = [
+        (d.day_number, m.slot, m.title)
+        for d in plan.days
+        for m in d.meals
+        if any(i.ingredient_id == from_id for i in m.ingredients)
+    ]
+    assert len(orig_meals_with_from) >= 1
+
+    for day_num, slot, old_title in orig_meals_with_from:
+        updated_day = next(d for d in updated.days if d.day_number == day_num)
+        updated_meal = next(m for m in updated_day.meals if m.slot == slot)
+        ing_ids = {i.ingredient_id for i in updated_meal.ingredients}
+        assert from_id not in ing_ids
+        assert to_id in ing_ids
+        assert updated_meal.title != old_title

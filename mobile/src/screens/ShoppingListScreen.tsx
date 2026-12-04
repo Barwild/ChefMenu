@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { PlanResponse, ShoppingItem } from '../types/api';
+import { PlanResponse, ShoppingItem, SubstituteOption } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
 import { getCountryByCode } from '../constants/onboardingData';
 import {
@@ -83,6 +83,10 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   const [refreshing, setRefreshing] = useState(false);
   const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [subTargetItem, setSubTargetItem] = useState<ShoppingItem | null>(null);
+  const [subOptions, setSubOptions] = useState<SubstituteOption[]>([]);
+  const [subLoading, setSubLoading] = useState(false);
+  const [subApplying, setSubApplying] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -158,6 +162,55 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
     setTimeout(() => {
       setStatusMessage((prev) => (prev === msg ? null : prev));
     }, 3500);
+  };
+
+  const handleOpenSubstitute = async (item: ShoppingItem) => {
+    setSubTargetItem(item);
+    setSubOptions([]);
+    setSubLoading(true);
+    setError(null);
+    try {
+      const options = await api.getIngredientSubstitutes(
+        plan.plan_id,
+        item.ingredient_id
+      );
+      setSubOptions(options);
+    } catch (err: unknown) {
+      setSubTargetItem(null);
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudieron cargar los sustitutos disponibles.'
+      );
+    } finally {
+      setSubLoading(false);
+    }
+  };
+
+  const handleApplySubstitute = async (option: SubstituteOption) => {
+    if (!subTargetItem || subApplying) return;
+    const fromItem = subTargetItem;
+    setSubApplying(true);
+    setError(null);
+    try {
+      const updated = await api.substituteIngredient(plan.plan_id, {
+        from_ingredient_id: fromItem.ingredient_id,
+        to_ingredient_id: option.ingredient_id,
+      });
+      onPlanUpdated(updated);
+      setSubTargetItem(null);
+      showSuccess(
+        `Sustituido "${fromItem.name}" por "${option.name}" en tu lista, recetas y platos.`
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo aplicar la sustitución.'
+      );
+    } finally {
+      setSubApplying(false);
+    }
   };
 
   const buildPlainTextList = (onlyPending = false): string => {
@@ -743,40 +796,58 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                             </Text>
                           ) : null}
 
-                          {/* Bottom row: Freshness & M3 Tonal "Ya lo tengo" Chip */}
+                          {/* Bottom row: Freshness, Substitute & "Ya lo tengo" Chip */}
                           <View style={styles.itemFooterRow}>
                             <FreshnessBadge source={item.price_source} />
 
-                            <Pressable
-                              onPress={() => onTogglePantry(item.ingredient_id)}
-                              disabled={item.in_pantry}
-                              style={[
-                                styles.pantryChip,
-                                inPantry && styles.pantryChipActive,
-                              ]}
-                            >
-                              <Ionicons
-                                name={inPantry ? 'checkmark' : 'home-outline'}
-                                size={13}
-                                color={
-                                  inPantry
-                                    ? colors.onPrimaryContainer
-                                    : colors.onSecondaryContainer
-                                }
-                              />
-                              <Text
+                            <View style={styles.footerActionsRow}>
+                              <Pressable
+                                onPress={() => handleOpenSubstitute(item)}
+                                style={({ pressed }) => [
+                                  styles.subChip,
+                                  pressed && { opacity: 0.8 },
+                                ]}
+                                accessibilityLabel={`Sustituir ${item.name}`}
+                              >
+                                <Ionicons
+                                  name="swap-horizontal-outline"
+                                  size={13}
+                                  color={colors.onTertiaryContainer}
+                                />
+                                <Text style={styles.subChipText}>Sustituir</Text>
+                              </Pressable>
+
+                              <Pressable
+                                onPress={() => onTogglePantry(item.ingredient_id)}
+                                disabled={item.in_pantry}
                                 style={[
-                                  styles.pantryChipText,
-                                  inPantry && styles.pantryChipTextActive,
+                                  styles.pantryChip,
+                                  inPantry && styles.pantryChipActive,
                                 ]}
                               >
-                                {item.in_pantry
-                                  ? 'En despensa inicial'
-                                  : inPantry
-                                  ? 'Ya lo tengo'
-                                  : 'Ya lo tengo'}
-                              </Text>
-                            </Pressable>
+                                <Ionicons
+                                  name={inPantry ? 'checkmark' : 'home-outline'}
+                                  size={13}
+                                  color={
+                                    inPantry
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSecondaryContainer
+                                  }
+                                />
+                                <Text
+                                  style={[
+                                    styles.pantryChipText,
+                                    inPantry && styles.pantryChipTextActive,
+                                  ]}
+                                >
+                                  {item.in_pantry
+                                    ? 'En despensa inicial'
+                                    : inPantry
+                                    ? 'Ya lo tengo'
+                                    : 'Ya lo tengo'}
+                                </Text>
+                              </Pressable>
+                            </View>
                           </View>
                         </View>
                       </View>
@@ -970,6 +1041,120 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.outline} />
               </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Ingredient Substitution Bottom Sheet */}
+      <Modal
+        visible={Boolean(subTargetItem)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => !subApplying && setSubTargetItem(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => !subApplying && setSubTargetItem(null)}
+            accessibilityLabel="Cerrar fondo"
+          />
+          <View style={[styles.exportSheet, { maxHeight: sheetMaxHeight }]}>
+            <View style={styles.dragHandleWrap}>
+              <View style={styles.dragHandle} />
+            </View>
+
+            <View style={styles.exportHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.exportTitle}>
+                  Sustituir {subTargetItem?.name ?? ''}
+                </Text>
+                <Text style={styles.exportSub}>
+                  Elige un ingrediente parecido para no cambiar la esencia de la receta. Se
+                  actualizará el plato y su nombre.
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => !subApplying && setSubTargetItem(null)}
+                style={styles.closeBtn}
+                accessibilityLabel="Cerrar sustitución"
+              >
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+
+            {subTargetItem && subTargetItem.used_in_meals.length > 0 ? (
+              <Text style={styles.subMealHint} numberOfLines={2}>
+                Afecta a: {subTargetItem.used_in_meals.join(' · ')}
+              </Text>
+            ) : null}
+
+            <ScrollView
+              style={[styles.exportScroll, { maxHeight: scrollMaxHeight }]}
+              contentContainerStyle={styles.exportActions}
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={true}
+            >
+              {subLoading ? (
+                <View style={styles.subEmptyWrap}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.exportOptionSub}>
+                    Buscando alternativas compatibles con tu dieta...
+                  </Text>
+                </View>
+              ) : subOptions.length === 0 ? (
+                <View style={styles.subEmptyWrap}>
+                  <Ionicons
+                    name="alert-circle-outline"
+                    size={26}
+                    color={colors.onSurfaceVariant}
+                  />
+                  <Text style={styles.exportOptionSub}>
+                    No hay sustitutos compatibles con tus filtros actuales.
+                  </Text>
+                </View>
+              ) : (
+                subOptions.map((opt) => (
+                  <Pressable
+                    key={opt.ingredient_id}
+                    onPress={() => handleApplySubstitute(opt)}
+                    disabled={subApplying}
+                    style={({ pressed }) => [
+                      styles.exportOption,
+                      pressed && styles.exportOptionPressed,
+                      subApplying && { opacity: 0.65 },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.exportIcon,
+                        { backgroundColor: colors.tertiaryContainer },
+                      ]}
+                    >
+                      <Ionicons
+                        name="swap-horizontal"
+                        size={20}
+                        color={colors.onTertiaryContainer}
+                      />
+                    </View>
+                    <View style={styles.exportTextCol}>
+                      <Text style={styles.exportOptionTitle}>{opt.name}</Text>
+                      <Text style={styles.exportOptionSub}>
+                        {opt.aisle_name} · Se actualizará receta y nombre del plato
+                      </Text>
+                    </View>
+                    {subApplying ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <Ionicons
+                        name="chevron-forward"
+                        size={18}
+                        color={colors.outline}
+                      />
+                    )}
+                  </Pressable>
+                ))
+              )}
             </ScrollView>
           </View>
         </View>
@@ -1434,7 +1619,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     marginTop: 2,
+    gap: spacing.sm,
+  },
+  footerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  subChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    height: 30,
+    borderRadius: radius.sm,
+    backgroundColor: colors.tertiaryContainer,
+  },
+  subChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.onTertiaryContainer,
+  },
+  subMealHint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
+    marginTop: 2,
+  },
+  subEmptyWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xl,
     gap: spacing.sm,
   },
   pantryChip: {

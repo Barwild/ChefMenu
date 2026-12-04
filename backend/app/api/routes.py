@@ -24,6 +24,8 @@ from app.schemas import (
     StoreId,
     StoreInfo,
     StoreProductPrice,
+    SubstituteIngredientRequest,
+    SubstituteOption,
     SwapMealRequest,
     SwitchStoreRequest,
     UpdateSettingsRequest,
@@ -256,6 +258,37 @@ def generate_new_week(plan_id: str) -> PlanResponse:
     planner = _planner()
     try:
         return planner.generate_new_week(plan_id=plan_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/plans/{plan_id}/substitutes", response_model=list[SubstituteOption])
+def get_ingredient_substitutes(
+    plan_id: str,
+    ingredient_id: str = Query(..., description="Canonical ingredient ID to substitute"),
+) -> list[SubstituteOption]:
+    planner = _planner()
+    try:
+        return planner.get_ingredient_substitutes(plan_id=plan_id, ingredient_id=ingredient_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/plans/{plan_id}/substitute-ingredient", response_model=PlanResponse)
+def substitute_plan_ingredient(
+    plan_id: str, payload: SubstituteIngredientRequest
+) -> PlanResponse:
+    planner = _planner()
+    try:
+        return planner.substitute_ingredient(
+            plan_id=plan_id,
+            from_ingredient_id=payload.from_ingredient_id,
+            to_ingredient_id=payload.to_ingredient_id,
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

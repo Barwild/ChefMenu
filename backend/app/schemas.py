@@ -18,6 +18,7 @@ DietType = Literal[
     "sin_lactosa",
 ]
 BudgetPeriod = Literal["days", "weekly", "monthly"]
+PortionSize = Literal["poco", "normal", "mucho"]
 NutritionGoal = Literal["ahorro", "equilibrada", "perder_peso", "ganar_musculo"]
 MealSlot = Literal["desayuno", "comida", "cena", "snack"]
 PriceSource = Literal["live", "cached", "reference"]
@@ -201,6 +202,7 @@ class PlanRequest(BaseModel):
     diet_type: DietType = "mediterranea"
     diet_types: list[DietType] = Field(default_factory=list)
     diet_options: list[str] = Field(default_factory=list)
+    portion_size: PortionSize = "normal"
     goal: NutritionGoal = "equilibrada"
     goals: list[NutritionGoal] = Field(default_factory=list)
     disliked_ingredients: list[str] = Field(default_factory=list)
@@ -249,6 +251,18 @@ class SwitchStoreRequest(BaseModel):
 class SwapMealRequest(BaseModel):
     day_number: int = Field(ge=1, le=28)
     slot: MealSlot
+
+
+class SubstituteOption(BaseModel):
+    ingredient_id: str
+    name: str
+    aisle_name: str
+    default_unit: Literal["g", "ml", "ud"]
+
+
+class SubstituteIngredientRequest(BaseModel):
+    from_ingredient_id: str
+    to_ingredient_id: str
 
 
 class ChecklistState(BaseModel):

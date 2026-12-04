@@ -3,6 +3,7 @@ import {
   CountryInfo,
   DietType,
   NutritionGoal,
+  PortionSize,
   PreferredStoreId,
   StoreInfo,
 } from '../types/api';
@@ -83,6 +84,34 @@ export const DIET_EXTRA_OPTIONS: DietExtraOption[] = [
   { id: 'economico', label: 'Máximo ahorro', icon: 'wallet-outline' },
   { id: 'bajo_carbohidratos', label: 'Bajo en carbohidratos', icon: 'flame-outline' },
   { id: 'batch_cooking', label: 'Ideal para táper', icon: 'cube-outline' },
+];
+
+export interface PortionOption {
+  id: PortionSize;
+  label: string;
+  subtitle: string;
+  icon: string;
+}
+
+export const PORTION_OPTIONS: PortionOption[] = [
+  {
+    id: 'poco',
+    label: 'Como poco',
+    subtitle: 'Raciones ligeras (-22% cantidad)',
+    icon: 'cafe-outline',
+  },
+  {
+    id: 'normal',
+    label: 'Normal',
+    subtitle: 'Ración estándar equilibrada',
+    icon: 'restaurant-outline',
+  },
+  {
+    id: 'mucho',
+    label: 'Como mucho',
+    subtitle: 'Raciones abundantes (+28% cantidad)',
+    icon: 'flame-outline',
+  },
 ];
 
 export interface GoalOption {

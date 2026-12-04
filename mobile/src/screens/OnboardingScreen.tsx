@@ -18,6 +18,7 @@ import {
   NutritionGoal,
   PlanRequest,
   PlanResponse,
+  PortionSize,
   PreferredStoreId,
 } from '../types/api';
 import {
@@ -30,6 +31,7 @@ import {
   FALLBACK_COUNTRIES,
   getCountryByCode,
   GOAL_OPTIONS,
+  PORTION_OPTIONS,
 } from '../constants/onboardingData';
 import { api, ApiError, getApiBaseUrl, saveApiBaseUrl } from '../services/api';
 import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
@@ -89,6 +91,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   );
   const [includeSnacks, setIncludeSnacks] = useState<boolean>(
     initialRequest?.include_snacks ?? true
+  );
+  const [portionSize, setPortionSize] = useState<PortionSize>(
+    initialRequest?.portion_size ?? 'normal'
   );
 
   // Step 2
@@ -337,6 +342,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         diet_type: dietTypes[0],
         diet_types: dietTypes,
         diet_options: dietOptions,
+        portion_size: portionSize,
         goal: goals[0],
         goals,
         disliked_ingredients: disliked,
@@ -701,6 +707,56 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   </View>
                   <Text style={styles.segmentedSub}>Con snack saludable</Text>
                 </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>¿Qué cantidad sueles comer?</Text>
+              <Text style={styles.cardSubtitle}>
+                Ajustaremos el tamaño de las raciones, las calorías y las cantidades de la lista.
+              </Text>
+              <View style={styles.segmentedContainer}>
+                {PORTION_OPTIONS.map((opt, idx) => {
+                  const active = portionSize === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() => setPortionSize(opt.id)}
+                      style={[
+                        styles.segmentedItem,
+                        idx < PORTION_OPTIONS.length - 1 && styles.segmentedDivider,
+                        active && styles.segmentedItemActive,
+                      ]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={styles.segmentedLabelRow}>
+                        {active ? (
+                          <Ionicons
+                            name="checkmark"
+                            size={15}
+                            color={colors.onSecondaryContainer}
+                          />
+                        ) : (
+                          <Ionicons
+                            name={opt.icon as keyof typeof Ionicons.glyphMap}
+                            size={15}
+                            color={colors.onSurfaceVariant}
+                          />
+                        )}
+                        <Text
+                          style={[
+                            styles.segmentedTitle,
+                            active && styles.segmentedTitleActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </View>
+                      <Text style={styles.segmentedSub}>{opt.subtitle}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
           </View>

@@ -11,6 +11,7 @@ from app.planner.recipes import RecipeDef
 from app.prices.catalog_data import COUNTRIES_META, STORE_META_SPECS
 from app.schemas import (
     CountryCode,
+    MealIngredient,
     PlannedDay,
     PriceSource,
     ShoppingAisle,
@@ -237,7 +238,7 @@ def _convert_amount(
 
 def compute_recipe_cost_eur(
     recipe: RecipeDef,
-    servings: int,
+    servings: float,
     store_prices: dict[str, StoreProductPrice],
 ) -> float:
     """Proportional recipe ingredient cost for `servings` at the given supermarket."""
@@ -247,6 +248,22 @@ def compute_recipe_cost_eur(
         if price is None or price.pack_size <= 0:
             continue
         needed = _convert_amount(ing.amount * servings, ing.unit, price.pack_unit, ing.ingredient_id)
+        unit_cost = effective_pack_price(price) / price.pack_size
+        total += needed * unit_cost
+    return round(total, 2)
+
+
+def compute_meal_ingredients_cost_eur(
+    ingredients: list[MealIngredient],
+    store_prices: dict[str, StoreProductPrice],
+) -> float:
+    """Proportional cost of already-scaled MealIngredient items at the given supermarket."""
+    total = 0.0
+    for ing in ingredients:
+        price = store_prices.get(ing.ingredient_id)
+        if price is None or price.pack_size <= 0:
+            continue
+        needed = _convert_amount(ing.amount, ing.unit, price.pack_unit, ing.ingredient_id)
         unit_cost = effective_pack_price(price) / price.pack_size
         total += needed * unit_cost
     return round(total, 2)
