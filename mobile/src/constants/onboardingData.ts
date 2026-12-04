@@ -127,14 +127,24 @@ export const CALORIE_OPTIONS: CalorieOption[] = [
     subtitle: 'Según tu dieta y cantidad',
   },
   {
-    kcal: 1500,
-    label: '1.500 kcal',
-    subtitle: 'Déficit / definición',
+    kcal: 1200,
+    label: '1.200 kcal',
+    subtitle: 'Déficit intenso',
+  },
+  {
+    kcal: 1400,
+    label: '1.400 kcal',
+    subtitle: 'Déficit moderado',
+  },
+  {
+    kcal: 1600,
+    label: '1.600 kcal',
+    subtitle: 'Control ligero',
   },
   {
     kcal: 1800,
     label: '1.800 kcal',
-    subtitle: 'Ligero / control',
+    subtitle: 'Mantenimiento ligero',
   },
   {
     kcal: 2100,
