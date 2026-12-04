@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes import get_ingredient_substitutes, substitute_plan_ingredient
+from app.catalog_ids import INGREDIENTS_BY_ID
 from app.planner.optimizer import DietPlannerService, PlanStore
 from app.prices.cache import PriceCache
 from app.prices.service import PriceService
@@ -124,3 +125,34 @@ def test_ingredient_substitution_updates_list_recipes_and_titles(isolated_servic
         assert from_id not in ing_ids
         assert to_id in ing_ids
         assert updated_meal.title != old_title
+
+
+def test_daily_kcal_target_adapts_recipes_within_diet(isolated_services):
+    _, planner = isolated_services
+    base_req = PlanRequest(
+        country="IE",
+        people=2,
+        diet_type="vegetariana",
+        goal="equilibrada",
+        budget_eur=180.0,
+        budget_period="days",
+        custom_days=3,
+        meals_per_day=3,
+        include_snacks=False,
+    )
+    plan_1500 = planner.generate_plan(base_req.model_copy(update={"daily_kcal_target": 1500}))
+    plan_2500 = planner.generate_plan(base_req.model_copy(update={"daily_kcal_target": 2500}))
+
+    assert 1350 <= plan_1500.nutrition_summary.avg_kcal_per_person_day <= 1650
+    assert 2350 <= plan_2500.nutrition_summary.avg_kcal_per_person_day <= 2650
+    assert any("1500 kcal" in t and "vegetariana" in t.lower() for t in plan_1500.tips)
+    assert any("2500 kcal" in t and "vegetariana" in t.lower() for t in plan_2500.tips)
+
+    # Every ingredient in both plans must strictly respect the vegetarian diet
+    for plan in (plan_1500, plan_2500):
+        for day in plan.days:
+            for meal in day.meals:
+                for ing in meal.ingredients:
+                    meta = INGREDIENTS_BY_ID[ing.ingredient_id]
+                    assert "vegetariana" not in meta.diet_exclusions
+

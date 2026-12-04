@@ -210,6 +210,7 @@ export interface PlanRequest {
   diet_types?: DietType[];
   diet_options?: string[];
   portion_size?: PortionSize;
+  daily_kcal_target?: number | null;
   goal: NutritionGoal;
   goals?: NutritionGoal[];
   disliked_ingredients: string[];

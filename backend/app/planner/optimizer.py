@@ -92,6 +92,28 @@ _GOAL_DAILY_KCAL: dict[str, int] = {
     "ganar_musculo": 2480,
 }
 
+_DIET_DAILY_KCAL: dict[str, int] = {
+    "omnivora": 2050,
+    "mediterranea": 2050,
+    "vegetariana": 1950,
+    "vegana": 1900,
+    "alta_proteina": 2300,
+    "keto": 2000,
+    "sin_gluten": 2000,
+    "sin_lactosa": 2000,
+}
+
+_DIET_LABELS_ES: dict[str, str] = {
+    "omnivora": "Omnívora",
+    "mediterranea": "Mediterránea",
+    "vegetariana": "Vegetariana",
+    "vegana": "Vegana",
+    "alta_proteina": "Alta en proteína",
+    "keto": "Keto",
+    "sin_gluten": "Sin gluten",
+    "sin_lactosa": "Sin lactosa",
+}
+
 _PORTION_MULTIPLIERS: dict[str, float] = {
     "poco": 0.78,
     "normal": 1.0,
@@ -101,6 +123,26 @@ _PORTION_MULTIPLIERS: dict[str, float] = {
 
 def portion_multiplier_for_request(request: PlanRequest) -> float:
     return _PORTION_MULTIPLIERS.get(getattr(request, "portion_size", "normal"), 1.0)
+
+
+def effective_daily_kcal_target(request: PlanRequest) -> int:
+    """Resolve daily kcal target from explicit user choice or diet + goal + portion blend."""
+    if getattr(request, "daily_kcal_target", None) is not None:
+        return int(request.daily_kcal_target)  # type: ignore[arg-type]
+    active_goals = effective_goals(request)
+    active_diets = effective_diet_types(request)
+    goal_kcal = sum(_GOAL_DAILY_KCAL.get(g, 2050) for g in active_goals) / max(1, len(active_goals))
+    diet_kcal = sum(_DIET_DAILY_KCAL.get(d, 2050) for d in active_diets) / max(1, len(active_diets))
+    return round((0.6 * goal_kcal + 0.4 * diet_kcal) * portion_multiplier_for_request(request))
+
+
+def _day_calorie_multiplier(day_recipes: list[RecipeDef], request: PlanRequest) -> float:
+    """Compute per-day portion multiplier to match `request.daily_kcal_target` if set."""
+    if getattr(request, "daily_kcal_target", None) is None:
+        return portion_multiplier_for_request(request)
+    raw_kcal = sum(r.kcal_per_serving for r in day_recipes)
+    mult = float(request.daily_kcal_target) / max(1.0, float(raw_kcal))  # type: ignore[arg-type]
+    return max(0.55, min(1.85, mult))
 
 _SLOT_KCAL_SHARE: dict[MealSlot, float] = {
     "desayuno": 0.22,
@@ -339,11 +381,17 @@ def _build_days_from_grid(
     people: int,
     store_prices: dict[str, StoreProductPrice],
     portion_multiplier: float = 1.0,
+    request: PlanRequest | None = None,
 ) -> list[PlannedDay]:
     days: list[PlannedDay] = []
     for day_idx, day_recipes in enumerate(grid):
+        day_mult = (
+            _day_calorie_multiplier(day_recipes, request)
+            if request is not None
+            else portion_multiplier
+        )
         meals = [
-            _build_planned_meal(r, people, store_prices, portion_multiplier=portion_multiplier)
+            _build_planned_meal(r, people, store_prices, portion_multiplier=day_mult)
             for r in day_recipes
         ]
         day_cost = round(sum(m.estimated_cost_eur for m in meals), 2)
@@ -473,7 +521,12 @@ def _generate_tips(
             tips.append(f"Tip {selected_store_name}: {STORE_META_SPECS[selected_store].loyalty_tip}")
 
     active_goals = effective_goals(request)
-    if request.portion_size == "poco":
+    if getattr(request, "daily_kcal_target", None) is not None:
+        diet_names = " + ".join(_DIET_LABELS_ES.get(d, d) for d in effective_diet_types(request))
+        tips.append(
+            f"Recetas y cantidades adaptadas a ~{request.daily_kcal_target} kcal/día dentro de tu dieta {diet_names}."
+        )
+    elif request.portion_size == "poco":
         tips.append(
             "Porciones ajustadas a raciones ligeras (~22% menos cantidad y calorías por persona)."
         )
@@ -868,7 +921,11 @@ class DietPlannerService:
         working_store = self._choose_working_store(request)
         store_prices = self.price_service.get_store_prices_map(working_store)
 
-        portion_mult = portion_multiplier_for_request(request)
+        portion_mult = (
+            max(0.55, min(1.85, float(request.daily_kcal_target) / 2000.0))
+            if getattr(request, "daily_kcal_target", None) is not None
+            else portion_multiplier_for_request(request)
+        )
         effective_servings = request.people * portion_mult
 
         # Precompute per-recipe proportional costs & non-pantry ingredient sets
@@ -881,12 +938,10 @@ class DietPlannerService:
                     i.ingredient_id for i in r.ingredients if i.ingredient_id not in pantry_ids
                 }
 
-        # Normalize slot target kcal across all selected nutrition goals (healthy mix)
+        # Normalize slot target kcal across all selected nutrition goals & diets
         active_goals = effective_goals(request)
         total_share = sum(_SLOT_KCAL_SHARE[s] for s in slots)
-        daily_kcal_target = round(
-            sum(_GOAL_DAILY_KCAL.get(g, 2050) for g in active_goals) / max(1, len(active_goals))
-        )
+        daily_kcal_target = effective_daily_kcal_target(request)
         slot_kcal_target = {
             s: daily_kcal_target * (_SLOT_KCAL_SHARE[s] / total_share) for s in slots
         }
@@ -1070,6 +1125,7 @@ class DietPlannerService:
             request.people,
             store_prices,
             portion_multiplier=portion_mult,
+            request=request,
         )
         plan_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
@@ -1161,11 +1217,18 @@ class DietPlannerService:
         chosen = pool[0]
         self.store.record_swap(plan_id, day_number, slot, chosen.recipe_id)
 
+        if getattr(existing.request, "daily_kcal_target", None) is not None:
+            other_kcal = sum(m.kcal_per_serving for m in target_day.meals if m.slot != slot)
+            desired_slot = max(180.0, float(existing.request.daily_kcal_target) - other_kcal)  # type: ignore[arg-type]
+            swap_mult = max(0.55, min(1.85, desired_slot / max(1.0, float(chosen.kcal_per_serving))))
+        else:
+            swap_mult = portion_multiplier_for_request(existing.request)
+
         new_meal = _build_planned_meal(
             chosen,
             existing.request.people,
             store_prices,
-            portion_multiplier=portion_multiplier_for_request(existing.request),
+            portion_multiplier=swap_mult,
         )
         new_days = list(existing.days)
         new_meals = list(target_day.meals)

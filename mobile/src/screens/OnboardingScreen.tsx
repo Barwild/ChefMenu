@@ -24,12 +24,14 @@ import {
 import {
   ALLERGY_OPTIONS,
   buildPreferredStoreOptions,
+  CALORIE_OPTIONS,
   COMMON_DISLIKES,
   DEFAULT_PANTRY_OPTIONS,
   DIET_EXTRA_OPTIONS,
   DIET_OPTIONS,
   FALLBACK_COUNTRIES,
   getCountryByCode,
+  getRecommendedKcalForDiet,
   GOAL_OPTIONS,
   PORTION_OPTIONS,
 } from '../constants/onboardingData';
@@ -105,6 +107,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [dietOptions, setDietOptions] = useState<string[]>(
     initialRequest?.diet_options ?? []
   );
+  const [dailyKcalTarget, setDailyKcalTarget] = useState<number | null>(
+    initialRequest?.daily_kcal_target ?? null
+  );
+
+  const recommendedKcal = useMemo(
+    () => getRecommendedKcalForDiet(dietTypes, goals, portionSize),
+    [dietTypes, goals, portionSize]
+  );
+
+  const closestPresetKcal = useMemo(() => {
+    const presets = CALORIE_OPTIONS.filter((o) => o.kcal !== null).map(
+      (o) => o.kcal as number
+    );
+    return presets.reduce((best, curr) =>
+      Math.abs(curr - recommendedKcal) < Math.abs(best - recommendedKcal) ? curr : best
+    );
+  }, [recommendedKcal]);
 
   // Step 3
   const [catalog, setCatalog] = useState<IngredientMeta[]>([]);
@@ -343,6 +362,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         diet_types: dietTypes,
         diet_options: dietOptions,
         portion_size: portionSize,
+        daily_kcal_target: dailyKcalTarget,
         goal: goals[0],
         goals,
         disliked_ingredients: disliked,
@@ -759,6 +779,71 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 })}
               </View>
             </View>
+
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>Calorías diarias para tu dieta</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardSubtitle}>
+                Adaptamos las recetas y cantidades de tu dieta ({dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.
+              </Text>
+              <View style={styles.goalGrid}>
+                {CALORIE_OPTIONS.map((opt) => {
+                  const active = dailyKcalTarget === opt.kcal;
+                  const isSuggested = opt.kcal === closestPresetKcal;
+                  return (
+                    <Pressable
+                      key={opt.kcal === null ? 'auto' : String(opt.kcal)}
+                      onPress={() => setDailyKcalTarget(opt.kcal)}
+                      style={[styles.goalCard, active && styles.goalCardActive]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={styles.goalCardTop}>
+                        <View
+                          style={[
+                            styles.goalIconWrap,
+                            active && styles.goalIconWrapActive,
+                          ]}
+                        >
+                          <Ionicons
+                            name={opt.kcal === null ? 'sparkles-outline' : 'flame-outline'}
+                            size={18}
+                            color={
+                              active ? colors.onPrimary : colors.onSecondaryContainer
+                            }
+                          />
+                        </View>
+                        {active ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={18}
+                            color={colors.primary}
+                          />
+                        ) : isSuggested ? (
+                          <View style={styles.dietBadge}>
+                            <Text style={styles.dietBadgeText}>Sugerida</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
+                        {opt.label}
+                      </Text>
+                      <Text style={styles.goalSub}>
+                        {opt.kcal === null
+                          ? `~${recommendedKcal} kcal/día según tu dieta`
+                          : opt.subtitle}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </View>
         ) : null}
 
@@ -873,6 +958,71 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         ]}
                       >
                         {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>Calorías diarias para tu dieta</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardSubtitle}>
+                Adaptamos las recetas y cantidades de tu dieta ({dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.
+              </Text>
+              <View style={styles.goalGrid}>
+                {CALORIE_OPTIONS.map((opt) => {
+                  const active = dailyKcalTarget === opt.kcal;
+                  const isSuggested = opt.kcal === closestPresetKcal;
+                  return (
+                    <Pressable
+                      key={opt.kcal === null ? 'auto' : String(opt.kcal)}
+                      onPress={() => setDailyKcalTarget(opt.kcal)}
+                      style={[styles.goalCard, active && styles.goalCardActive]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={styles.goalCardTop}>
+                        <View
+                          style={[
+                            styles.goalIconWrap,
+                            active && styles.goalIconWrapActive,
+                          ]}
+                        >
+                          <Ionicons
+                            name={opt.kcal === null ? 'sparkles-outline' : 'flame-outline'}
+                            size={18}
+                            color={
+                              active ? colors.onPrimary : colors.onSecondaryContainer
+                            }
+                          />
+                        </View>
+                        {active ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={18}
+                            color={colors.primary}
+                          />
+                        ) : isSuggested ? (
+                          <View style={styles.dietBadge}>
+                            <Text style={styles.dietBadgeText}>Sugerida</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
+                        {opt.label}
+                      </Text>
+                      <Text style={styles.goalSub}>
+                        {opt.kcal === null
+                          ? `~${recommendedKcal} kcal/día según tu dieta`
+                          : opt.subtitle}
                       </Text>
                     </Pressable>
                   );
@@ -1058,6 +1208,71 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         ]}
                       >
                         {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>Calorías diarias para tu dieta</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardSubtitle}>
+                Adaptamos las recetas y cantidades de tu dieta ({dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.
+              </Text>
+              <View style={styles.goalGrid}>
+                {CALORIE_OPTIONS.map((opt) => {
+                  const active = dailyKcalTarget === opt.kcal;
+                  const isSuggested = opt.kcal === closestPresetKcal;
+                  return (
+                    <Pressable
+                      key={opt.kcal === null ? 'auto' : String(opt.kcal)}
+                      onPress={() => setDailyKcalTarget(opt.kcal)}
+                      style={[styles.goalCard, active && styles.goalCardActive]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={styles.goalCardTop}>
+                        <View
+                          style={[
+                            styles.goalIconWrap,
+                            active && styles.goalIconWrapActive,
+                          ]}
+                        >
+                          <Ionicons
+                            name={opt.kcal === null ? 'sparkles-outline' : 'flame-outline'}
+                            size={18}
+                            color={
+                              active ? colors.onPrimary : colors.onSecondaryContainer
+                            }
+                          />
+                        </View>
+                        {active ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={18}
+                            color={colors.primary}
+                          />
+                        ) : isSuggested ? (
+                          <View style={styles.dietBadge}>
+                            <Text style={styles.dietBadgeText}>Sugerida</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
+                        {opt.label}
+                      </Text>
+                      <Text style={styles.goalSub}>
+                        {opt.kcal === null
+                          ? `~${recommendedKcal} kcal/día según tu dieta`
+                          : opt.subtitle}
                       </Text>
                     </Pressable>
                   );

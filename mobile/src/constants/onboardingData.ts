@@ -114,6 +114,84 @@ export const PORTION_OPTIONS: PortionOption[] = [
   },
 ];
 
+export interface CalorieOption {
+  kcal: number | null;
+  label: string;
+  subtitle: string;
+}
+
+export const CALORIE_OPTIONS: CalorieOption[] = [
+  {
+    kcal: null,
+    label: 'Automático',
+    subtitle: 'Según tu dieta y cantidad',
+  },
+  {
+    kcal: 1500,
+    label: '1.500 kcal',
+    subtitle: 'Déficit / definición',
+  },
+  {
+    kcal: 1800,
+    label: '1.800 kcal',
+    subtitle: 'Ligero / control',
+  },
+  {
+    kcal: 2100,
+    label: '2.100 kcal',
+    subtitle: 'Equilibrado',
+  },
+  {
+    kcal: 2500,
+    label: '2.500 kcal',
+    subtitle: 'Activo / músculo',
+  },
+  {
+    kcal: 2900,
+    label: '2.900 kcal',
+    subtitle: 'Alta energía',
+  },
+];
+
+const DIET_BASE_KCAL: Record<DietType, number> = {
+  omnivora: 2050,
+  mediterranea: 2050,
+  vegetariana: 1950,
+  vegana: 1900,
+  alta_proteina: 2300,
+  keto: 2000,
+  sin_gluten: 2000,
+  sin_lactosa: 2000,
+};
+
+const GOAL_BASE_KCAL: Record<NutritionGoal, number> = {
+  ahorro: 1950,
+  equilibrada: 2050,
+  perder_peso: 1620,
+  ganar_musculo: 2480,
+};
+
+const PORTION_MULT: Record<PortionSize, number> = {
+  poco: 0.78,
+  normal: 1.0,
+  mucho: 1.28,
+};
+
+export function getRecommendedKcalForDiet(
+  dietTypes: DietType[],
+  goals: NutritionGoal[],
+  portionSize: PortionSize
+): number {
+  const diets = dietTypes.length ? dietTypes : (['mediterranea'] as DietType[]);
+  const gList = goals.length ? goals : (['equilibrada'] as NutritionGoal[]);
+  const dietAvg =
+    diets.reduce((acc, d) => acc + (DIET_BASE_KCAL[d] ?? 2050), 0) / diets.length;
+  const goalAvg =
+    gList.reduce((acc, g) => acc + (GOAL_BASE_KCAL[g] ?? 2050), 0) / gList.length;
+  const mult = PORTION_MULT[portionSize] ?? 1.0;
+  return Math.round(((0.6 * goalAvg + 0.4 * dietAvg) * mult) / 50) * 50;
+}
+
 export interface GoalOption {
   id: NutritionGoal;
   label: string;

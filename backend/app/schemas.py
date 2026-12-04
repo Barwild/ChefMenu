@@ -203,6 +203,7 @@ class PlanRequest(BaseModel):
     diet_types: list[DietType] = Field(default_factory=list)
     diet_options: list[str] = Field(default_factory=list)
     portion_size: PortionSize = "normal"
+    daily_kcal_target: Optional[int] = Field(default=None, ge=1100, le=4500)
     goal: NutritionGoal = "equilibrada"
     goals: list[NutritionGoal] = Field(default_factory=list)
     disliked_ingredients: list[str] = Field(default_factory=list)
