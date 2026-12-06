@@ -234,4 +234,71 @@ def test_tight_budget_converges_within_two_percent_margin(isolated_services):
     assert plan.within_budget is True
 
 
+def test_substitutes_never_fallback_to_incoherent_aisle_items(isolated_services):
+    from app.planner.substitutes import get_safe_substitutes, replace_ingredient_in_text
+
+    # Even when soja (tofu) and lactosa are excluded, huevos must NEVER fall back to leche/mantequilla
+    subs = get_safe_substitutes(
+        ingredient_id="huevos",
+        active_diets=["sin_lactosa"],
+        excluded_allergens={"soja", "lactosa"},
+        excluded_ing_ids=set(),
+    )
+    assert all(s.ingredient_id not in {"leche", "bebida_avena", "yogur_griego", "mantequilla", "queso_cottage"} for s in subs)
+    assert subs == []
+
+    # Pantry items must never fall back to sweets/sauces in the same aisle
+    oil_subs = get_safe_substitutes(
+        ingredient_id="aceite_oliva",
+        active_diets=["sin_lactosa"],
+        excluded_allergens={"lactosa"},
+        excluded_ing_ids=set(),
+    )
+    assert oil_subs == []
+
+    # Spanish article agreement on text replacement
+    updated_step, matched = replace_ingredient_in_text(
+        "Corta la pechuga de pollo en tiras y saltéala.",
+        "pechuga_pollo",
+        "muslo_pollo",
+    )
+    assert matched is True
+    assert updated_step == "Corta el muslo de pollo en tiras y saltéala."
+
+    updated_eggs, matched_eggs = replace_ingredient_in_text(
+        "Vierte los huevos en la sartén.",
+        "huevos",
+        "tofu",
+    )
+    assert matched_eggs is True
+    assert updated_eggs == "Vierte el tofu en la sartén."
+
+
+def test_tight_budget_never_turns_egg_dishes_into_milk(isolated_services):
+    _, planner = isolated_services
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=2,
+            diet_type="keto",
+            goal="equilibrada",
+            budget_eur=35.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=False,
+            allergies=["soja"],
+        )
+    )
+    for day in plan.days:
+        for meal in day.meals:
+            title_lower = meal.title.lower()
+            steps_lower = " ".join(meal.steps).lower()
+            if "revuelto" in title_lower or "revuelto" in steps_lower or "tortilla" in title_lower:
+                ing_ids = {i.ingredient_id for i in meal.ingredients}
+                assert "leche" not in ing_ids
+                assert "revuelto de leche" not in title_lower
+                assert "revuelto de leche" not in steps_lower
+
+
+
 

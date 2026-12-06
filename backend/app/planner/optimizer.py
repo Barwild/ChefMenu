@@ -1204,7 +1204,7 @@ class DietPlannerService:
         )
         for allow_adjacent_repeat, max_iters, cand_limit in (
             (False, 32 if period_days <= 7 else 40, 12),
-            (True, 32 if period_days <= 7 else 40, 24),
+            (True, 32 if period_days <= 7 else 40, 60),
         ):
             target_threshold = request.budget_eur if not allow_adjacent_repeat else budget_cap
             if current_total <= target_threshold + 1e-6:
@@ -1259,6 +1259,56 @@ class DietPlannerService:
                 grid[d_idx][s_idx] = chosen
                 current_total = new_total
 
+        # If still over budget due to multi-meal pack lock-in (e.g. 2 meals sharing an
+        # expensive ingredient so 1-slot swaps don't drop the pack), try replacing all
+        # occurrences of a costly ingredient's recipes with cheaper basket-friendly ones.
+        if current_total > budget_cap + 1e-6:
+            for _ in range(4):
+                if current_total <= budget_cap + 1e-6:
+                    break
+                ing_meals: dict[str, list[tuple[int, int]]] = {}
+                for d_idx in range(period_days):
+                    for s_idx in range(len(slots)):
+                        for ing_id in recipe_ings[grid[d_idx][s_idx].recipe_id]:
+                            if ing_id not in pantry_ids:
+                                ing_meals.setdefault(ing_id, []).append((d_idx, s_idx))
+                # Focus on ingredients appearing in 2-4 slots (pack-locked)
+                locked_ings = [
+                    (ing_id, positions)
+                    for ing_id, positions in ing_meals.items()
+                    if 2 <= len(positions) <= 4
+                ]
+                locked_ings.sort(
+                    key=lambda kv: -(
+                        effective_pack_price(store_prices[kv[0]])
+                        if kv[0] in store_prices
+                        else 0.0
+                    )
+                )
+                improved_pack = False
+                for ing_id, positions in locked_ings[:6]:
+                    saved_slots = [(d_idx, s_idx, grid[d_idx][s_idx]) for d_idx, s_idx in positions]
+                    for d_idx, s_idx, _ in saved_slots:
+                        slot = slots[s_idx]
+                        cands = [
+                            r for r in candidates_by_slot[slot]
+                            if ing_id not in recipe_ings[r.recipe_id]
+                        ]
+                        if cands:
+                            cheapest = min(cands, key=lambda r: (recipe_cost[r.recipe_id], r.recipe_id))
+                            grid[d_idx][s_idx] = cheapest
+                    cand_total, _ = _fast_basket_total(
+                        grid, effective_servings, store_prices, pantry_ids, request=request
+                    )
+                    if cand_total < current_total - 0.05:
+                        current_total = cand_total
+                        improved_pack = True
+                        break
+                    for d_idx, s_idx, orig_r in saved_slots:
+                        grid[d_idx][s_idx] = orig_r
+                if not improved_pack:
+                    break
+
         days = _build_days_from_grid(
             grid,
             request.people,
@@ -1269,6 +1319,29 @@ class DietPlannerService:
 
         # Stage 3: if still above 2% budget margin, substitute pricey ingredients
         # with cheaper culinary-similar alternatives, then trim pack-crossing portions.
+        # Structural/defining ingredients are excluded from automatic budget swaps
+        # so recipes never lose their culinary identity (e.g. scrambled eggs -> milk/tofu).
+        _AUTO_BUDGET_EXCLUDED_IDS = frozenset({
+            "huevos",
+            "avena",
+            "pan_integral",
+            "pan_sin_gluten",
+            "tortillas_trigo",
+            "aceite_oliva",
+            "mantequilla",
+            "limon",
+            "ajo",
+            "cebolla",
+            "miel",
+            "salsa_soja",
+            "caldo_verduras",
+            "especias_curry",
+            "pesto",
+            "tomate_triturado",
+            "leche_coco",
+            "aceitunas",
+            "semillas_chia",
+        })
         slist = build_shopping_list(
             days=days,
             store_id=working_store,
@@ -1285,11 +1358,12 @@ class DietPlannerService:
                         for aisle in slist.aisles
                         for item in aisle.items
                         if not item.in_pantry
+                        and item.ingredient_id not in _AUTO_BUDGET_EXCLUDED_IDS
                     ),
                     key=lambda i: -i.line_total_eur,
                 )
                 improved = False
-                for item in costly_items[:8]:
+                for item in costly_items:
                     subs = get_safe_substitutes(
                         ingredient_id=item.ingredient_id,
                         active_diets=active_diets,
@@ -1297,6 +1371,14 @@ class DietPlannerService:
                         excluded_ing_ids=excluded_ing_ids,
                     )
                     for sub in subs:
+                        # Avoid creating duplicate ingredients inside the same meal
+                        if any(
+                            any(i.ingredient_id == item.ingredient_id for i in m.ingredients)
+                            and any(i.ingredient_id == sub.ingredient_id for i in m.ingredients)
+                            for d in days
+                            for m in d.meals
+                        ):
+                            continue
                         cand_days = substitute_ingredient_in_days(
                             days=days,
                             from_id=item.ingredient_id,
@@ -1319,8 +1401,14 @@ class DietPlannerService:
                 if not improved:
                     break
 
-        if slist.total_eur > budget_cap + 1e-6:
-            trim_ratio = max(0.75, min(0.98, (budget_cap / slist.total_eur) * 0.99))
+        cumulative_trim = 1.0
+        for _ in range(3):
+            if slist.total_eur <= budget_cap + 1e-6 or cumulative_trim <= 0.76:
+                break
+            trim_ratio = max(0.75 / cumulative_trim, min(0.96, (budget_cap / slist.total_eur) * 0.99))
+            if trim_ratio >= 0.995:
+                break
+            cumulative_trim *= trim_ratio
             trimmed_days: list[PlannedDay] = []
             for d in days:
                 new_meals: list[PlannedMeal] = []
@@ -1363,6 +1451,12 @@ class DietPlannerService:
                     )
                 )
             days = trimmed_days
+            slist = build_shopping_list(
+                days=days,
+                store_id=working_store,
+                price_service=self.price_service,
+                pantry_items=request.pantry_items,
+            )
         plan_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
         plan = self._assemble_plan_response(

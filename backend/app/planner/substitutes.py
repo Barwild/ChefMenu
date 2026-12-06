@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
-from app.catalog_ids import CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
+from app.catalog_ids import INGREDIENTS_BY_ID
 from app.planner.shopping import (
     _convert_amount,
     compute_meal_ingredients_cost_eur,
@@ -25,20 +25,20 @@ SIMILAR_SUBSTITUTES: dict[str, tuple[str, ...]] = {
     "manzana": ("platano", "fresas", "arandanos"),
     "arandanos": ("fresas", "frutos_rojos_congelados", "manzana"),
     "fresas": ("arandanos", "frutos_rojos_congelados", "platano"),
-    "limon": ("tomate", "pepino"),
-    "aguacate": ("hummus", "aceite_oliva", "queso_cottage"),
-    "tomate": ("tomate_cherry", "tomate_triturado", "pimiento"),
-    "tomate_cherry": ("tomate", "pimiento", "aceitunas"),
+    "limon": (),
+    "aguacate": ("hummus", "queso_cottage"),
+    "tomate": ("tomate_cherry", "pimiento"),
+    "tomate_cherry": ("tomate", "pimiento"),
     "cebolla": ("pimiento", "ajo", "calabacin"),
-    "ajo": ("cebolla", "especias_curry"),
-    "patata": ("boniato", "arroz_basmati", "arroz_integral"),
-    "boniato": ("patata", "zanahoria", "arroz_basmati"),
+    "ajo": ("cebolla",),
+    "patata": ("boniato",),
+    "boniato": ("patata", "zanahoria"),
     "zanahoria": ("calabacin", "pimiento", "boniato"),
-    "espinacas": ("lechuga", "brocoli", "judias_verdes"),
+    "espinacas": ("brocoli", "judias_verdes", "calabacin"),
     "brocoli": ("coliflor", "judias_verdes", "calabacin", "espinacas"),
     "calabacin": ("pimiento", "champinones", "brocoli", "judias_verdes"),
     "pimiento": ("calabacin", "tomate", "cebolla"),
-    "pepino": ("calabacin", "lechuga", "tomate"),
+    "pepino": ("lechuga", "tomate"),
     "lechuga": ("espinacas", "pepino", "tomate_cherry"),
     "champinones": ("calabacin", "pimiento", "espinacas"),
     "coliflor": ("brocoli", "calabacin", "judias_verdes"),
@@ -51,51 +51,51 @@ SIMILAR_SUBSTITUTES: dict[str, tuple[str, ...]] = {
     "lomo_cerdo": ("pechuga_pollo", "muslo_pollo", "pavo_picado"),
     "salmon": ("bacalao", "atun_lata", "pechuga_pollo"),
     "bacalao": ("salmon", "atun_lata", "gambas", "pechuga_pollo"),
-    "atun_lata": ("salmon", "bacalao", "huevos"),
+    "atun_lata": ("salmon", "bacalao"),
     "gambas": ("bacalao", "salmon", "pechuga_pollo"),
     # Proteína Vegetal
     "tofu": ("garbanzos", "edamame", "queso_feta", "pechuga_pollo"),
     "garbanzos": ("alubias_negras", "lentejas", "edamame", "tofu"),
     "lentejas": ("garbanzos", "alubias_negras", "edamame"),
     "alubias_negras": ("garbanzos", "lentejas", "edamame"),
-    "hummus": ("aguacate", "queso_cottage", "garbanzos"),
+    "hummus": ("aguacate", "queso_cottage"),
     # Lácteos y Huevos
-    "huevos": ("tofu", "queso_cottage", "garbanzos"),
-    "leche": ("bebida_avena", "leche_coco", "yogur_griego"),
-    "bebida_avena": ("leche", "leche_coco", "yogur_soja"),
-    "yogur_griego": ("yogur_soja", "queso_cottage", "leche"),
-    "yogur_soja": ("yogur_griego", "bebida_avena"),
+    "huevos": ("tofu",),
+    "leche": ("bebida_avena", "leche_coco"),
+    "bebida_avena": ("leche", "leche_coco"),
+    "yogur_griego": ("yogur_soja", "queso_cottage"),
+    "yogur_soja": ("yogur_griego",),
     "queso_feta": ("queso_cottage", "queso_cheddar", "tofu"),
     "queso_cheddar": ("queso_feta", "queso_cottage"),
     "queso_cottage": ("queso_feta", "yogur_griego", "queso_cheddar"),
-    "mantequilla": ("aceite_oliva", "aguacate"),
+    "mantequilla": ("aceite_oliva",),
     # Granos, Pasta y Legumbres
-    "arroz_basmati": ("arroz_integral", "quinoa", "cuscus", "patata"),
+    "arroz_basmati": ("arroz_integral", "quinoa", "cuscus"),
     "arroz_integral": ("arroz_basmati", "quinoa", "cuscus"),
-    "pasta_integral": ("pasta_sin_gluten", "arroz_basmati", "quinoa"),
-    "pasta_sin_gluten": ("pasta_integral", "arroz_basmati", "quinoa"),
+    "pasta_integral": ("pasta_sin_gluten", "quinoa"),
+    "pasta_sin_gluten": ("pasta_integral", "quinoa"),
     "quinoa": ("arroz_basmati", "arroz_integral", "cuscus"),
     "cuscus": ("quinoa", "arroz_basmati", "pasta_integral"),
     # Panadería y Cereales
-    "avena": ("quinoa", "pan_integral", "pan_sin_gluten"),
-    "pan_integral": ("pan_sin_gluten", "tortillas_trigo", "avena"),
-    "pan_sin_gluten": ("pan_integral", "arroz_basmati", "avena"),
+    "avena": ("quinoa",),
+    "pan_integral": ("pan_sin_gluten", "tortillas_trigo"),
+    "pan_sin_gluten": ("pan_integral",),
     "tortillas_trigo": ("pan_integral", "pan_sin_gluten"),
     # Despensa, Aceites y Salsas
-    "aceite_oliva": ("mantequilla", "aguacate"),
-    "tomate_triturado": ("tomate", "tomate_cherry", "pesto"),
+    "aceite_oliva": ("mantequilla",),
+    "tomate_triturado": ("tomate", "tomate_cherry"),
     "leche_coco": ("bebida_avena", "leche"),
-    "salsa_soja": ("caldo_verduras", "especias_curry"),
-    "caldo_verduras": ("salsa_soja", "tomate_triturado"),
-    "miel": ("platano", "arandanos"),
-    "especias_curry": ("pesto", "ajo"),
+    "salsa_soja": (),
+    "caldo_verduras": (),
+    "miel": (),
+    "especias_curry": (),
     "aceitunas": ("pepino", "tomate_cherry"),
     "pesto": ("tomate_triturado", "aceite_oliva"),
     # Frutos Secos y Semillas
     "almendras": ("nueces", "semillas_calabaza", "crema_cacahuete"),
     "nueces": ("almendras", "semillas_calabaza", "crema_cacahuete"),
-    "crema_cacahuete": ("almendras", "nueces", "hummus"),
-    "semillas_chia": ("semillas_calabaza", "almendras"),
+    "crema_cacahuete": ("almendras", "nueces"),
+    "semillas_chia": (),
     "semillas_calabaza": ("semillas_chia", "almendras", "nueces"),
     # Congelados
     "guisantes_congelados": ("edamame", "judias_verdes", "brocoli"),
@@ -250,6 +250,110 @@ def _aliases_for(ingredient_id: str) -> list[str]:
     return unique
 
 
+_GRAMMAR: dict[str, tuple[str, str]] = {
+    # (gender: "m"|"f", number: "s"|"p") for Spanish article agreement
+    "platano": ("m", "s"),
+    "manzana": ("f", "s"),
+    "arandanos": ("m", "p"),
+    "fresas": ("f", "p"),
+    "limon": ("m", "s"),
+    "aguacate": ("m", "s"),
+    "tomate": ("m", "s"),
+    "tomate_cherry": ("m", "p"),
+    "cebolla": ("f", "s"),
+    "ajo": ("m", "s"),
+    "patata": ("f", "s"),
+    "boniato": ("m", "s"),
+    "zanahoria": ("f", "s"),
+    "espinacas": ("f", "p"),
+    "brocoli": ("m", "s"),
+    "calabacin": ("m", "s"),
+    "pimiento": ("m", "s"),
+    "pepino": ("m", "s"),
+    "lechuga": ("f", "s"),
+    "champinones": ("m", "p"),
+    "coliflor": ("f", "s"),
+    "judias_verdes": ("f", "p"),
+    "pechuga_pollo": ("m", "s"),
+    "muslo_pollo": ("m", "s"),
+    "pavo_picado": ("m", "s"),
+    "ternera_picada": ("f", "s"),
+    "lomo_cerdo": ("m", "s"),
+    "salmon": ("m", "s"),
+    "bacalao": ("m", "s"),
+    "atun_lata": ("m", "s"),
+    "gambas": ("f", "p"),
+    "tofu": ("m", "s"),
+    "garbanzos": ("m", "p"),
+    "lentejas": ("f", "p"),
+    "alubias_negras": ("f", "p"),
+    "hummus": ("m", "s"),
+    "huevos": ("m", "s"),
+    "leche": ("f", "s"),
+    "bebida_avena": ("f", "s"),
+    "yogur_griego": ("m", "s"),
+    "yogur_soja": ("m", "s"),
+    "queso_feta": ("m", "s"),
+    "queso_cheddar": ("m", "s"),
+    "queso_cottage": ("m", "s"),
+    "mantequilla": ("f", "s"),
+    "arroz_basmati": ("m", "s"),
+    "arroz_integral": ("m", "s"),
+    "pasta_integral": ("f", "s"),
+    "pasta_sin_gluten": ("f", "s"),
+    "quinoa": ("f", "s"),
+    "cuscus": ("m", "s"),
+    "avena": ("f", "s"),
+    "pan_integral": ("m", "s"),
+    "pan_sin_gluten": ("m", "s"),
+    "tortillas_trigo": ("f", "p"),
+    "aceite_oliva": ("m", "s"),
+    "tomate_triturado": ("m", "s"),
+    "leche_coco": ("f", "s"),
+    "salsa_soja": ("f", "s"),
+    "caldo_verduras": ("m", "s"),
+    "miel": ("f", "s"),
+    "especias_curry": ("m", "s"),
+    "aceitunas": ("f", "p"),
+    "pesto": ("m", "s"),
+    "almendras": ("f", "p"),
+    "nueces": ("f", "p"),
+    "crema_cacahuete": ("f", "s"),
+    "semillas_chia": ("f", "p"),
+    "semillas_calabaza": ("f", "p"),
+    "guisantes_congelados": ("m", "p"),
+    "frutos_rojos_congelados": ("m", "p"),
+    "edamame": ("m", "s"),
+}
+
+_ARTICLE_MAP: dict[str, dict[tuple[str, str], str]] = {
+    "el": {("m", "s"): "el", ("f", "s"): "la", ("m", "p"): "los", ("f", "p"): "las"},
+    "la": {("m", "s"): "el", ("f", "s"): "la", ("m", "p"): "los", ("f", "p"): "las"},
+    "los": {("m", "s"): "el", ("f", "s"): "la", ("m", "p"): "los", ("f", "p"): "las"},
+    "las": {("m", "s"): "el", ("f", "s"): "la", ("m", "p"): "los", ("f", "p"): "las"},
+    "un": {("m", "s"): "un", ("f", "s"): "una", ("m", "p"): "unos", ("f", "p"): "unas"},
+    "una": {("m", "s"): "un", ("f", "s"): "una", ("m", "p"): "unos", ("f", "p"): "unas"},
+    "unos": {("m", "s"): "un", ("f", "s"): "una", ("m", "p"): "unos", ("f", "p"): "unas"},
+    "unas": {("m", "s"): "un", ("f", "s"): "una", ("m", "p"): "unos", ("f", "p"): "unas"},
+    "del": {("m", "s"): "del", ("f", "s"): "de la", ("m", "p"): "de los", ("f", "p"): "de las"},
+    "al": {("m", "s"): "al", ("f", "s"): "a la", ("m", "p"): "a los", ("f", "p"): "a las"},
+}
+
+
+def _agree_article(article: str | None, to_id: str) -> str:
+    if not article:
+        return ""
+    gn = _GRAMMAR.get(to_id)
+    if not gn:
+        return article
+    mapped = _ARTICLE_MAP.get(article.lower(), {}).get(gn)
+    if not mapped:
+        return article
+    if article[0].isupper():
+        return mapped[0].upper() + mapped[1:]
+    return mapped
+
+
 def replace_ingredient_in_text(text: str, from_id: str, to_id: str) -> tuple[str, bool]:
     """Replace occurrences of `from_id` aliases in `text` with `to_id`'s short Spanish name."""
     target_name = _short_name(to_id)
@@ -258,7 +362,9 @@ def replace_ingredient_in_text(text: str, from_id: str, to_id: str) -> tuple[str
         return text, False
 
     pattern = re.compile(
-        r"(?<!\w)(" + "|".join(re.escape(a) for a in aliases) + r")(?!\w)",
+        r"(?:(?<!\w)(?P<art>el|la|los|las|un|una|unos|unas|del|al)\s+)?(?<!\w)(?P<ing>"
+        + "|".join(re.escape(a) for a in aliases)
+        + r")(?!\w)",
         flags=re.IGNORECASE,
     )
     matched = False
@@ -266,10 +372,14 @@ def replace_ingredient_in_text(text: str, from_id: str, to_id: str) -> tuple[str
     def _repl(m: re.Match[str]) -> str:
         nonlocal matched
         matched = True
-        orig = m.group(0)
-        if orig and orig[0].isupper():
-            return target_name[0].upper() + target_name[1:]
-        return target_name
+        art = m.group("art")
+        orig = m.group("ing")
+        rep_ing = target_name
+        if orig and orig[0].isupper() and not art:
+            rep_ing = target_name[0].upper() + target_name[1:]
+        if art:
+            return f"{_agree_article(art, to_id)} {rep_ing}"
+        return rep_ing
 
     updated = pattern.sub(_repl, text)
     return updated, matched
@@ -303,16 +413,6 @@ def get_safe_substitutes(
     for cand_id in SIMILAR_SUBSTITUTES.get(ingredient_id, ()):
         if _is_safe(cand_id) and cand_id not in chosen_ids:
             chosen_ids.append(cand_id)
-
-    # Secondary fallback: same aisle if strict dietary filters removed all primary substitutes
-    if len(chosen_ids) < 2:
-        orig_aisle = INGREDIENTS_BY_ID[ingredient_id].aisle_id
-        for meta in CANONICAL_INGREDIENTS:
-            if meta.aisle_id == orig_aisle and _is_safe(meta.ingredient_id):
-                if meta.ingredient_id not in chosen_ids:
-                    chosen_ids.append(meta.ingredient_id)
-                if len(chosen_ids) >= 4:
-                    break
 
     results: list[SubstituteOption] = []
     for cid in chosen_ids:
@@ -351,7 +451,8 @@ def substitute_ingredient_in_days(
             ordered_ids: list[str] = []
             for ing in meal.ingredients:
                 if ing.ingredient_id == from_id:
-                    converted = _convert_amount(ing.amount, ing.unit, to_meta.default_unit, from_id)
+                    conv_id = to_id if (ing.unit != "ud" and to_meta.default_unit == "ud") else from_id
+                    converted = _convert_amount(ing.amount, ing.unit, to_meta.default_unit, conv_id)
                     if to_meta.default_unit == "ud":
                         new_amt = max(0.5, round(converted * 4) / 4.0)
                     else:
