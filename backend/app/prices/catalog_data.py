@@ -628,6 +628,34 @@ _RAW_CATALOG: dict[str, dict[StoreId, CatalogRow]] = {
         "dunnes": ("Dunnes Stores Frozen Edamame Beans 400g", "Dunnes Stores", 400, 2.45, None, None),
         "supervalu": ("SuperValu Frozen Edamame Beans 400g", "SuperValu", 400, 2.59, None, None),
     },
+    "pavo_lonchas": {
+        "aldi": ("Brannan's Cooked Turkey Breast Slices 150g", "Brannan's", 150, 1.79, None, None),
+        "lidl": ("Glensallagh Wafer Thin Roast Turkey 150g", "Glensallagh", 150, 1.79, None, None),
+        "tesco": ("Tesco Roast Turkey Breast Slices 150g", "Tesco", 150, 2.15, 1.85, "Clubcard Price"),
+        "dunnes": ("Dunnes Stores Irish Roast Turkey Slices 150g", "Dunnes Stores", 150, 2.29, None, None),
+        "supervalu": ("SuperValu Irish Roast Turkey Slices 150g", "SuperValu", 150, 2.39, None, None),
+    },
+    "mozzarella": {
+        "aldi": ("Emporium Fresh Mozzarella Ball 125g", "Emporium", 125, 0.79, None, None),
+        "lidl": ("Lovilio Fresh Mozzarella 125g", "Lovilio", 125, 0.79, None, None),
+        "tesco": ("Tesco Italian Mozzarella 125g", "Tesco", 125, 0.95, None, None),
+        "dunnes": ("Dunnes Stores Fresh Mozzarella 125g", "Dunnes Stores", 125, 1.05, None, None),
+        "supervalu": ("SuperValu Fresh Mozzarella 125g", "SuperValu", 125, 1.15, None, None),
+    },
+    "tortitas_maiz": {
+        "aldi": ("Savvy Salted Corn Cakes 130g", "Savvy", 130, 0.89, None, None),
+        "lidl": ("Snack Day Salted Corn Cakes 130g", "Snack Day", 130, 0.89, None, None),
+        "tesco": ("Tesco Salted Corn Cakes 130g", "Tesco", 130, 1.15, None, None),
+        "dunnes": ("Dunnes Stores Corn Cakes 130g", "Dunnes Stores", 130, 1.25, None, None),
+        "supervalu": ("Kelkin Corn Cakes 130g", "Kelkin", 130, 1.65, 1.35, "Real Rewards"),
+    },
+    "alubias_rojas": {
+        "aldi": ("Four Seasons Red Kidney Beans 400g", "Four Seasons", 400, 0.55, None, None),
+        "lidl": ("Freshona Red Kidney Beans 400g", "Freshona", 400, 0.55, None, None),
+        "tesco": ("Tesco Red Kidney Beans in Water 400g", "Tesco", 400, 0.69, None, None),
+        "dunnes": ("Dunnes Stores Red Kidney Beans 400g", "Dunnes Stores", 400, 0.75, None, None),
+        "supervalu": ("SuperValu Red Kidney Beans 400g", "SuperValu", 400, 0.85, None, None),
+    },
 }
 
 
@@ -705,6 +733,10 @@ CONNECTOR_SEARCH_TERMS: dict[str, list[str]] = {
     "guisantes_congelados": ["frozen garden peas", "garden peas", "guisantes ultracongelados", "guisantes"],
     "frutos_rojos_congelados": ["frozen mixed berries", "summer fruits mix", "frutas del bosque", "frutos rojos"],
     "edamame": ["edamame beans", "edamame soya beans", "edamame"],
+    "pavo_lonchas": ["roast turkey slices", "turkey breast slices", "sliced turkey"],
+    "mozzarella": ["mozzarella", "fresh mozzarella"],
+    "tortitas_maiz": ["corn cakes", "salted corn cakes"],
+    "alubias_rojas": ["red kidney beans", "kidney beans"],
 }
 
 # Multilingual European grocery search & matching terms (ES, PT, FR, DE, IT)
@@ -778,6 +810,10 @@ EUROPE_SEARCH_TERMS: dict[str, list[str]] = {
     "crema_cacahuete": ["crema de cacahuete", "mantequilla de cacahuete", "manteiga de amendoim", "beurre de cacahuete", "erdnussbutter", "burro di arachidi"],
     "semillas_chia": ["semillas de chia", "sementes de chia", "graines de chia", "chiasamen", "semi di chia"],
     "semillas_calabaza": ["pipas de calabaza", "semillas de calabaza", "graines de courge", "kurbiskerne", "semi di zucca"],
+    "pavo_lonchas": ["pechuga de pavo lonchas", "pavo en lonchas", "peru fatiado", "blanc de dinde", "putenbrust"],
+    "mozzarella": ["mozzarella fresca", "queso mozzarella", "mozzarella"],
+    "tortitas_maiz": ["tortitas de maiz", "galetes de milho", "galettes de mais", "maiswaffeln", "gallette di mais"],
+    "alubias_rojas": ["alubias rojas", "frijoles rojos", "feijao encarnado", "haricots rouges", "kidneybohnen", "fagioli rossi"],
 }
 
 

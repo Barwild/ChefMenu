@@ -110,6 +110,12 @@ CANONICAL_INGREDIENTS: list[IngredientMeta] = [
     IngredientMeta(ingredient_id="guisantes_congelados", name_es="Guisantes congelados", name_en="Garden peas frozen", aisle_id="congelados", aisle_name=AISLES["congelados"], default_unit="g"),
     IngredientMeta(ingredient_id="frutos_rojos_congelados", name_es="Frutos rojos congelados", name_en="Frozen mixed berries", aisle_id="congelados", aisle_name=AISLES["congelados"], default_unit="g"),
     IngredientMeta(ingredient_id="edamame", name_es="Edamame congelado", name_en="Frozen edamame beans", aisle_id="congelados", aisle_name=AISLES["congelados"], default_unit="g", allergens=["soja"]),
+
+    # Nuevos básicos versátiles (Irlanda & Europa)
+    IngredientMeta(ingredient_id="pavo_lonchas", name_es="Pavo en lonchas", name_en="Sliced roast turkey breast", aisle_id="carnes_pescados", aisle_name=AISLES["carnes_pescados"], default_unit="g", diet_exclusions=["vegetariana", "vegana"]),
+    IngredientMeta(ingredient_id="mozzarella", name_es="Queso mozzarella", name_en="Fresh mozzarella cheese", aisle_id="lacteos_huevos", aisle_name=AISLES["lacteos_huevos"], default_unit="g", allergens=["lactosa"], diet_exclusions=["vegana", "sin_lactosa"]),
+    IngredientMeta(ingredient_id="tortitas_maiz", name_es="Tortitas de maíz", name_en="Salted corn cakes", aisle_id="panaderia", aisle_name=AISLES["panaderia"], default_unit="g"),
+    IngredientMeta(ingredient_id="alubias_rojas", name_es="Alubias rojas cocidas", name_en="Red kidney beans", aisle_id="granos_pasta", aisle_name=AISLES["granos_pasta"], default_unit="g"),
 ]
 
 INGREDIENTS_BY_ID: dict[str, IngredientMeta] = {

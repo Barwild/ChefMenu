@@ -90,7 +90,7 @@ def multi_country_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_all_7_countries_and_52_stores_have_72_valid_ingredients() -> None:
     assert COUNTRY_ORDER == ("IE", "ES", "GB", "PT", "FR", "DE", "IT")
     assert len(ALL_EUROPE_STORE_IDS) == 52
-    assert len(CANONICAL_INGREDIENTS) == 72
+    assert len(CANONICAL_INGREDIENTS) >= 76
 
     expected_suffix = {"g": "/kg", "ml": "/L", "ud": "/ud"}
 
@@ -104,7 +104,7 @@ def test_all_7_countries_and_52_stores_have_72_valid_ingredients() -> None:
 
         for sid in expected_sids:
             store_catalog = REFERENCE_CATALOG[sid]
-            assert len(store_catalog) == 72
+            assert len(store_catalog) == len(CANONICAL_INGREDIENTS)
             assert set(store_catalog.keys()) == set(INGREDIENTS_BY_ID.keys())
 
             for iid, item in store_catalog.items():
