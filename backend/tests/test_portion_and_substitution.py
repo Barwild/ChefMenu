@@ -300,5 +300,83 @@ def test_tight_budget_never_turns_egg_dishes_into_milk(isolated_services):
                 assert "revuelto de leche" not in steps_lower
 
 
+def test_meal_plan_variety_within_budget(isolated_services):
+    _, planner_service = isolated_services
+
+    # Standard weekly plan should have 7/7 unique recipes per slot and stay within budget
+    standard_plan = planner_service.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=1,
+            diet_type="omnivora",
+            goal="equilibrada",
+            budget_eur=65.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=True,
+        )
+    )
+    assert standard_plan.within_budget is True
+    for slot in ("desayuno", "comida", "cena", "snack"):
+        ids = [m.recipe_id for d in standard_plan.days for m in d.meals if m.slot == slot]
+        assert len(set(ids)) == 7
+
+    # Saving-oriented weekly plan should stay within budget with high variety (>= 5 unique/week)
+    saving_plan = planner_service.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=1,
+            diet_type="omnivora",
+            goal="ahorro",
+            budget_eur=50.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=True,
+        )
+    )
+    assert saving_plan.within_budget is True
+    for slot in ("desayuno", "comida", "cena", "snack"):
+        ids = [m.recipe_id for d in saving_plan.days for m in d.meals if m.slot == slot]
+        assert len(set(ids)) >= 5
+
+    # Very tight budget should still stay within budget and never collapse to 1 repeated recipe
+    tight_plan = planner_service.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=1,
+            diet_type="omnivora",
+            goal="ahorro",
+            budget_eur=35.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=True,
+        )
+    )
+    assert tight_plan.within_budget is True
+    for slot in ("desayuno", "comida", "cena", "snack"):
+        ids = [m.recipe_id for d in tight_plan.days for m in d.meals if m.slot == slot]
+        assert len(set(ids)) >= 2
+
+    # Vegan & vegetarian plans should also achieve 7/7 weekly variety within budget
+    for diet in ("vegana", "vegetariana"):
+        diet_plan = planner_service.generate_plan(
+            PlanRequest(
+                country="IE",
+                people=1,
+                diet_type=diet,
+                goal="equilibrada",
+                budget_eur=65.0,
+                budget_period="weekly",
+                meals_per_day=3,
+                include_snacks=True,
+            )
+        )
+        assert diet_plan.within_budget is True
+        for slot in ("desayuno", "comida", "cena", "snack"):
+            ids = [m.recipe_id for d in diet_plan.days for m in d.meals if m.slot == slot]
+            assert len(set(ids)) == 7
+
+
+
 
 

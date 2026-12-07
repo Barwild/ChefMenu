@@ -1079,7 +1079,7 @@ class DietPlannerService:
         tight_budget = budget_per_person_day < 6.5 or ("ahorro" in active_goals)
         very_tight = budget_per_person_day < 4.5
         cost_weight = 4.2 if very_tight else (2.6 if tight_budget else 1.1)
-        overlap_weight = 1.6 if very_tight else (1.0 if tight_budget else 0.55)
+        overlap_weight = 2.2 if very_tight else (1.1 if tight_budget else 0.55)
 
         grid: list[list[RecipeDef]] = []
         used_ingredients: Counter[str] = Counter()
@@ -1092,12 +1092,14 @@ class DietPlannerService:
                 r.recipe_id for prev_day in grid[week_start:] for r in prev_day
             )
             prev_day_recipes = {r.slot: r.recipe_id for r in grid[-1]} if grid else {}
+            prev2_day_recipes = {r.slot: r.recipe_id for r in grid[-2]} if len(grid) >= 2 else {}
 
             day_selected: list[RecipeDef] = []
             for slot in slots:
                 cands = candidates_by_slot[slot]
                 max_slot_cost = max((recipe_cost[r.recipe_id] for r in cands), default=1.0) or 1.0
                 target_kcal = slot_kcal_target[slot]
+                has_unused_in_week = any(week_usage[r.recipe_id] == 0 for r in cands)
 
                 best_recipe = cands[0]
                 best_score = -1e9
@@ -1172,15 +1174,18 @@ class DietPlannerService:
                         new_ings = len(ings) - shared
                         score += overlap_weight * (shared / len(ings)) - (0.18 * new_ings if tight_budget else 0.06 * new_ings)
 
-                    # Strict consecutive-day diversity penalty
+                    # Strict 2-day recency diversity penalty
                     if prev_day_recipes.get(slot) == rid and len(cands) > 1:
-                        score -= 10.0
+                        score -= 15.0
+                    elif prev2_day_recipes.get(slot) == rid and len(cands) > 2:
+                        score -= 5.0
 
-                    # Weekly & overall variety penalties (relaxed slightly on very tight budgets)
+                    # Strong weekly & overall variety penalties so recipes don't repeat unnecessarily
                     w_count = week_usage[rid]
                     if w_count > 0:
-                        score -= (1.3 if very_tight else 2.8) * w_count
-                    score -= 0.25 * total_recipe_usage[rid]
+                        weekly_pen = (4.2 if has_unused_in_week else 2.8) if very_tight else 8.0
+                        score -= weekly_pen * w_count
+                    score -= (0.6 if very_tight else 1.1) * total_recipe_usage[rid]
 
                     # Deterministic subtle tie-breaker based on day + recipe_id
                     if score > best_score + 1e-9 or (
@@ -1198,22 +1203,30 @@ class DietPlannerService:
 
         budget_cap = round(request.budget_eur * 1.02, 2)
 
-        # Pack-aware local search refinement if real basket exceeds budget
+        def _grid_usage_counts(s_idx: int, week_idx_filter: int | None = None) -> Counter[str]:
+            if week_idx_filter is None:
+                return Counter(grid[d][s_idx].recipe_id for d in range(period_days))
+            w_start = week_idx_filter * 7
+            w_end = min(period_days, w_start + 7)
+            return Counter(grid[d][s_idx].recipe_id for d in range(w_start, w_end))
+
+        # Pack-aware, variety-preserving local search refinement if real basket exceeds budget
         current_total, _ = _fast_basket_total(
             grid, effective_servings, store_prices, pantry_ids, request=request
         )
-        for allow_adjacent_repeat, max_iters, cand_limit in (
-            (False, 32 if period_days <= 7 else 40, 12),
-            (True, 32 if period_days <= 7 else 40, 60),
+        for strict_week_variety, allow_adjacent_repeat, max_iters, cand_limit in (
+            (True, False, 32 if period_days <= 7 else 44, 18),
+            (False, False, 32 if period_days <= 7 else 44, 24),
+            (False, True, 32 if period_days <= 7 else 40, 60),
         ):
-            target_threshold = request.budget_eur if not allow_adjacent_repeat else budget_cap
+            target_threshold = request.budget_eur if strict_week_variety else budget_cap
             if current_total <= target_threshold + 1e-6:
                 continue
             for _ in range(max_iters):
                 if current_total <= target_threshold + 1e-6:
                     break
                 best_swap: tuple[int, int, RecipeDef, float] | None = None
-                best_new_total = current_total
+                best_swap_obj = float("inf")
 
                 # Inspect slots ordered by highest proportional cost first
                 slot_positions = [
@@ -1223,7 +1236,7 @@ class DietPlannerService:
                 ]
                 slot_positions.sort(key=lambda t: (-t[2], t[0], t[1]))
 
-                for d_idx, s_idx, _ in slot_positions[:24]:
+                for d_idx, s_idx, _ in slot_positions[:28]:
                     slot = slots[s_idx]
                     cands = candidates_by_slot[slot]
                     if len(cands) <= 1:
@@ -1231,9 +1244,16 @@ class DietPlannerService:
                     orig = grid[d_idx][s_idx]
                     prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
                     next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
+                    w_counts = _grid_usage_counts(s_idx, d_idx // 7)
+                    t_counts = _grid_usage_counts(s_idx, None)
 
                     cheaper_cands = sorted(
-                        cands, key=lambda r: (recipe_cost[r.recipe_id], r.recipe_id)
+                        cands,
+                        key=lambda r: (
+                            w_counts[r.recipe_id],
+                            recipe_cost[r.recipe_id],
+                            r.recipe_id,
+                        ),
                     )[:cand_limit]
                     for cand in cheaper_cands:
                         if cand.recipe_id == orig.recipe_id:
@@ -1244,13 +1264,26 @@ class DietPlannerService:
                             and cand.recipe_id in (prev_rid, next_rid)
                         ):
                             continue
+                        if (
+                            strict_week_variety
+                            and len(cands) >= min(7, period_days)
+                            and w_counts[cand.recipe_id] > 0
+                        ):
+                            continue
                         grid[d_idx][s_idx] = cand
                         cand_total, _ = _fast_basket_total(
                             grid, effective_servings, store_prices, pantry_ids, request=request
                         )
-                        if cand_total < best_new_total - 0.01:
-                            best_new_total = cand_total
-                            best_swap = (d_idx, s_idx, cand, cand_total)
+                        if cand_total < current_total - 0.01:
+                            # Prefer swaps that reduce cost while preserving recipe variety
+                            repeat_pen = (
+                                0.35 * w_counts[cand.recipe_id]
+                                + 0.10 * t_counts[cand.recipe_id]
+                            )
+                            swap_obj = cand_total + repeat_pen
+                            if swap_obj < best_swap_obj - 1e-6:
+                                best_swap_obj = swap_obj
+                                best_swap = (d_idx, s_idx, cand, cand_total)
                     grid[d_idx][s_idx] = orig
 
                 if best_swap is None:
@@ -1272,11 +1305,11 @@ class DietPlannerService:
                         for ing_id in recipe_ings[grid[d_idx][s_idx].recipe_id]:
                             if ing_id not in pantry_ids:
                                 ing_meals.setdefault(ing_id, []).append((d_idx, s_idx))
-                # Focus on ingredients appearing in 2-4 slots (pack-locked)
+                # Focus on ingredients appearing in 2-6 slots (pack-locked)
                 locked_ings = [
                     (ing_id, positions)
                     for ing_id, positions in ing_meals.items()
-                    if 2 <= len(positions) <= 4
+                    if 2 <= len(positions) <= 6
                 ]
                 locked_ings.sort(
                     key=lambda kv: -(
@@ -1286,7 +1319,8 @@ class DietPlannerService:
                     )
                 )
                 improved_pack = False
-                for ing_id, positions in locked_ings[:6]:
+                basket_ings = set(ing_meals.keys())
+                for ing_id, positions in locked_ings[:8]:
                     saved_slots = [(d_idx, s_idx, grid[d_idx][s_idx]) for d_idx, s_idx in positions]
                     for d_idx, s_idx, _ in saved_slots:
                         slot = slots[s_idx]
@@ -1295,8 +1329,21 @@ class DietPlannerService:
                             if ing_id not in recipe_ings[r.recipe_id]
                         ]
                         if cands:
-                            cheapest = min(cands, key=lambda r: (recipe_cost[r.recipe_id], r.recipe_id))
-                            grid[d_idx][s_idx] = cheapest
+                            w_counts = _grid_usage_counts(s_idx, d_idx // 7)
+                            chosen_alt = min(
+                                cands,
+                                key=lambda r: (
+                                    sum(
+                                        effective_pack_price(store_prices[new_i])
+                                        for new_i in recipe_ings[r.recipe_id]
+                                        if new_i not in basket_ings and new_i in store_prices
+                                    ),
+                                    w_counts[r.recipe_id],
+                                    recipe_cost[r.recipe_id],
+                                    r.recipe_id,
+                                ),
+                            )
+                            grid[d_idx][s_idx] = chosen_alt
                     cand_total, _ = _fast_basket_total(
                         grid, effective_servings, store_prices, pantry_ids, request=request
                     )
