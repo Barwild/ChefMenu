@@ -112,6 +112,7 @@ export interface RefreshRequest {
 export interface MealIngredient {
   ingredient_id: string;
   name: string;
+  name_en?: string | null;
   amount: number;
   unit: UnitType;
   display_measure: string;
@@ -122,6 +123,7 @@ export interface PlannedMeal {
   slot_label: string;
   recipe_id: string;
   title: string;
+  title_en?: string | null;
   prep_minutes: number;
   servings: number;
   estimated_cost_eur: number;
@@ -132,6 +134,7 @@ export interface PlannedMeal {
   tags: string[];
   ingredients: MealIngredient[];
   steps: string[];
+  steps_en?: string[] | null;
 }
 
 export interface PlannedDay {

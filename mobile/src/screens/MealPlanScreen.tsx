@@ -277,15 +277,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         `📅 ${day.day_name.toUpperCase()} — DÍA ${day.day_number} (${day.kcal_per_person} kcal/pers. · ${formatEur(day.total_cost_eur, currencySymbol)})`
       );
       for (const meal of day.meals) {
+        const mealTitle = isEn && meal.title_en ? meal.title_en : meal.title;
+        const mealSteps = isEn && meal.steps_en && meal.steps_en.length > 0 ? meal.steps_en : meal.steps;
         lines.push(
-          `  • ${meal.slot_label}: ${meal.title} (${meal.prep_minutes} min · ${meal.kcal_per_serving} kcal · P ${meal.protein_g}g / C ${meal.carbs_g}g / G ${meal.fat_g}g)`
+          `  • ${tSlotLabel(meal.slot, meal.slot_label)}: ${mealTitle} (${meal.prep_minutes} min · ${meal.kcal_per_serving} kcal · P ${meal.protein_g}g / C ${meal.carbs_g}g / G ${meal.fat_g}g)`
         );
         const ingSummary = meal.ingredients
-          .map((ing) => `${ing.name} (${ing.display_measure})`)
+          .map((ing) => `${isEn && ing.name_en ? ing.name_en : ing.name} (${ing.display_measure})`)
           .join(', ');
-        lines.push(`    Ingredientes: ${ingSummary}`);
-        if (meal.steps.length > 0) {
-          lines.push(`    Pasos: ${meal.steps.join(' ')}`);
+        lines.push(`    ${tx('Ingredientes', 'Ingredients')}: ${ingSummary}`);
+        if (mealSteps.length > 0) {
+          lines.push(`    ${tx('Pasos', 'Steps')}: ${mealSteps.join(' ')}`);
         }
       }
       lines.push('');
@@ -316,17 +318,19 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
 
     for (const day of targetDays) {
       for (const meal of day.meals) {
+        const mealTitle = isEn && meal.title_en ? meal.title_en : meal.title;
+        const mealSteps = isEn && meal.steps_en && meal.steps_en.length > 0 ? meal.steps_en : meal.steps;
         const ingSummary = meal.ingredients
-          .map((ing) => `${ing.name} (${ing.display_measure})`)
+          .map((ing) => `${isEn && ing.name_en ? ing.name_en : ing.name} (${ing.display_measure})`)
           .join(' | ');
-        const stepsSummary = meal.steps.join(' | ');
+        const stepsSummary = mealSteps.join(' | ');
         rows.push(
           [
             escapeCsvField(day.week_number || 1),
             escapeCsvField(day.day_number),
-            escapeCsvField(day.day_name),
-            escapeCsvField(meal.slot_label),
-            escapeCsvField(meal.title),
+            escapeCsvField(tDayName(day.day_name)),
+            escapeCsvField(tSlotLabel(meal.slot, meal.slot_label)),
+            escapeCsvField(mealTitle),
             escapeCsvField(meal.prep_minutes),
             escapeCsvField(meal.kcal_per_serving),
             escapeCsvField(meal.protein_g),
@@ -771,7 +775,9 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   </View>
                 </View>
 
-                <Text style={styles.mealTitle}>{meal.title}</Text>
+                <Text style={styles.mealTitle}>
+                  {isEn && meal.title_en ? meal.title_en : meal.title}
+                </Text>
 
                 <View style={styles.macroRow}>
                   <MacroPill

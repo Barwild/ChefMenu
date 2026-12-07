@@ -105,6 +105,7 @@ class RefreshRequest(BaseModel):
 class MealIngredient(BaseModel):
     ingredient_id: str
     name: str
+    name_en: Optional[str] = None
     amount: float
     unit: Literal["g", "ml", "ud"]
     display_measure: str
@@ -115,6 +116,7 @@ class PlannedMeal(BaseModel):
     slot_label: str
     recipe_id: str
     title: str
+    title_en: Optional[str] = None
     prep_minutes: int
     servings: int
     estimated_cost_eur: float
@@ -125,6 +127,7 @@ class PlannedMeal(BaseModel):
     tags: list[str] = Field(default_factory=list)
     ingredients: list[MealIngredient]
     steps: list[str]
+    steps_en: Optional[list[str]] = None
 
 
 class PlannedDay(BaseModel):
@@ -139,6 +142,7 @@ class PlannedDay(BaseModel):
 class ShoppingItem(BaseModel):
     ingredient_id: str
     name: str
+    name_en: Optional[str] = None
     needed_amount: float
     needed_unit: Literal["g", "ml", "ud"]
     needed_display: str

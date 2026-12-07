@@ -39,7 +39,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   swapping = false,
   currencySymbol = '€',
 }) => {
-  const { tx, tSlotLabel, tMeasure } = useLanguage();
+  const { isEn, tx, tSlotLabel, tMeasure } = useLanguage();
   const { height: windowHeight } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -104,7 +104,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             showsVerticalScrollIndicator={true}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.title}>{meal.title}</Text>
+            <Text style={styles.title}>{isEn && meal.title_en ? meal.title_en : meal.title}</Text>
 
             <View style={styles.infoRow}>
               <View style={styles.infoChip}>
@@ -152,7 +152,9 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                     ]}
                   >
                     <View style={styles.bullet} />
-                    <Text style={styles.ingredientName}>{ing.name}</Text>
+                    <Text style={styles.ingredientName}>
+                      {isEn && ing.name_en ? ing.name_en : ing.name}
+                    </Text>
                     <Text style={styles.ingredientAmount}>{tMeasure(ing.display_measure)}</Text>
                   </View>
                 ))}
@@ -164,7 +166,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                 {tx('Preparación paso a paso', 'Step-by-step instructions')}
               </Text>
               <View style={styles.stepsList}>
-                {meal.steps.map((step, index) => (
+                {(isEn && meal.steps_en && meal.steps_en.length > 0 ? meal.steps_en : meal.steps).map((step, index) => (
                   <View key={index} style={styles.stepRow}>
                     <View style={styles.stepNum}>
                       <Text style={styles.stepNumText}>{index + 1}</Text>

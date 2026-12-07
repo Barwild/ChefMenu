@@ -23,6 +23,10 @@ from app.planner.recipes import (
     SLOT_LABELS,
     RecipeDef,
 )
+from app.planner.recipes_en import (
+    translate_culinary_text_en,
+    translate_steps_en,
+)
 from app.planner.shopping import (
     ALL_STORE_IDS,
     _convert_amount,
@@ -385,6 +389,7 @@ def _build_planned_meal(
             MealIngredient(
                 ingredient_id=ing.ingredient_id,
                 name=meta.name_es,
+                name_en=meta.name_en,
                 amount=scaled_amount,
                 unit=ing.unit,
                 display_measure=format_meal_measure(scaled_amount, ing.unit),
@@ -396,6 +401,7 @@ def _build_planned_meal(
         slot_label=SLOT_LABELS[recipe.slot],
         recipe_id=recipe.recipe_id,
         title=recipe.title,
+        title_en=translate_culinary_text_en(recipe.title),
         prep_minutes=recipe.prep_minutes,
         servings=people,
         estimated_cost_eur=est_cost,
@@ -406,6 +412,7 @@ def _build_planned_meal(
         tags=list(recipe.tags),
         ingredients=ingredients,
         steps=list(recipe.steps),
+        steps_en=translate_steps_en(recipe.steps),
     )
 
 
@@ -1227,9 +1234,14 @@ class DietPlannerService:
                         shared_prev = fams & prev_slot_fams
                         if shared_prev:
                             score -= 2.6 * len(shared_prev)
-                    same_day_clash = fams & day_families_used & {"huevos", "pasta", "arroz"}
+                    # Strict same-day egg limit: if eggs were already used earlier today, strongly avoid eggs in later slots
+                    if "huevos" in fams and "huevos" in day_families_used:
+                        has_non_egg = any("huevos" not in recipe_families[r.recipe_id] for r in cands)
+                        if has_non_egg:
+                            score -= 25.0
+                    same_day_clash = fams & day_families_used & {"pasta", "arroz"}
                     if same_day_clash:
-                        score -= 2.2 * len(same_day_clash)
+                        score -= 2.4 * len(same_day_clash)
                     egg_soft_cap = 4 if ("keto" in active_diets or "vegetariana" in active_diets) else 3
                     if "huevos" in fams and week_family_usage["huevos"] >= egg_soft_cap:
                         score -= 1.6 * (week_family_usage["huevos"] - egg_soft_cap + 1)
@@ -1299,6 +1311,14 @@ class DietPlannerService:
                     )
                     w_counts = _grid_usage_counts(s_idx, d_idx // 7)
                     t_counts = _grid_usage_counts(s_idx, None)
+                    other_day_has_eggs = any(
+                        "huevos" in recipe_families[grid[d_idx][other_s].recipe_id]
+                        for other_s in range(len(slots))
+                        if other_s != s_idx
+                    )
+                    has_non_egg_cand = any(
+                        "huevos" not in recipe_families[r.recipe_id] for r in cands
+                    )
 
                     cheaper_cands = sorted(
                         cands,
@@ -1312,6 +1332,12 @@ class DietPlannerService:
                         if cand.recipe_id == orig.recipe_id:
                             continue
                         if (
+                            other_day_has_eggs
+                            and has_non_egg_cand
+                            and "huevos" in recipe_families[cand.recipe_id]
+                        ):
+                            continue
+                        if (
                             not allow_adjacent_repeat
                             and len(cands) > 2
                             and cand.recipe_id in (prev_rid, next_rid)
@@ -1322,6 +1348,8 @@ class DietPlannerService:
                             and len(cands) >= min(7, period_days)
                             and w_counts[cand.recipe_id] > 0
                         ):
+                            continue
+                        if len(cands) >= 4 and w_counts[cand.recipe_id] >= 5:
                             continue
                         grid[d_idx][s_idx] = cand
                         cand_total, _ = _fast_basket_total(
@@ -1390,6 +1418,7 @@ class DietPlannerService:
                 basket_ings = set(ing_meals.keys())
                 for ing_id, positions in locked_ings[:8]:
                     saved_slots = [(d_idx, s_idx, grid[d_idx][s_idx]) for d_idx, s_idx in positions]
+                    picked_in_batch: Counter[str] = Counter()
                     for d_idx, s_idx, _ in saved_slots:
                         slot = slots[s_idx]
                         cands = [
@@ -1398,20 +1427,25 @@ class DietPlannerService:
                         ]
                         if cands:
                             w_counts = _grid_usage_counts(s_idx, d_idx // 7)
+                            varied_cands = [
+                                r for r in cands
+                                if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 5
+                            ] or cands
                             chosen_alt = min(
-                                cands,
+                                varied_cands,
                                 key=lambda r: (
                                     sum(
                                         effective_pack_price(store_prices[new_i])
                                         for new_i in recipe_ings[r.recipe_id]
                                         if new_i not in basket_ings and new_i in store_prices
                                     ),
-                                    w_counts[r.recipe_id],
+                                    w_counts[r.recipe_id] + picked_in_batch[r.recipe_id],
                                     recipe_cost[r.recipe_id],
                                     r.recipe_id,
                                 ),
                             )
                             grid[d_idx][s_idx] = chosen_alt
+                            picked_in_batch[chosen_alt.recipe_id] += 1
                     cand_total, _ = _fast_basket_total(
                         grid, effective_servings, store_prices, pantry_ids, request=request
                     )

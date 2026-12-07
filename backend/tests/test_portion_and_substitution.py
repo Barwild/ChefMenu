@@ -320,6 +320,16 @@ def test_meal_plan_variety_within_budget(isolated_services):
     for slot in ("desayuno", "comida", "cena", "snack"):
         ids = [m.recipe_id for d in standard_plan.days for m in d.meals if m.slot == slot]
         assert len(set(ids)) == 7
+    for day in standard_plan.days:
+        day_egg_meals = sum(
+            1 for m in day.meals if any(i.ingredient_id == "huevos" for i in m.ingredients)
+        )
+        assert day_egg_meals <= 1
+        for meal in day.meals:
+            assert meal.title_en and meal.title_en.strip()
+            assert meal.steps_en and len(meal.steps_en) == len(meal.steps)
+            for ing in meal.ingredients:
+                assert ing.name_en and ing.name_en.strip()
     egg_meals = sum(
         1 for d in standard_plan.days for m in d.meals
         if any(i.ingredient_id == "huevos" for i in m.ingredients)
