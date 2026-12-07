@@ -253,6 +253,29 @@ def _matches_diet_option(recipe: RecipeDef, opt: str) -> bool:
     return True
 
 
+def _recipe_culinary_families(recipe: RecipeDef) -> frozenset[str]:
+    """Identify primary protein/carb culinary families to avoid monotonous consecutive or same-day meals."""
+    ing_ids = {i.ingredient_id for i in recipe.ingredients}
+    families: set[str] = set()
+    if "huevos" in ing_ids:
+        families.add("huevos")
+    if "pasta_integral" in ing_ids or "pasta_sin_gluten" in ing_ids:
+        families.add("pasta")
+    if "arroz_integral" in ing_ids or "arroz_basmati" in ing_ids:
+        families.add("arroz")
+    if "porridge" in recipe.recipe_id:
+        families.add("porridge")
+    if "tostadas" in recipe.recipe_id or "pan_integral" in ing_ids or "pan_sin_gluten" in ing_ids:
+        families.add("tostadas")
+    if ing_ids & {"lentejas", "garbanzos", "alubias_negras"}:
+        families.add("legumbres")
+    if ing_ids & {"pechuga_pollo", "muslo_pollo"}:
+        families.add("pollo")
+    if ing_ids & {"salmon", "bacalao", "atun_lata", "gambas"}:
+        families.add("pescado")
+    return frozenset(families)
+
+
 def filter_recipes_for_slot(
     slot: MealSlot,
     request: PlanRequest,
@@ -1052,15 +1075,17 @@ class DietPlannerService:
         )
         effective_servings = request.people * portion_mult
 
-        # Precompute per-recipe proportional costs & non-pantry ingredient sets
+        # Precompute per-recipe proportional costs, non-pantry ingredient sets & culinary families
         recipe_cost: dict[str, float] = {}
         recipe_ings: dict[str, set[str]] = {}
+        recipe_families: dict[str, frozenset[str]] = {}
         for slot in slots:
             for r in candidates_by_slot[slot]:
                 recipe_cost[r.recipe_id] = compute_recipe_cost_eur(r, effective_servings, store_prices)
                 recipe_ings[r.recipe_id] = {
                     i.ingredient_id for i in r.ingredients if i.ingredient_id not in pantry_ids
                 }
+                recipe_families[r.recipe_id] = _recipe_culinary_families(r)
 
         # Normalize slot target kcal across all selected nutrition goals & diets
         active_goals = effective_goals(request)
@@ -1091,8 +1116,15 @@ class DietPlannerService:
             week_usage: Counter[str] = Counter(
                 r.recipe_id for prev_day in grid[week_start:] for r in prev_day
             )
+            week_family_usage: Counter[str] = Counter(
+                fam
+                for prev_day in grid[week_start:]
+                for r in prev_day
+                for fam in recipe_families[r.recipe_id]
+            )
             prev_day_recipes = {r.slot: r.recipe_id for r in grid[-1]} if grid else {}
             prev2_day_recipes = {r.slot: r.recipe_id for r in grid[-2]} if len(grid) >= 2 else {}
+            day_families_used: set[str] = set()
 
             day_selected: list[RecipeDef] = []
             for slot in slots:
@@ -1100,6 +1132,8 @@ class DietPlannerService:
                 max_slot_cost = max((recipe_cost[r.recipe_id] for r in cands), default=1.0) or 1.0
                 target_kcal = slot_kcal_target[slot]
                 has_unused_in_week = any(week_usage[r.recipe_id] == 0 for r in cands)
+                prev_slot_rid = prev_day_recipes.get(slot)
+                prev_slot_fams = recipe_families.get(prev_slot_rid, frozenset()) if prev_slot_rid else frozenset()
 
                 best_recipe = cands[0]
                 best_score = -1e9
@@ -1187,6 +1221,21 @@ class DietPlannerService:
                         score -= weekly_pen * w_count
                     score -= (0.6 if very_tight else 1.1) * total_recipe_usage[rid]
 
+                    # Culinary base/protein diversity (avoid back-to-back pasta/eggs/porridge or egg overload)
+                    fams = recipe_families[rid]
+                    if prev_slot_fams and fams:
+                        shared_prev = fams & prev_slot_fams
+                        if shared_prev:
+                            score -= 2.6 * len(shared_prev)
+                    same_day_clash = fams & day_families_used & {"huevos", "pasta", "arroz"}
+                    if same_day_clash:
+                        score -= 2.2 * len(same_day_clash)
+                    egg_soft_cap = 4 if ("keto" in active_diets or "vegetariana" in active_diets) else 3
+                    if "huevos" in fams and week_family_usage["huevos"] >= egg_soft_cap:
+                        score -= 1.6 * (week_family_usage["huevos"] - egg_soft_cap + 1)
+                    if "pasta" in fams and week_family_usage["pasta"] >= 2:
+                        score -= 1.8 * (week_family_usage["pasta"] - 1)
+
                     # Deterministic subtle tie-breaker based on day + recipe_id
                     if score > best_score + 1e-9 or (
                         abs(score - best_score) <= 1e-9 and rid < best_recipe.recipe_id
@@ -1196,6 +1245,8 @@ class DietPlannerService:
 
                 day_selected.append(best_recipe)
                 total_recipe_usage[best_recipe.recipe_id] += 1
+                day_families_used.update(recipe_families[best_recipe.recipe_id])
+                week_family_usage.update(recipe_families[best_recipe.recipe_id])
                 for ing_id in recipe_ings[best_recipe.recipe_id]:
                     used_ingredients[ing_id] += 1
 
@@ -1210,20 +1261,18 @@ class DietPlannerService:
             w_end = min(period_days, w_start + 7)
             return Counter(grid[d][s_idx].recipe_id for d in range(w_start, w_end))
 
-        # Pack-aware, variety-preserving local search refinement if real basket exceeds budget
-        current_total, _ = _fast_basket_total(
-            grid, effective_servings, store_prices, pantry_ids, request=request
-        )
-        for strict_week_variety, allow_adjacent_repeat, max_iters, cand_limit in (
-            (True, False, 32 if period_days <= 7 else 44, 18),
-            (False, False, 32 if period_days <= 7 else 44, 24),
-            (False, True, 32 if period_days <= 7 else 40, 60),
-        ):
-            target_threshold = request.budget_eur if strict_week_variety else budget_cap
-            if current_total <= target_threshold + 1e-6:
-                continue
+        def _run_local_search_pass(
+            strict_week_variety: bool,
+            allow_adjacent_repeat: bool,
+            max_iters: int,
+            cand_limit: int,
+            target_threshold: float,
+            current_total_val: float,
+        ) -> float:
+            if current_total_val <= target_threshold + 1e-6:
+                return current_total_val
             for _ in range(max_iters):
-                if current_total <= target_threshold + 1e-6:
+                if current_total_val <= target_threshold + 1e-6:
                     break
                 best_swap: tuple[int, int, RecipeDef, float] | None = None
                 best_swap_obj = float("inf")
@@ -1244,6 +1293,10 @@ class DietPlannerService:
                     orig = grid[d_idx][s_idx]
                     prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
                     next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
+                    adj_fams = (
+                        recipe_families.get(prev_rid, frozenset())
+                        | recipe_families.get(next_rid, frozenset())
+                    )
                     w_counts = _grid_usage_counts(s_idx, d_idx // 7)
                     t_counts = _grid_usage_counts(s_idx, None)
 
@@ -1274,11 +1327,13 @@ class DietPlannerService:
                         cand_total, _ = _fast_basket_total(
                             grid, effective_servings, store_prices, pantry_ids, request=request
                         )
-                        if cand_total < current_total - 0.01:
-                            # Prefer swaps that reduce cost while preserving recipe variety
+                        if cand_total < current_total_val - 0.01:
+                            # Prefer swaps that reduce cost while preserving recipe & culinary variety
+                            fam_clash = len(recipe_families[cand.recipe_id] & adj_fams)
                             repeat_pen = (
                                 0.35 * w_counts[cand.recipe_id]
                                 + 0.10 * t_counts[cand.recipe_id]
+                                + (0.20 * fam_clash if not allow_adjacent_repeat else 0.0)
                             )
                             swap_obj = cand_total + repeat_pen
                             if swap_obj < best_swap_obj - 1e-6:
@@ -1290,11 +1345,24 @@ class DietPlannerService:
                     break
                 d_idx, s_idx, chosen, new_total = best_swap
                 grid[d_idx][s_idx] = chosen
-                current_total = new_total
+                current_total_val = new_total
+            return current_total_val
+
+        # Pack-aware, variety-preserving local search refinement if real basket exceeds budget
+        current_total, _ = _fast_basket_total(
+            grid, effective_servings, store_prices, pantry_ids, request=request
+        )
+        # Pass 1 & Pass 2: strictly forbid adjacent repeats while converging toward budget
+        current_total = _run_local_search_pass(
+            True, False, 32 if period_days <= 7 else 44, 18, request.budget_eur, current_total
+        )
+        current_total = _run_local_search_pass(
+            False, False, 32 if period_days <= 7 else 44, 24, budget_cap, current_total
+        )
 
         # If still over budget due to multi-meal pack lock-in (e.g. 2 meals sharing an
         # expensive ingredient so 1-slot swaps don't drop the pack), try replacing all
-        # occurrences of a costly ingredient's recipes with cheaper basket-friendly ones.
+        # occurrences of a costly ingredient's recipes BEFORE allowing adjacent repeats.
         if current_total > budget_cap + 1e-6:
             for _ in range(4):
                 if current_total <= budget_cap + 1e-6:
@@ -1355,6 +1423,12 @@ class DietPlannerService:
                         grid[d_idx][s_idx] = orig_r
                 if not improved_pack:
                     break
+
+        # Pass 3: last-resort fallback allowing adjacent repeats only if still above budget_cap
+        if current_total > budget_cap + 1e-6:
+            current_total = _run_local_search_pass(
+                False, True, 32 if period_days <= 7 else 40, 60, budget_cap, current_total
+            )
 
         days = _build_days_from_grid(
             grid,

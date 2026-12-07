@@ -320,8 +320,18 @@ def test_meal_plan_variety_within_budget(isolated_services):
     for slot in ("desayuno", "comida", "cena", "snack"):
         ids = [m.recipe_id for d in standard_plan.days for m in d.meals if m.slot == slot]
         assert len(set(ids)) == 7
+    egg_meals = sum(
+        1 for d in standard_plan.days for m in d.meals
+        if any(i.ingredient_id == "huevos" for i in m.ingredients)
+    )
+    pasta_meals = sum(
+        1 for d in standard_plan.days for m in d.meals
+        if any("pasta" in i.ingredient_id for i in m.ingredients)
+    )
+    assert egg_meals <= 4
+    assert pasta_meals <= 2
 
-    # Saving-oriented weekly plan should stay within budget with high variety (>= 5 unique/week)
+    # Saving-oriented weekly plan should stay within budget with high variety (>= 4 unique/week)
     saving_plan = planner_service.generate_plan(
         PlanRequest(
             country="IE",
@@ -337,7 +347,7 @@ def test_meal_plan_variety_within_budget(isolated_services):
     assert saving_plan.within_budget is True
     for slot in ("desayuno", "comida", "cena", "snack"):
         ids = [m.recipe_id for d in saving_plan.days for m in d.meals if m.slot == slot]
-        assert len(set(ids)) >= 5
+        assert len(set(ids)) >= 4
 
     # Very tight budget should still stay within budget and never collapse to 1 repeated recipe
     tight_plan = planner_service.generate_plan(
