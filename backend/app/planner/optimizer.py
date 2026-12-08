@@ -275,6 +275,8 @@ def _recipe_culinary_families(recipe: RecipeDef) -> frozenset[str]:
         families.add("legumbres")
     if ing_ids & {"pechuga_pollo", "muslo_pollo"}:
         families.add("pollo")
+    if ing_ids & {"pavo_picado", "pavo_lonchas"}:
+        families.add("pavo")
     if ing_ids & {"salmon", "bacalao", "atun_lata", "gambas"}:
         families.add("pescado")
     return frozenset(families)
@@ -1247,6 +1249,8 @@ class DietPlannerService:
                         score -= 1.6 * (week_family_usage["huevos"] - egg_soft_cap + 1)
                     if "pasta" in fams and week_family_usage["pasta"] >= 2:
                         score -= 1.8 * (week_family_usage["pasta"] - 1)
+                    if not very_tight and "pavo" in fams and week_family_usage["pavo"] == 0:
+                        score += 1.25 if not tight_budget else 0.75
 
                     # Deterministic subtle tie-breaker based on day + recipe_id
                     if score > best_score + 1e-9 or (

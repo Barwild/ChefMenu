@@ -80,7 +80,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   onPlanUpdated,
   onNewWeek,
 }) => {
-  const { tx, tAisleName, tMeasure, tLeftoverNote } = useLanguage();
+  const { isEn, tx, tAisleName, tMeasure, tLeftoverNote } = useLanguage();
   const { height: windowHeight } = useWindowDimensions();
   const [filter, setFilter] = useState<ListFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -240,7 +240,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
       for (const item of itemsToExport) {
         const mark = checkedSet.has(item.ingredient_id) ? '✅' : '⬜';
         lines.push(
-          `${mark} ${item.name} — Receta: ${item.needed_display} | Envase: ${item.packs_to_buy} × ${item.pack_name} (${formatEur(item.line_total_eur, currencySymbol)})`
+          `${mark} ${isEn && item.name_en ? item.name_en : item.name} — ${tx('Receta', 'Recipe')}: ${tMeasure(item.needed_display)} | ${tx('Envase', 'Pack')}: ${item.packs_to_buy} × ${item.pack_name} (${formatEur(item.line_total_eur, currencySymbol)})`
         );
       }
       lines.push('');
@@ -276,7 +276,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         rows.push(
           [
             escapeCsvField(aisle.aisle_name),
-            escapeCsvField(item.name),
+            escapeCsvField(isEn && item.name_en ? item.name_en : item.name),
             escapeCsvField(item.needed_display),
             escapeCsvField(item.pack_name),
             escapeCsvField(inPantry ? 0 : item.packs_to_buy),
@@ -751,7 +751,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                                 isDone && styles.itemNameDone,
                               ]}
                             >
-                              {item.name}
+                              {isEn && item.name_en ? item.name_en : item.name}
                             </Text>
                             <View style={styles.priceColumn}>
                               <Text

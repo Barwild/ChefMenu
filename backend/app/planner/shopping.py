@@ -345,6 +345,7 @@ def build_shopping_list(
         item = ShoppingItem(
             ingredient_id=ing_id,
             name=meta.name_es,
+            name_en=meta.name_en,
             needed_amount=round(needed_raw, 2),
             needed_unit=needed_unit,
             needed_display=format_shopping_measure(needed_raw, needed_unit, ing_id),

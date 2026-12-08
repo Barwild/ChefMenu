@@ -149,6 +149,7 @@ export interface PlannedDay {
 export interface ShoppingItem {
   ingredient_id: string;
   name: string;
+  name_en?: string | null;
   needed_amount: number;
   needed_unit: UnitType;
   needed_display: string;

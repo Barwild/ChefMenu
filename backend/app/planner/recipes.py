@@ -3218,6 +3218,52 @@ RECIPES: list[RecipeDef] = [
             "Unta la crema de cacahuete sobre las tortitas de maíz y añade rodajas de plátano.",
         ),
     ),
+    RecipeDef(
+        recipe_id="quesadillas_pavo_lonchas_mozzarella_espinacas",
+        title="Quesadillas saludables de pavo en lonchas, mozzarella y espinacas",
+        slot="cena",
+        prep_minutes=10,
+        kcal_per_serving=435,
+        protein_g=32,
+        carbs_g=38,
+        fat_g=16,
+        diets=("omnivora", "mediterranea", "alta_proteina"),
+        tags=("rapido", "economico", "alta_proteina", "sin_huevo"),
+        ingredients=(
+            _ing("tortillas_trigo", 2, "ud"),
+            _ing("pavo_lonchas", 90, "g"),
+            _ing("mozzarella", 55, "g"),
+            _ing("espinacas", 50, "g"),
+            _ing("tomate", 60, "g"),
+        ),
+        steps=(
+            "Coloca una tortilla de trigo en la sartén a fuego medio, reparte mozzarella, pavo en lonchas, espinacas y tomate picado.",
+            "Cubre con la otra tortilla, dora 2 minutos por cada lado hasta que funda el queso y corta en triángulos.",
+        ),
+    ),
+    RecipeDef(
+        recipe_id="quesadillas_pavo_picado_pimiento_aguacate",
+        title="Quesadillas de pavo picado, pimiento, mozzarella y aguacate",
+        slot="comida",
+        prep_minutes=14,
+        kcal_per_serving=520,
+        protein_g=38,
+        carbs_g=40,
+        fat_g=22,
+        diets=("omnivora", "alta_proteina"),
+        tags=("rapido", "alta_proteina", "sin_huevo"),
+        ingredients=(
+            _ing("tortillas_trigo", 2, "ud"),
+            _ing("pavo_picado", 120, "g"),
+            _ing("pimiento", 70, "g"),
+            _ing("mozzarella", 45, "g"),
+            _ing("aguacate", 0.35, "ud"),
+        ),
+        steps=(
+            "Saltea el pavo picado con el pimiento en tiras durante 5 minutos.",
+            "Rellena las tortillas con el pavo, mozzarella y aguacate, dóblalas y dora 2 minutos por lado en la sartén.",
+        ),
+    ),
 ]
 
 RECIPES_BY_ID: dict[str, RecipeDef] = {r.recipe_id: r for r in RECIPES}
