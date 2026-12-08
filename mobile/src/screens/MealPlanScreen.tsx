@@ -398,10 +398,21 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     }
   };
 
+  const getIsoWeekTag = (date = new Date()): string => {
+    const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+    const label = isEn ? 'week' : 'semana';
+    return `${label}-${String(weekNo).padStart(2, '0')}-${tmp.getUTCFullYear()}`;
+  };
+
   const handleDownloadDietPdf = async () => {
+    const weekTag = getIsoWeekTag();
     const suffix =
       exportScope === 'day' && activeDay ? `dia-${activeDay.day_number}` : `${plan.period_days}dias`;
-    const filename = `chefmenu-dieta-${suffix}.pdf`;
+    const filename = `chefmenu-dieta-${weekTag}-${suffix}.pdf`;
     const scopeLabel =
       exportScope === 'day' && activeDay
         ? `${activeDay.day_name} (Día ${activeDay.day_number})`

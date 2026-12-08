@@ -1354,7 +1354,9 @@ class DietPlannerService:
                             and w_counts[cand.recipe_id] > 0
                         ):
                             continue
-                        if len(cands) >= 4 and w_counts[cand.recipe_id] >= 5:
+                        if not allow_adjacent_repeat and len(cands) >= 4 and w_counts[cand.recipe_id] >= 2:
+                            continue
+                        if len(cands) >= 4 and w_counts[cand.recipe_id] >= 4:
                             continue
                         grid[d_idx][s_idx] = cand
                         cand_total, _ = _fast_basket_total(
@@ -1363,9 +1365,13 @@ class DietPlannerService:
                         if cand_total < current_total_val - 0.01:
                             # Prefer swaps that reduce cost while preserving recipe & culinary variety
                             fam_clash = len(recipe_families[cand.recipe_id] & adj_fams)
+                            adj_repeat_pen = (
+                                2.5 if (allow_adjacent_repeat and cand.recipe_id in (prev_rid, next_rid)) else 0.0
+                            )
                             repeat_pen = (
                                 0.35 * w_counts[cand.recipe_id]
                                 + 0.10 * t_counts[cand.recipe_id]
+                                + adj_repeat_pen
                                 + (0.20 * fam_clash if not allow_adjacent_repeat else 0.0)
                             )
                             swap_obj = cand_total + repeat_pen
@@ -1390,7 +1396,7 @@ class DietPlannerService:
             True, False, 32 if period_days <= 7 else 44, 18, request.budget_eur, current_total
         )
         current_total = _run_local_search_pass(
-            False, False, 32 if period_days <= 7 else 44, 24, budget_cap, current_total
+            False, False, 32 if period_days <= 7 else 44, 60, budget_cap, current_total
         )
 
         # If still over budget due to multi-meal pack lock-in (e.g. 2 meals sharing an
@@ -1432,9 +1438,15 @@ class DietPlannerService:
                         ]
                         if cands:
                             w_counts = _grid_usage_counts(s_idx, d_idx // 7)
+                            prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
+                            next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
                             varied_cands = [
                                 r for r in cands
-                                if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 5
+                                if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 2
+                                and r.recipe_id not in (prev_rid, next_rid)
+                            ] or [
+                                r for r in cands
+                                if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 4
                             ] or cands
                             chosen_alt = min(
                                 varied_cands,

@@ -337,8 +337,19 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
     }
   };
 
+  const getIsoWeekTag = (date = new Date()): string => {
+    const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+    const label = isEn ? 'week' : 'semana';
+    return `${label}-${String(weekNo).padStart(2, '0')}-${tmp.getUTCFullYear()}`;
+  };
+
   const handleDownloadPdf = async () => {
-    const filename = `chefmenu-lista-${plan.shopping_list.store_id}.pdf`;
+    const weekTag = getIsoWeekTag();
+    const filename = `chefmenu-lista-${weekTag}-${plan.shopping_list.store_id}.pdf`;
     setExportModalOpen(false);
     try {
       await exportShoppingListPdf({
