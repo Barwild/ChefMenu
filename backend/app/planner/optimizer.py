@@ -311,7 +311,7 @@ def filter_recipes_for_slot(
         return []
 
     tier1 = [r for r in safe_recipes if all(d in r.diets for d in active_diets)]
-    if len(tier1) >= 3:
+    if len(tier1) >= 6:
         base_pool = tier1
     else:
         tier2 = [
@@ -320,24 +320,25 @@ def filter_recipes_for_slot(
             if all(d in r.diets for d in hard_diets)
             and (not active_diets or any(d in r.diets for d in active_diets))
         ]
-        base_pool = tier2 if tier2 else safe_recipes
+        # Keep tier1 first, then expand with tier2 up to at least 6 options for weekly variety
+        seen_ids = {r.recipe_id for r in tier1}
+        expanded = list(tier1) + [r for r in tier2 if r.recipe_id not in seen_ids]
+        base_pool = expanded if expanded else safe_recipes
 
     if extra_opts:
         opt_matched = [r for r in base_pool if all(_matches_diet_option(r, o) for o in extra_opts)]
-        if len(opt_matched) >= 3:
+        if len(opt_matched) >= 6:
             return opt_matched
-        # If "rapido" has < 3 strict <=15m dishes in a slot (e.g. lunch), allow <=20m fast dishes
-        if "rapido" in extra_opts and len(opt_matched) < 3:
-            fast_20 = [
-                r
-                for r in base_pool
-                if r.prep_minutes <= 20
-                and all(_matches_diet_option(r, o) for o in extra_opts if o != "rapido")
-            ]
-            if len(fast_20) >= 3:
-                return fast_20
-        if len(opt_matched) >= 2:
-            return opt_matched
+        # If stacked options leave < 6 recipes, expand with recipes matching the most options
+        ranked = sorted(
+            base_pool,
+            key=lambda r: (
+                -sum(1 for o in extra_opts if _matches_diet_option(r, o)),
+                r.prep_minutes,
+                r.recipe_id,
+            ),
+        )
+        return ranked[: max(6, len(opt_matched))]
 
     return base_pool
 

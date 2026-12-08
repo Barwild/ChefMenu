@@ -5,6 +5,7 @@ import re
 from typing import Iterable
 
 from app.catalog_ids import INGREDIENTS_BY_ID
+from app.planner.recipes_en import translate_culinary_text_en, translate_steps_en
 from app.planner.shopping import (
     _convert_amount,
     compute_meal_ingredients_cost_eur,
@@ -471,6 +472,7 @@ def substitute_ingredient_in_days(
                         merged_by_id[target_id] = MealIngredient(
                             ingredient_id=target_id,
                             name=to_meta.name_es,
+                            name_en=to_meta.name_en,
                             amount=new_amt,
                             unit=to_meta.default_unit,
                             display_measure=format_meal_measure(new_amt, to_meta.default_unit),
@@ -504,8 +506,10 @@ def substitute_ingredient_in_days(
                 meal.model_copy(
                     update={
                         "title": new_title,
+                        "title_en": translate_culinary_text_en(new_title),
                         "ingredients": new_ingredients,
                         "steps": new_steps,
+                        "steps_en": translate_steps_en(new_steps),
                         "estimated_cost_eur": new_cost,
                     }
                 )
