@@ -125,6 +125,7 @@ class PlannedMeal(BaseModel):
     carbs_g: int
     fat_g: int
     tags: list[str] = Field(default_factory=list)
+    cooking_methods: list[str] = Field(default_factory=list)
     ingredients: list[MealIngredient]
     steps: list[str]
     steps_en: Optional[list[str]] = None
@@ -208,6 +209,9 @@ class PlanRequest(BaseModel):
     diet_options: list[str] = Field(default_factory=list)
     portion_size: PortionSize = "normal"
     daily_kcal_target: Optional[int] = Field(default=None, ge=1100, le=4500)
+    weight_kg: Optional[float] = Field(default=None, ge=30.0, le=250.0)
+    height_cm: Optional[int] = Field(default=None, ge=120, le=230)
+    kitchen_utensils: list[str] = Field(default_factory=list)
     goal: NutritionGoal = "equilibrada"
     goals: list[NutritionGoal] = Field(default_factory=list)
     disliked_ingredients: list[str] = Field(default_factory=list)

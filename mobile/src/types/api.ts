@@ -132,6 +132,7 @@ export interface PlannedMeal {
   carbs_g: number;
   fat_g: number;
   tags: string[];
+  cooking_methods?: string[];
   ingredients: MealIngredient[];
   steps: string[];
   steps_en?: string[] | null;
@@ -215,6 +216,9 @@ export interface PlanRequest {
   diet_options?: string[];
   portion_size?: PortionSize;
   daily_kcal_target?: number | null;
+  weight_kg?: number | null;
+  height_cm?: number | null;
+  kitchen_utensils?: string[];
   goal: NutritionGoal;
   goals?: NutritionGoal[];
   disliked_ingredients: string[];

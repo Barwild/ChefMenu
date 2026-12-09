@@ -16,7 +16,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
 import { api, ApiError, formatEur } from '../services/api';
-import { DIET_EXTRA_OPTIONS, DIET_OPTIONS, getCountryByCode } from '../constants/onboardingData';
+import { DIET_EXTRA_OPTIONS, DIET_OPTIONS, getCookingMethodBadges, getCountryByCode } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import {
   colors,
@@ -784,6 +784,32 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                       {formatEur(meal.estimated_cost_eur, currencySymbol)}
                     </Text>
                   </View>
+                </View>
+
+                <View style={styles.methodRow}>
+                  {getCookingMethodBadges(meal.cooking_methods, isEn).map((method) => (
+                    <View
+                      key={method.id}
+                      style={[
+                        styles.methodBadge,
+                        method.isAirfryer && styles.methodBadgeAirfryer,
+                      ]}
+                    >
+                      <Ionicons
+                        name={method.icon as keyof typeof Ionicons.glyphMap}
+                        size={12}
+                        color={method.isAirfryer ? colors.onPrimaryContainer : colors.onSurfaceVariant}
+                      />
+                      <Text
+                        style={[
+                          styles.methodBadgeText,
+                          method.isAirfryer && styles.methodBadgeTextAirfryer,
+                        ]}
+                      >
+                        {method.label}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
 
                 <Text style={styles.mealTitle}>
@@ -1610,6 +1636,35 @@ const styles = StyleSheet.create({
   mealTitle: {
     ...typography.titleMedium,
     color: colors.onSurface,
+  },
+  methodRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  methodBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+  },
+  methodBadgeAirfryer: {
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primary,
+  },
+  methodBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  methodBadgeTextAirfryer: {
+    color: colors.onPrimaryContainer,
+    fontWeight: '700',
   },
   macroRow: {
     flexDirection: 'row',

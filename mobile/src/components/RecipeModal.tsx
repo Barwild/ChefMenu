@@ -19,6 +19,7 @@ import {
   typography,
 } from '../theme/tokens';
 import { formatEur } from '../services/api';
+import { getCookingMethodBadges } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import { MacroPill } from './MacroPill';
 
@@ -104,6 +105,32 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             showsVerticalScrollIndicator={true}
             keyboardShouldPersistTaps="handled"
           >
+            <View style={styles.methodRow}>
+              {getCookingMethodBadges(meal.cooking_methods, isEn).map((method) => (
+                <View
+                  key={method.id}
+                  style={[
+                    styles.methodChip,
+                    method.isAirfryer && styles.methodChipAirfryer,
+                  ]}
+                >
+                  <Ionicons
+                    name={method.icon as keyof typeof Ionicons.glyphMap}
+                    size={13}
+                    color={method.isAirfryer ? colors.onPrimaryContainer : colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.methodChipText,
+                      method.isAirfryer && styles.methodChipTextAirfryer,
+                    ]}
+                  >
+                    {method.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
             <Text style={styles.title}>{isEn && meal.title_en ? meal.title_en : meal.title}</Text>
 
             <View style={styles.infoRow}>
@@ -287,6 +314,35 @@ const styles = StyleSheet.create({
   title: {
     ...typography.titleLarge,
     color: colors.onSurface,
+  },
+  methodRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  methodChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  methodChipAirfryer: {
+    backgroundColor: colors.primaryContainer,
+    borderColor: colors.primary,
+  },
+  methodChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  methodChipTextAirfryer: {
+    color: colors.onPrimaryContainer,
+    fontWeight: '700',
   },
   infoRow: {
     flexDirection: 'row',

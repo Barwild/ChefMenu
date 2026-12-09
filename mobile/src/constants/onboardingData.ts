@@ -247,6 +247,74 @@ export function getRecommendedKcalForDiet(
   return Math.round(((0.6 * goalAvg + 0.4 * dietAvg) * mult) / 50) * 50;
 }
 
+export function calculateEstablishedKcal(
+  weightKg: number,
+  heightCm: number,
+  goals: NutritionGoal[],
+  portionSize: PortionSize
+): number {
+  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * 30 - 78;
+  let tdee = bmr * 1.45;
+  if (goals.includes('perder_peso') && !goals.includes('ganar_musculo')) {
+    tdee -= 350;
+  } else if (goals.includes('ganar_musculo') && !goals.includes('perder_peso')) {
+    tdee += 300;
+  }
+  const portionAdj =
+    portionSize === 'poco' ? 0.9 : portionSize === 'mucho' ? 1.12 : 1.0;
+  const rounded = Math.round((tdee * portionAdj) / 50) * 50;
+  return Math.max(1200, Math.min(3800, rounded));
+}
+
+export interface KitchenUtensilOption {
+  id: string;
+  label: string;
+  labelEn: string;
+  icon: string;
+}
+
+export const KITCHEN_UTENSIL_OPTIONS: KitchenUtensilOption[] = [
+  { id: 'sarten', label: 'Sartén', labelEn: 'Skillet / Pan', icon: 'flame-outline' },
+  { id: 'olla', label: 'Olla / Cazo', labelEn: 'Pot / Saucepan', icon: 'cafe-outline' },
+  { id: 'horno', label: 'Horno', labelEn: 'Oven', icon: 'cube-outline' },
+  { id: 'airfryer', label: 'Airfryer', labelEn: 'Airfryer', icon: 'flash-outline' },
+  { id: 'plancha', label: 'Plancha', labelEn: 'Grill / Griddle', icon: 'grid-outline' },
+  { id: 'microondas', label: 'Microondas', labelEn: 'Microwave', icon: 'timer-outline' },
+  { id: 'batidora', label: 'Batidora', labelEn: 'Blender', icon: 'sync-outline' },
+];
+
+export interface CookingMethodBadge {
+  id: string;
+  label: string;
+  icon: string;
+  isAirfryer: boolean;
+}
+
+export function getCookingMethodBadges(
+  methods: string[] | undefined,
+  isEn: boolean
+): CookingMethodBadge[] {
+  if (!methods || methods.length === 0) {
+    return [
+      {
+        id: 'sin_coccion',
+        label: isEn ? 'No-cook' : 'Sin cocción',
+        icon: 'leaf-outline',
+        isAirfryer: false,
+      },
+    ];
+  }
+  return methods.map((id) => {
+    const found = KITCHEN_UTENSIL_OPTIONS.find((u) => u.id === id);
+    return {
+      id,
+      label: found ? (isEn ? found.labelEn : found.label) : id,
+      icon: found ? found.icon : 'restaurant-outline',
+      isAirfryer: id === 'airfryer',
+    };
+  });
+}
+
 export interface GoalOption {
   id: NutritionGoal;
   label: string;

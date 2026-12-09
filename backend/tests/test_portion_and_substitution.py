@@ -190,6 +190,17 @@ def test_app_access_google_play_gate_and_admin_permissions(isolated_services):
     assert sideload.allowed is False
     assert sideload.reason == "play_store_required"
 
+    # 2b. Web is also gated by default, same as non-Play-Store mobile
+    web_blocked = verify_app_access(
+        AppAccessVerifyRequest(
+            device_id="CM-WEB1-0001",
+            installer_package=None,
+            platform="web",
+        )
+    )
+    assert web_blocked.allowed is False
+    assert web_blocked.reason == "play_store_required"
+
     # 3. Admin grants permission by device_id
     update_app_access_config(AppAccessAdminUpdate(add_device_id="CM-AAAA-BBBB"))
     granted = verify_app_access(
@@ -395,6 +406,64 @@ def test_meal_plan_variety_within_budget(isolated_services):
         for slot in ("desayuno", "comida", "cena", "snack"):
             ids = [m.recipe_id for d in diet_plan.days for m in d.meals if m.slot == slot]
             assert len(set(ids)) == 7
+
+
+def test_weight_height_established_calories_and_utensils(isolated_services):
+    from app.planner.optimizer import (
+        _adapt_steps_for_utensils,
+        calculate_established_kcal,
+    )
+
+    _, planner = isolated_services
+    est = calculate_established_kcal(80, 180, ["ganar_musculo"], "normal")
+    assert 2400 <= est <= 3100
+
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=1,
+            diet_type="mediterranea",
+            goal="ganar_musculo",
+            weight_kg=80,
+            height_cm=180,
+            kitchen_utensils=["airfryer", "sarten"],
+            budget_eur=90.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=True,
+        )
+    )
+    assert abs(plan.nutrition_summary.avg_kcal_per_person_day - est) <= 250
+    assert any("utensilios" in tip.lower() and "airfryer" in tip.lower() for tip in plan.tips)
+
+    adapted = _adapt_steps_for_utensils(
+        ("Hornea el salmón a 200 °C durante 15 min.",),
+        {"airfryer"},
+    )
+    assert "airfryer" in adapted[0].lower()
+
+
+def test_airfryer_recipes_cooking_methods_and_doralas_translation():
+    from app.planner.optimizer import _resolve_meal_cooking_methods
+    from app.planner.recipes import RECIPES_BY_ID
+    from app.planner.recipes_en import translate_steps_en
+
+    homemade_bites = RECIPES_BY_ID["bolitas_atun_patata_ensalada_cookpad"]
+    steps_en = translate_steps_en(homemade_bites.steps)
+    joined = " ".join(steps_en).lower()
+    assert "dóralas" not in joined
+    assert "doralas" not in joined
+    assert "brown them" in joined
+
+    airfryer_salmon = RECIPES_BY_ID["salmon_verduras_airfryer"]
+    assert _resolve_meal_cooking_methods(airfryer_salmon, {"airfryer"}) == ["airfryer"]
+
+    oven_recipe = RECIPES_BY_ID["muslos_pollo_patatas_zanahoria"]
+    adapted_methods = _resolve_meal_cooking_methods(oven_recipe, {"airfryer"})
+    assert "airfryer" in adapted_methods
+    assert "horno" not in adapted_methods
+    assert "horno" in _resolve_meal_cooking_methods(oven_recipe, {"horno"})
+
 
 
 

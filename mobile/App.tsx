@@ -136,8 +136,8 @@ function AppInner() {
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [pantryOverrideIds, setPantryOverrideIds] = useState<string[]>([]);
 
-  const verifyAndroidAccess = async (passcode?: string): Promise<boolean> => {
-    if (Platform.OS !== 'android' || __DEV__) {
+  const verifyAppAccess = async (passcode?: string): Promise<boolean> => {
+    if ((Platform.OS !== 'android' && Platform.OS !== 'web') || __DEV__) {
       setAccessBlocked(false);
       return true;
     }
@@ -145,8 +145,10 @@ function AppInner() {
     setAccessError(null);
     try {
       const installer: string | null =
-        (await NativeModules.InstallSourceModule?.getInstallerPackageName?.()) ?? null;
-      if (installer === 'com.android.vending') {
+        Platform.OS === 'android'
+          ? (await NativeModules.InstallSourceModule?.getInstallerPackageName?.()) ?? null
+          : null;
+      if (Platform.OS === 'android' && installer === 'com.android.vending') {
         setAccessBlocked(false);
         return true;
       }
@@ -155,7 +157,7 @@ function AppInner() {
       const res = await api.verifyAppAccess({
         device_id: id,
         installer_package: installer,
-        platform: 'android',
+        platform: Platform.OS === 'web' ? 'web' : 'android',
         passcode: passcode ?? null,
       });
       if (res.allowed) {
@@ -190,7 +192,7 @@ function AppInner() {
     let active = true;
     (async () => {
       await loadApiBaseUrl();
-      await verifyAndroidAccess();
+      await verifyAppAccess();
       const { planId: sharedPlanId, tab: requestedTab } = parseWebParams();
 
       let loadedPlan: PlanResponse | null = null;
@@ -358,7 +360,7 @@ function AppInner() {
           deviceId={deviceId}
           checking={accessChecking}
           errorMessage={accessError}
-          onRetryVerify={verifyAndroidAccess}
+          onRetryVerify={verifyAppAccess}
         />
       );
     }
