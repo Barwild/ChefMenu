@@ -465,6 +465,31 @@ def test_airfryer_recipes_cooking_methods_and_doralas_translation():
     assert "horno" in _resolve_meal_cooking_methods(oven_recipe, {"horno"})
 
 
+def test_airfryer_prioritized_in_plan_when_selected(isolated_services):
+    _, planner = isolated_services
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=1,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            kitchen_utensils=["airfryer", "sarten", "olla"],
+            budget_eur=85.0,
+            budget_period="weekly",
+            meals_per_day=4,
+            include_snacks=True,
+        )
+    )
+    airfryer_meals = [
+        meal
+        for day in plan.days
+        for meal in day.meals
+        if "airfryer" in meal.cooking_methods
+    ]
+    assert len(airfryer_meals) >= 10
+
+
+
 
 
 

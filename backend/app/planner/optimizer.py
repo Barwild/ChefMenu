@@ -347,13 +347,13 @@ def _infer_recipe_utensils(recipe: RecipeDef) -> set[str]:
     return found
 
 
-def _utensil_compatibility_score(recipe: RecipeDef, user_utensils: set[str]) -> tuple[int, int]:
-    """Return (missing_count, direct_match_count); adaptable utensils count as compatible."""
+def _utensil_compatibility_score(recipe: RecipeDef, user_utensils: set[str]) -> tuple[int, int, int]:
+    """Return (missing_count, -airfryer_tier, -direct_match_count); adaptable utensils count as compatible."""
     if not user_utensils:
-        return (0, 0)
+        return (0, 0, 0)
     required = _infer_recipe_utensils(recipe)
     if not required:
-        return (0, 0)
+        return (0, 0, 0)
     effective_user = set(user_utensils)
     if "airfryer" in user_utensils:
         effective_user.add("horno")
@@ -365,7 +365,13 @@ def _utensil_compatibility_score(recipe: RecipeDef, user_utensils: set[str]) -> 
         effective_user.add("olla")
     missing = len(required - effective_user)
     direct = len(required & user_utensils)
-    return (missing, -direct)
+    airfryer_tier = 0
+    if "airfryer" in user_utensils:
+        if "airfryer" in required:
+            airfryer_tier = 2
+        elif "horno" in required:
+            airfryer_tier = 1
+    return (missing, -airfryer_tier, -direct)
 
 
 _UTENSIL_ORDER: tuple[str, ...] = (
@@ -1286,6 +1292,13 @@ class DietPlannerService:
 
         active_diets = effective_diet_types(request)
         diet_opts = set(request.diet_options)
+        user_utensils = set(getattr(request, "kitchen_utensils", []) or [])
+        prefer_airfryer = "airfryer" in user_utensils
+        recipe_utensils = {
+            r.recipe_id: _infer_recipe_utensils(r)
+            for slot in slots
+            for r in candidates_by_slot[slot]
+        }
         exclude_recipe_ids = set(request.exclude_recipe_ids)
         variation_seed = request.variation_seed or 0
 
@@ -1380,6 +1393,14 @@ class DietPlannerService:
                             score += 2.4
                         else:
                             score -= 1.2 * (cand.carbs_g / 50.0)
+
+                    # Prioritize airfryer recipes whenever user has an airfryer
+                    if prefer_airfryer and not very_tight:
+                        r_uts = recipe_utensils.get(rid, set())
+                        if "airfryer" in r_uts:
+                            score += 2.4
+                        elif "horno" in r_uts and "horno" not in user_utensils:
+                            score += 1.4
 
                     # Exclude recipes from previous week(s) when regenerating
                     if rid in exclude_recipe_ids:
@@ -1547,10 +1568,16 @@ class DietPlannerService:
                             adj_repeat_pen = (
                                 2.5 if (allow_adjacent_repeat and cand.recipe_id in (prev_rid, next_rid)) else 0.0
                             )
+                            airfryer_pen = 0.0
+                            if prefer_airfryer:
+                                c_uts = recipe_utensils.get(cand.recipe_id, set())
+                                if "airfryer" not in c_uts and not ("horno" in c_uts and "horno" not in user_utensils):
+                                    airfryer_pen = 1.8
                             repeat_pen = (
                                 0.35 * w_counts[cand.recipe_id]
                                 + 0.10 * t_counts[cand.recipe_id]
                                 + adj_repeat_pen
+                                + airfryer_pen
                                 + (0.20 * fam_clash if not allow_adjacent_repeat else 0.0)
                             )
                             swap_obj = cand_total + repeat_pen
@@ -1574,8 +1601,9 @@ class DietPlannerService:
         current_total = _run_local_search_pass(
             True, False, 32 if period_days <= 7 else 44, 18, request.budget_eur, current_total
         )
+        pass2_target = request.budget_eur if (tight_budget or "ahorro" in active_goals) else budget_cap
         current_total = _run_local_search_pass(
-            False, False, 32 if period_days <= 7 else 44, 60, budget_cap, current_total
+            False, False, 32 if period_days <= 7 else 44, 60, pass2_target, current_total
         )
 
         # If still over budget due to multi-meal pack lock-in (e.g. 2 meals sharing an
