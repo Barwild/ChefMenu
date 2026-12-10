@@ -19,13 +19,14 @@ import { api, ApiError, formatEur } from '../services/api';
 import { DIET_EXTRA_OPTIONS, DIET_OPTIONS, getCookingMethodBadges, getCountryByCode } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import {
-  colors,
   MAX_SHELL_WIDTH,
   radius,
   shadows,
   spacing,
+  ThemeColors,
   typography,
 } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -68,6 +69,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   onOpenOnboarding,
   onGoToComparator,
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { height: windowHeight } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -772,6 +775,18 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     <Text style={styles.slotLabel}>{tSlotLabel(meal.slot, meal.slot_label)}</Text>
                   </View>
                   <View style={styles.mealMetaRight}>
+                    {meal.servings !== plan.request.people ? (
+                      <View style={styles.timeBadge}>
+                        <Ionicons
+                          name="person-outline"
+                          size={12}
+                          color={colors.primary}
+                        />
+                        <Text style={[styles.timeText, { color: colors.primary }]}>
+                          {meal.servings} {tx('pers.', 'serv.')}
+                        </Text>
+                      </View>
+                    ) : null}
                     <View style={styles.timeBadge}>
                       <Ionicons
                         name="time-outline"
@@ -1230,7 +1245,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,

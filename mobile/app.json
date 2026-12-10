@@ -9,7 +9,10 @@
     "backgroundColor": "#F4FBF8",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "ie.chefmenu.app"
+      "bundleIdentifier": "ie.chefmenu.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "ie.chefmenu.app",
@@ -26,6 +29,12 @@
       "shortName": "ChefMenu EU",
       "themeColor": "#006A60",
       "backgroundColor": "#F4FBF8"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e015c912-bea9-49cb-8083-eb267570d26d"
+      }
+    },
+    "owner": "barwild"
   }
 }

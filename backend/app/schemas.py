@@ -222,6 +222,7 @@ class PlanRequest(BaseModel):
     preferred_store: PreferredStoreId = "auto"
     meals_per_day: int = Field(default=3, ge=2, le=4)
     include_snacks: bool = True
+    breakfast_people: Optional[int] = Field(default=None, ge=0, le=12)
     pantry_items: list[str] = Field(default_factory=list)
     use_ai_recipes: bool = False
     exclude_recipe_ids: list[str] = Field(default_factory=list)

@@ -24,20 +24,25 @@ import {
 import {
   ALLERGY_OPTIONS,
   buildPreferredStoreOptions,
+  calculateBmi,
+  calculateEstablishedKcal,
+  calculateMaintenanceKcal,
   CALORIE_OPTIONS,
   COMMON_DISLIKES,
   DEFAULT_PANTRY_OPTIONS,
   DIET_EXTRA_OPTIONS,
   DIET_OPTIONS,
   FALLBACK_COUNTRIES,
+  getBmiCategory,
   getCountryByCode,
-  getRecommendedKcalForDiet,
   GOAL_OPTIONS,
+  KITCHEN_UTENSIL_OPTIONS,
   PORTION_OPTIONS,
 } from '../constants/onboardingData';
 import { api, ApiError, getApiBaseUrl, saveApiBaseUrl } from '../services/api';
 import { useLanguage } from '../i18n';
-import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
+import { radius, shadows, spacing, ThemeColors, typography } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -52,6 +57,8 @@ interface OnboardingScreenProps {
 
 const TOTAL_STEPS = 4;
 const PEOPLE_PRESETS = [1, 2, 3, 4, 6];
+const WEIGHT_PRESETS = [55, 65, 75, 85, 95];
+const HEIGHT_PRESETS = [160, 170, 175, 180, 185];
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   onPlanGenerated,
@@ -60,6 +67,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   initialRequest,
 }) => {
   const { isEn, tx, tCountry, appName } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(1);
 
@@ -89,13 +98,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   // Step 1
   const [people, setPeople] = useState(initialRequest?.people ?? 2);
+  const [weightKg, setWeightKg] = useState(initialRequest?.weight_kg ?? 70);
+  const [heightCm, setHeightCm] = useState(initialRequest?.height_cm ?? 172);
   const [goals, setGoals] = useState<NutritionGoal[]>(() =>
     initialRequest?.goals?.length
       ? initialRequest.goals
       : [initialRequest?.goal ?? 'equilibrada']
   );
-  const [includeSnacks, setIncludeSnacks] = useState<boolean>(
-    initialRequest?.include_snacks ?? true
+  const [mealsPerDay, setMealsPerDay] = useState<2 | 3 | 4>(() => {
+    const m = initialRequest?.meals_per_day;
+    if (m === 2 || m === 3 || m === 4) return m;
+    return initialRequest?.include_snacks === false ? 3 : 4;
+  });
+  const [includeSnacksForTwo, setIncludeSnacksForTwo] = useState<boolean>(
+    initialRequest?.meals_per_day === 2 ? Boolean(initialRequest?.include_snacks) : false
+  );
+  const [breakfastPeople, setBreakfastPeople] = useState<number | null>(
+    initialRequest?.breakfast_people ?? null
   );
   const [portionSize, setPortionSize] = useState<PortionSize>(
     initialRequest?.portion_size ?? 'normal'
@@ -110,14 +129,35 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [dietOptions, setDietOptions] = useState<string[]>(
     initialRequest?.diet_options ?? []
   );
+  const [kitchenUtensils, setKitchenUtensils] = useState<string[]>(
+    initialRequest?.kitchen_utensils ?? []
+  );
   const [dailyKcalTarget, setDailyKcalTarget] = useState<number | null>(
     initialRequest?.daily_kcal_target ?? null
   );
 
   const recommendedKcal = useMemo(
-    () => getRecommendedKcalForDiet(dietTypes, goals, portionSize),
-    [dietTypes, goals, portionSize]
+    () => calculateEstablishedKcal(weightKg, heightCm, goals, portionSize),
+    [weightKg, heightCm, goals, portionSize]
   );
+
+  const bmiValue = useMemo(
+    () => calculateBmi(weightKg, heightCm),
+    [weightKg, heightCm]
+  );
+
+  const bmiCategory = useMemo(
+    () => getBmiCategory(bmiValue, isEn),
+    [bmiValue, isEn]
+  );
+
+  const maintenanceKcal = useMemo(
+    () => calculateMaintenanceKcal(weightKg, heightCm),
+    [weightKg, heightCm]
+  );
+
+  const isWeightLossGoal =
+    goals.includes('perder_peso') && !goals.includes('ganar_musculo');
 
   const closestPresetKcal = useMemo(() => {
     const presets = CALORIE_OPTIONS.filter((o) => o.kcal !== null).map(
@@ -364,8 +404,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         diet_type: dietTypes[0],
         diet_types: dietTypes,
         diet_options: dietOptions,
+        kitchen_utensils: kitchenUtensils,
         portion_size: portionSize,
         daily_kcal_target: dailyKcalTarget,
+        weight_kg: weightKg,
+        height_cm: heightCm,
         goal: goals[0],
         goals,
         disliked_ingredients: disliked,
@@ -374,8 +417,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         budget_period: budgetPeriod,
         custom_days: budgetPeriod === 'days' ? customDays : 7,
         preferred_store: safePreferredStore,
-        meals_per_day: includeSnacks ? 4 : 3,
-        include_snacks: includeSnacks,
+        meals_per_day: mealsPerDay,
+        include_snacks: mealsPerDay === 4 ? true : mealsPerDay === 2 ? includeSnacksForTwo : false,
+        breakfast_people: mealsPerDay >= 3 && people >= 2 ? breakfastPeople : null,
         pantry_items: pantryItems,
         use_ai_recipes: false,
       };
@@ -636,6 +680,174 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>
+                  {tx('Peso y altura', 'Weight & height')}
+                </Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {tx(`~${recommendedKcal} kcal/día`, `~${recommendedKcal} kcal/day`)}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardSubtitle}>
+                {tx(
+                  'Calculamos tu IMC y unas calorías realistas según tu peso, altura y objetivo.',
+                  'We calculate your BMI and realistic calories from your weight, height and goal.'
+                )}
+              </Text>
+
+              <View style={styles.bmiBanner}>
+                <View style={styles.bmiTopRow}>
+                  <Text style={styles.bmiTitle}>
+                    {tx(`IMC: ${bmiValue}`, `BMI: ${bmiValue}`)} · {bmiCategory.label}
+                  </Text>
+                  <View style={styles.bmiBadge}>
+                    <Text style={styles.bmiBadgeText}>
+                      {isWeightLossGoal && recommendedKcal < maintenanceKcal
+                        ? tx(
+                            `Déficit: -${maintenanceKcal - recommendedKcal} kcal`,
+                            `Deficit: -${maintenanceKcal - recommendedKcal} kcal`
+                          )
+                        : tx(`Mant.: ~${maintenanceKcal} kcal`, `Maint.: ~${maintenanceKcal} kcal`)}
+                    </Text>
+                  </View>
+                </View>
+                {isWeightLossGoal ? (
+                  <Text style={styles.bmiSub}>
+                    {bmiValue < 18.5
+                      ? tx(
+                          'Tu IMC está en bajo peso: mantenemos un aporte calórico seguro sin déficit agresivo.',
+                          'Your BMI is underweight: we keep a safe calorie intake without an aggressive deficit.'
+                        )
+                      : tx(
+                          `Mantenimiento estimado ~${maintenanceKcal} kcal/día → dieta en déficit de ~${recommendedKcal} kcal/día.`,
+                          `Estimated maintenance ~${maintenanceKcal} kcal/day → deficit target ~${recommendedKcal} kcal/day.`
+                        )}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.stepperRow}>
+                <Pressable
+                  onPress={() => setWeightKg((w) => Math.max(35, w - 1))}
+                  style={({ pressed }) => [
+                    styles.stepCircleBtn,
+                    weightKg <= 35 && styles.btnDisabled,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  disabled={weightKg <= 35}
+                  accessibilityLabel={tx('Reducir peso', 'Decrease weight')}
+                >
+                  <Ionicons name="remove" size={22} color={colors.onSecondaryContainer} />
+                </Pressable>
+                <View style={styles.stepperCenter}>
+                  <Text style={styles.stepperNumber}>{weightKg}</Text>
+                  <Text style={styles.stepperLabel}>kg</Text>
+                </View>
+                <Pressable
+                  onPress={() => setWeightKg((w) => Math.min(200, w + 1))}
+                  style={({ pressed }) => [
+                    styles.stepCircleBtn,
+                    weightKg >= 200 && styles.btnDisabled,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  disabled={weightKg >= 200}
+                  accessibilityLabel={tx('Aumentar peso', 'Increase weight')}
+                >
+                  <Ionicons name="add" size={22} color={colors.onSecondaryContainer} />
+                </Pressable>
+              </View>
+              <View style={styles.chipsWrap}>
+                {WEIGHT_PRESETS.map((w) => {
+                  const active = weightKg === w;
+                  return (
+                    <Pressable
+                      key={w}
+                      onPress={() => setWeightKg(w)}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                    >
+                      {active ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={15}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {w} kg
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={[styles.stepperRow, { marginTop: spacing.sm }]}>
+                <Pressable
+                  onPress={() => setHeightCm((h) => Math.max(130, h - 1))}
+                  style={({ pressed }) => [
+                    styles.stepCircleBtn,
+                    heightCm <= 130 && styles.btnDisabled,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  disabled={heightCm <= 130}
+                  accessibilityLabel={tx('Reducir altura', 'Decrease height')}
+                >
+                  <Ionicons name="remove" size={22} color={colors.onSecondaryContainer} />
+                </Pressable>
+                <View style={styles.stepperCenter}>
+                  <Text style={styles.stepperNumber}>{heightCm}</Text>
+                  <Text style={styles.stepperLabel}>cm</Text>
+                </View>
+                <Pressable
+                  onPress={() => setHeightCm((h) => Math.min(220, h + 1))}
+                  style={({ pressed }) => [
+                    styles.stepCircleBtn,
+                    heightCm >= 220 && styles.btnDisabled,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  disabled={heightCm >= 220}
+                  accessibilityLabel={tx('Aumentar altura', 'Increase height')}
+                >
+                  <Ionicons name="add" size={22} color={colors.onSecondaryContainer} />
+                </Pressable>
+              </View>
+              <View style={styles.chipsWrap}>
+                {HEIGHT_PRESETS.map((h) => {
+                  const active = heightCm === h;
+                  return (
+                    <Pressable
+                      key={h}
+                      onPress={() => setHeightCm(h)}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                    >
+                      {active ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={15}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {h} cm
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>
                   {tx('¿Cuáles son tus objetivos?', 'What are your goals?')}
                 </Text>
                 <View style={styles.countBadge}>
@@ -698,28 +910,63 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>{tx('Comidas al día', 'Meals per day')}</Text>
+              <Text style={styles.cardSubtitle}>
+                {tx(
+                  'Elige 2, 3 o 4 comidas diarias y adapta quién desayuna en casa.',
+                  'Pick 2, 3 or 4 daily meals and tailor who eats breakfast.'
+                )}
+              </Text>
               {/* Authentic M3 Segmented Button */}
               <View style={styles.segmentedContainer}>
                 <Pressable
-                  onPress={() => setIncludeSnacks(false)}
+                  onPress={() => setMealsPerDay(2)}
                   style={[
                     styles.segmentedItem,
                     styles.segmentedDivider,
-                    !includeSnacks && styles.segmentedItemActive,
+                    mealsPerDay === 2 && styles.segmentedItemActive,
                   ]}
                 >
                   <View style={styles.segmentedLabelRow}>
-                    {!includeSnacks ? (
+                    {mealsPerDay === 2 ? (
                       <Ionicons
                         name="checkmark"
-                        size={16}
+                        size={15}
                         color={colors.onSecondaryContainer}
                       />
                     ) : null}
                     <Text
                       style={[
                         styles.segmentedTitle,
-                        !includeSnacks && styles.segmentedTitleActive,
+                        mealsPerDay === 2 && styles.segmentedTitleActive,
+                      ]}
+                    >
+                      {tx('2 comidas', '2 meals')}
+                    </Text>
+                  </View>
+                  <Text style={styles.segmentedSub}>
+                    {tx('Comida y cena', 'Lunch & dinner')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setMealsPerDay(3)}
+                  style={[
+                    styles.segmentedItem,
+                    styles.segmentedDivider,
+                    mealsPerDay === 3 && styles.segmentedItemActive,
+                  ]}
+                >
+                  <View style={styles.segmentedLabelRow}>
+                    {mealsPerDay === 3 ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={15}
+                        color={colors.onSecondaryContainer}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.segmentedTitle,
+                        mealsPerDay === 3 && styles.segmentedTitleActive,
                       ]}
                     >
                       {tx('3 comidas', '3 meals')}
@@ -730,34 +977,116 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => setIncludeSnacks(true)}
+                  onPress={() => setMealsPerDay(4)}
                   style={[
                     styles.segmentedItem,
-                    includeSnacks && styles.segmentedItemActive,
+                    mealsPerDay === 4 && styles.segmentedItemActive,
                   ]}
                 >
                   <View style={styles.segmentedLabelRow}>
-                    {includeSnacks ? (
+                    {mealsPerDay === 4 ? (
                       <Ionicons
                         name="checkmark"
-                        size={16}
+                        size={15}
                         color={colors.onSecondaryContainer}
                       />
                     ) : null}
                     <Text
                       style={[
                         styles.segmentedTitle,
-                        includeSnacks && styles.segmentedTitleActive,
+                        mealsPerDay === 4 && styles.segmentedTitleActive,
                       ]}
                     >
                       {tx('4 comidas', '4 meals')}
                     </Text>
                   </View>
                   <Text style={styles.segmentedSub}>
-                    {tx('Con snack saludable', 'With healthy snack')}
+                    {tx('Con snack diario', 'With daily snack')}
                   </Text>
                 </Pressable>
               </View>
+
+              {mealsPerDay === 2 ? (
+                <View style={[styles.chipsWrap, { marginTop: 4 }]}>
+                  <Pressable
+                    onPress={() => setIncludeSnacksForTwo((v) => !v)}
+                    style={[
+                      styles.filterChip,
+                      includeSnacksForTwo && styles.filterChipActive,
+                    ]}
+                  >
+                    <Ionicons
+                      name={includeSnacksForTwo ? 'checkmark' : 'cafe-outline'}
+                      size={15}
+                      color={
+                        includeSnacksForTwo
+                          ? colors.onSecondaryContainer
+                          : colors.onSurfaceVariant
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        includeSnacksForTwo && styles.filterChipTextActive,
+                      ]}
+                    >
+                      {tx('Añadir snack (2 comidas + snack)', 'Add snack (2 meals + snack)')}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {mealsPerDay >= 3 && people >= 2 ? (
+                <View style={{ marginTop: 6, gap: 6 }}>
+                  <Text style={styles.cardSubtitle}>
+                    {tx(
+                      '¿Cuántas personas desayunan? (por si alguien en casa no desayuna)',
+                      'How many people eat breakfast? (in case someone skips breakfast)'
+                    )}
+                  </Text>
+                  <View style={styles.chipsWrap}>
+                    <Pressable
+                      onPress={() => setBreakfastPeople(null)}
+                      style={[
+                        styles.filterChip,
+                        (breakfastPeople === null || breakfastPeople >= people) &&
+                          styles.filterChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          (breakfastPeople === null || breakfastPeople >= people) &&
+                            styles.filterChipTextActive,
+                        ]}
+                      >
+                        {tx(`Todas (${people})`, `All (${people})`)}
+                      </Text>
+                    </Pressable>
+                    {Array.from({ length: people - 1 }, (_, i) => i + 1).map((cnt) => {
+                      const active = breakfastPeople === cnt;
+                      return (
+                        <Pressable
+                          key={cnt}
+                          onPress={() => setBreakfastPeople(cnt)}
+                          style={[styles.filterChip, active && styles.filterChipActive]}
+                        >
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              active && styles.filterChipTextActive,
+                            ]}
+                          >
+                            {cnt === 1
+                              ? tx('Solo 1 persona', 'Only 1 person')
+                              : tx(`${cnt} personas`, `${cnt} people`)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.card}>
@@ -819,7 +1148,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>Calorías diarias para tu dieta</Text>
+                <Text style={styles.cardTitle}>
+                  {tx('Calorías diarias establecidas', 'Daily calorie target')}
+                </Text>
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>
                     {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
@@ -827,7 +1158,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 </View>
               </View>
               <Text style={styles.cardSubtitle}>
-                Adaptamos las recetas y cantidades de tu dieta ({dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.
+                {tx(
+                  'Usa las calorías calculadas según tu peso y altura (Automático) o elige una cifra fija.',
+                  'Use the calories calculated from your weight and height (Automatic) or pick a fixed target.'
+                )}
               </Text>
               <View style={styles.goalGrid}>
                 {CALORIE_OPTIONS.map((opt) => {
@@ -864,16 +1198,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           />
                         ) : isSuggested ? (
                           <View style={styles.dietBadge}>
-                            <Text style={styles.dietBadgeText}>Sugerida</Text>
+                            <Text style={styles.dietBadgeText}>
+                              {tx('Sugerida', 'Suggested')}
+                            </Text>
                           </View>
                         ) : null}
                       </View>
                       <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
-                        {opt.label}
+                        {isEn ? opt.labelEn : opt.label}
                       </Text>
                       <Text style={styles.goalSub}>
                         {opt.kcal === null
-                          ? `~${recommendedKcal} kcal/día según tu dieta`
+                          ? tx(
+                              `~${recommendedKcal} kcal/día según peso y altura`,
+                              `~${recommendedKcal} kcal/day from weight & height`
+                            )
+                          : isEn
+                          ? opt.subtitleEn
                           : opt.subtitle}
                       </Text>
                     </Pressable>
@@ -1018,73 +1359,58 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>
-                  {tx('Calorías diarias para tu dieta', 'Daily calories for your diet')}
+                  {tx('¿Qué utensilios de cocina usas?', 'Which kitchen appliances do you use?')}
                 </Text>
-                <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeText}>
-                    {dailyKcalTarget ? `${dailyKcalTarget} kcal` : `~${recommendedKcal} kcal`}
-                  </Text>
-                </View>
+                {kitchenUtensils.length > 0 ? (
+                  <View style={styles.countBadge}>
+                    <Text style={styles.countBadgeText}>
+                      {kitchenUtensils.length}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
               <Text style={styles.cardSubtitle}>
                 {tx(
-                  `Adaptamos las recetas y cantidades de tu dieta (${dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.label ?? d).join(' + ')}) a las calorías que elijas.`,
-                  `We adapt the recipes and portions of your diet (${dietTypes.map((d) => DIET_OPTIONS.find((o) => o.id === d)?.labelEn ?? d).join(' + ')}) to your chosen calories.`
+                  'Selecciona los que tienes (airfryer, horno, sartén…) para adaptar las recetas y sus pasos.',
+                  'Pick what you have (airfryer, oven, skillet…) to adapt recipes and cooking steps.'
                 )}
               </Text>
-              <View style={styles.goalGrid}>
-                {CALORIE_OPTIONS.map((opt) => {
-                  const active = dailyKcalTarget === opt.kcal;
-                  const isSuggested = opt.kcal === closestPresetKcal;
+              <View style={styles.chipsWrap}>
+                {KITCHEN_UTENSIL_OPTIONS.map((opt) => {
+                  const selected = kitchenUtensils.includes(opt.id);
                   return (
                     <Pressable
-                      key={opt.kcal === null ? 'auto' : String(opt.kcal)}
-                      onPress={() => setDailyKcalTarget(opt.kcal)}
-                      style={[styles.goalCard, active && styles.goalCardActive]}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: active }}
+                      key={opt.id}
+                      onPress={() =>
+                        toggleItem(kitchenUtensils, setKitchenUtensils, opt.id)
+                      }
+                      style={[
+                        styles.filterChip,
+                        selected && styles.filterChipActive,
+                      ]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
                     >
-                      <View style={styles.goalCardTop}>
-                        <View
-                          style={[
-                            styles.goalIconWrap,
-                            active && styles.goalIconWrapActive,
-                          ]}
-                        >
-                          <Ionicons
-                            name={opt.kcal === null ? 'sparkles-outline' : 'flame-outline'}
-                            size={18}
-                            color={
-                              active ? colors.onPrimary : colors.onSecondaryContainer
-                            }
-                          />
-                        </View>
-                        {active ? (
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={18}
-                            color={colors.primary}
-                          />
-                        ) : isSuggested ? (
-                          <View style={styles.dietBadge}>
-                            <Text style={styles.dietBadgeText}>
-                              {tx('Sugerida', 'Suggested')}
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      <Text style={[styles.goalTitle, active && styles.goalTitleActive]}>
+                      <Ionicons
+                        name={
+                          (selected
+                            ? 'checkmark'
+                            : opt.icon) as keyof typeof Ionicons.glyphMap
+                        }
+                        size={15}
+                        color={
+                          selected
+                            ? colors.onSecondaryContainer
+                            : colors.onSurfaceVariant
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          selected && styles.filterChipTextActive,
+                        ]}
+                      >
                         {isEn ? opt.labelEn : opt.label}
-                      </Text>
-                      <Text style={styles.goalSub}>
-                        {opt.kcal === null
-                          ? tx(
-                              `~${recommendedKcal} kcal/día según tu dieta`,
-                              `~${recommendedKcal} kcal/day for your diet`
-                            )
-                          : isEn
-                          ? opt.subtitleEn
-                          : opt.subtitle}
                       </Text>
                     </Pressable>
                   );
@@ -1671,7 +1997,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -2297,5 +2623,40 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.1,
+  },
+  bmiBanner: {
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.sm,
+    gap: 4,
+  },
+  bmiTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bmiTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  bmiBadge: {
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+  },
+  bmiBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.onPrimaryContainer,
+  },
+  bmiSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.onSurfaceVariant,
   },
 });

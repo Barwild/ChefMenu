@@ -19,13 +19,14 @@ import { api, ApiError, formatEur } from '../services/api';
 import { getCountryByCode } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import {
-  colors,
   MAX_SHELL_WIDTH,
   radius,
   shadows,
   spacing,
+  ThemeColors,
   typography,
 } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -81,6 +82,8 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   onNewWeek,
 }) => {
   const { isEn, tx, tAisleName, tMeasure, tLeftoverNote } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { height: windowHeight } = useWindowDimensions();
   const [filter, setFilter] = useState<ListFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -1197,7 +1200,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,

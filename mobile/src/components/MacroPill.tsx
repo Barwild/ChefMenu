@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius } from '../theme/tokens';
+import { radius } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 
 type MacroVariant = 'kcal' | 'protein' | 'carbs' | 'fat';
 
@@ -11,20 +12,19 @@ interface MacroPillProps {
   compact?: boolean;
 }
 
-const VARIANT_COLORS: Record<MacroVariant, { bg: string; fg: string }> = {
-  kcal: { bg: colors.kcalBg, fg: colors.kcal },
-  protein: { bg: colors.proteinBg, fg: colors.protein },
-  carbs: { bg: colors.carbsBg, fg: colors.carbs },
-  fat: { bg: colors.fatBg, fg: colors.fat },
-};
-
 export const MacroPill: React.FC<MacroPillProps> = ({
   label,
   value,
   variant,
   compact = false,
 }) => {
-  const palette = VARIANT_COLORS[variant];
+  const { colors } = useTheme();
+  const palette = {
+    kcal: { bg: colors.kcalBg, fg: colors.kcal },
+    protein: { bg: colors.proteinBg, fg: colors.protein },
+    carbs: { bg: colors.carbsBg, fg: colors.carbs },
+    fat: { bg: colors.fatBg, fg: colors.fat },
+  }[variant];
   return (
     <View
       style={[

@@ -24,7 +24,8 @@ import {
   saveCurrentPlan,
   savePantryOverrides,
 } from './src/services/api';
-import { colors, MAX_SHELL_WIDTH, radius, shadows, typography } from './src/theme/tokens';
+import { lightColors, MAX_SHELL_WIDTH, radius, shadows, ThemeColors, typography } from './src/theme/tokens';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { AppLogo } from './src/components/AppLogo';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { LanguageProvider, useLanguage } from './src/i18n';
@@ -95,15 +96,16 @@ class AppErrorBoundary extends React.Component<
   }
   render() {
     if (this.state.hasError) {
+      const fallbackStyles = createStyles(lightColors);
       return (
-        <View style={styles.splash}>
+        <View style={fallbackStyles.splash}>
           <AppLogo size={56} elevated />
-          <Text style={styles.splashText}>Algo salió mal al cargar la vista.</Text>
+          <Text style={fallbackStyles.splashText}>Algo salió mal al cargar la vista.</Text>
           <Pressable
             onPress={() => this.setState({ hasError: false })}
-            style={styles.extendedFab}
+            style={fallbackStyles.extendedFab}
           >
-            <Text style={styles.extendedFabText}>Reintentar</Text>
+            <Text style={fallbackStyles.extendedFabText}>Reintentar</Text>
           </Pressable>
         </View>
       );
@@ -114,14 +116,18 @@ class AppErrorBoundary extends React.Component<
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AppInner />
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AppInner />
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }
 
 function AppInner() {
   const { appName, tx } = useLanguage();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && width > MAX_SHELL_WIDTH + 32;
 
@@ -452,7 +458,7 @@ function AppInner() {
     <AppErrorBoundary>
       <SafeAreaProvider>
         <View style={[styles.outerBg, isWideWeb && styles.outerBgWeb]}>
-          <StatusBar style="dark" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           <SafeAreaView
             style={[styles.shell, isWideWeb && styles.shellWeb]}
             edges={['top', 'bottom']}
@@ -465,7 +471,8 @@ function AppInner() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   outerBg: {
     flex: 1,
     backgroundColor: colors.background,
@@ -542,3 +549,4 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
 });
+}

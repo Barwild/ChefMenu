@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { StoreId } from '../types/api';
-import { colors, getStoreTheme, radius } from '../theme/tokens';
+import { getStoreTheme, radius } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 
 interface StoreBadgeProps {
   storeId: StoreId;
@@ -40,6 +41,7 @@ interface FreshnessBadgeProps {
 }
 
 export const FreshnessBadge: React.FC<FreshnessBadgeProps> = ({ source }) => {
+  const { colors } = useTheme();
   let label = 'Referencia';
   let bg = colors.surfaceContainerHigh;
   let fg = colors.onSurfaceVariant;
@@ -86,7 +88,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   text: {
-    color: colors.onPrimary,
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.15,

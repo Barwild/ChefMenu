@@ -247,6 +247,38 @@ export function getRecommendedKcalForDiet(
   return Math.round(((0.6 * goalAvg + 0.4 * dietAvg) * mult) / 50) * 50;
 }
 
+export type BmiCategory = 'bajo_peso' | 'normopeso' | 'sobrepeso' | 'obesidad';
+
+export function calculateBmi(weightKg: number, heightCm: number): number {
+  const heightM = Math.max(0.5, heightCm / 100);
+  return Math.round((weightKg / (heightM * heightM)) * 10) / 10;
+}
+
+export function getBmiCategory(
+  bmi: number,
+  isEn: boolean
+): { id: BmiCategory; label: string } {
+  if (bmi < 18.5) {
+    return { id: 'bajo_peso', label: isEn ? 'Underweight' : 'Bajo peso' };
+  }
+  if (bmi < 25) {
+    return { id: 'normopeso', label: isEn ? 'Normal weight' : 'Normopeso' };
+  }
+  if (bmi < 30) {
+    return { id: 'sobrepeso', label: isEn ? 'Overweight' : 'Sobrepeso' };
+  }
+  return { id: 'obesidad', label: isEn ? 'Obesity' : 'Obesidad' };
+}
+
+export function calculateMaintenanceKcal(
+  weightKg: number,
+  heightCm: number
+): number {
+  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * 30 - 78;
+  const tdee = bmr * 1.45;
+  return Math.max(1200, Math.min(4000, Math.round(tdee / 50) * 50));
+}
+
 export function calculateEstablishedKcal(
   weightKg: number,
   heightCm: number,
@@ -255,9 +287,29 @@ export function calculateEstablishedKcal(
 ): number {
   const bmr = 10 * weightKg + 6.25 * heightCm - 5 * 30 - 78;
   let tdee = bmr * 1.45;
-  if (goals.includes('perder_peso') && !goals.includes('ganar_musculo')) {
-    tdee -= 350;
-  } else if (goals.includes('ganar_musculo') && !goals.includes('perder_peso')) {
+  const bmi = calculateBmi(weightKg, heightCm);
+  const isWeightLoss =
+    goals.includes('perder_peso') && !goals.includes('ganar_musculo');
+  const isMuscleGain =
+    goals.includes('ganar_musculo') && !goals.includes('perder_peso');
+
+  if (isWeightLoss) {
+    if (bmi < 18.5) {
+      tdee = Math.max(1400, tdee);
+    } else if (bmi < 25) {
+      tdee -= Math.max(350, tdee * 0.18);
+    } else if (bmi < 30) {
+      tdee -= Math.max(450, tdee * 0.2);
+    } else {
+      tdee -= Math.min(700, Math.max(500, tdee * 0.22));
+    }
+    const portionAdj =
+      portionSize === 'poco' ? 0.93 : portionSize === 'mucho' ? 1.04 : 1.0;
+    const rounded = Math.round((tdee * portionAdj) / 50) * 50;
+    return Math.max(1200, Math.min(3800, rounded));
+  }
+
+  if (isMuscleGain) {
     tdee += 300;
   }
   const portionAdj =

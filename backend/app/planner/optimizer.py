@@ -132,18 +132,58 @@ def portion_multiplier_for_request(request: PlanRequest) -> float:
     return _PORTION_MULTIPLIERS.get(getattr(request, "portion_size", "normal"), 1.0)
 
 
+def calculate_bmi(weight_kg: float, height_cm: int | float) -> float:
+    """Calculate Body Mass Index (IMC) from weight (kg) and height (cm)."""
+    height_m = max(0.5, float(height_cm) / 100.0)
+    return round(float(weight_kg) / (height_m * height_m), 1)
+
+
+def bmi_category_es(bmi: float) -> str:
+    """Return Spanish BMI category label."""
+    if bmi < 18.5:
+        return "Bajo peso"
+    if bmi < 25.0:
+        return "Normopeso"
+    if bmi < 30.0:
+        return "Sobrepeso"
+    return "Obesidad"
+
+
+def calculate_maintenance_kcal(weight_kg: float, height_cm: int | float) -> int:
+    """Estimate maintenance TDEE (kcal/day) from weight (kg) and height (cm)."""
+    bmr = (10.0 * float(weight_kg)) + (6.25 * float(height_cm)) - (5.0 * 30.0) - 78.0
+    tdee = bmr * 1.45
+    return int(max(1200, min(4000, round(tdee / 50.0) * 50)))
+
+
 def calculate_established_kcal(
     weight_kg: float,
     height_cm: int | float,
     goals: list[str],
     portion_size: str = "normal",
 ) -> int:
-    """Estimate daily kcal from weight (kg), height (cm), goals, and portion preference."""
+    """Estimate daily kcal from weight (kg), height (cm), BMI, goals, and portion preference."""
     bmr = (10.0 * float(weight_kg)) + (6.25 * float(height_cm)) - (5.0 * 30.0) - 78.0
     tdee = bmr * 1.45
-    if "perder_peso" in goals and "ganar_musculo" not in goals:
-        tdee -= 350.0
-    elif "ganar_musculo" in goals and "perder_peso" not in goals:
+    bmi = calculate_bmi(weight_kg, height_cm)
+    is_weight_loss = "perder_peso" in goals and "ganar_musculo" not in goals
+    is_muscle_gain = "ganar_musculo" in goals and "perder_peso" not in goals
+
+    if is_weight_loss:
+        if bmi < 18.5:
+            # Avoid unsafe deficit if already underweight
+            target = max(1400.0, tdee)
+        elif bmi < 25.0:
+            target = tdee - max(350.0, tdee * 0.18)
+        elif bmi < 30.0:
+            target = tdee - max(450.0, tdee * 0.20)
+        else:
+            target = tdee - min(700.0, max(500.0, tdee * 0.22))
+        portion_adj = {"poco": 0.93, "normal": 1.0, "mucho": 1.04}.get(portion_size, 1.0)
+        raw = round((target * portion_adj) / 50.0) * 50
+        return int(max(1200, min(3800, raw)))
+
+    if is_muscle_gain:
         tdee += 300.0
     portion_adj = {"poco": 0.90, "normal": 1.0, "mucho": 1.12}.get(portion_size, 1.0)
     raw = round((tdee * portion_adj) / 50.0) * 50
@@ -182,7 +222,7 @@ def _day_calorie_multiplier(day_recipes: list[RecipeDef], request: PlanRequest) 
     target = float(effective_daily_kcal_target(request))
     raw_kcal = sum(r.kcal_per_serving for r in day_recipes)
     mult = target / max(1.0, float(raw_kcal))
-    return max(0.55, min(1.85, mult))
+    return max(0.55, min(2.5, mult))
 
 _SLOT_KCAL_SHARE: dict[MealSlot, float] = {
     "desayuno": 0.22,
@@ -211,9 +251,19 @@ def resolve_allergies(allergies: list[str]) -> tuple[set[str], set[str]]:
     return allergen_tags, extra_ing_ids
 
 
+def _slot_people(slot: MealSlot, request: PlanRequest) -> int:
+    """Return effective servings count for a meal slot, supporting per-person breakfast."""
+    bp = getattr(request, "breakfast_people", None)
+    if slot == "desayuno" and bp is not None:
+        return max(0, min(request.people, int(bp)))
+    return request.people
+
+
 def active_slots_for_request(request: PlanRequest) -> list[MealSlot]:
-    """Resolve daily meal slots from meals_per_day and include_snacks."""
-    if request.meals_per_day == 2:
+    """Resolve daily meal slots from meals_per_day, include_snacks, and breakfast_people."""
+    bp = getattr(request, "breakfast_people", None)
+    skip_breakfast = bp is not None and int(bp) == 0
+    if request.meals_per_day == 2 or skip_breakfast:
         slots: list[MealSlot] = ["comida", "cena"]
         if request.include_snacks:
             slots.append("snack")
@@ -476,38 +526,45 @@ def filter_recipes_for_slot(
 
     user_utensils = set(getattr(request, "kitchen_utensils", []) or [])
 
-    if extra_opts:
-        opt_matched = [r for r in base_pool if all(_matches_diet_option(r, o) for o in extra_opts)]
-        if len(opt_matched) >= 6:
-            pool = opt_matched
-        else:
-            # If stacked options leave < 6 recipes, expand with recipes matching the most options
-            ranked = sorted(
-                base_pool,
-                key=lambda r: (
-                    -sum(1 for o in extra_opts if _matches_diet_option(r, o)),
-                    *_utensil_compatibility_score(r, user_utensils),
-                    r.prep_minutes,
-                    r.recipe_id,
-                ),
-            )
-            return ranked[: max(6, len(opt_matched))]
-    else:
-        pool = base_pool
-
-    if user_utensils:
-        compatible = [r for r in pool if _utensil_compatibility_score(r, user_utensils)[0] == 0]
-        if len(compatible) >= 6:
-            return sorted(
-                compatible,
-                key=lambda r: (*_utensil_compatibility_score(r, user_utensils), r.prep_minutes, r.recipe_id),
-            )
+    def _apply_utensil_filter(candidates: list[RecipeDef]) -> list[RecipeDef]:
+        if not candidates:
+            return []
+        pool_ut = candidates
+        # Never serve airfryer-only recipes when the user does not have an airfryer
+        if "airfryer" not in user_utensils:
+            no_airfryer = [r for r in pool_ut if "airfryer" not in _infer_recipe_utensils(r)]
+            if no_airfryer:
+                pool_ut = no_airfryer
+        if user_utensils:
+            compatible = [r for r in pool_ut if _utensil_compatibility_score(r, user_utensils)[0] == 0]
+            if compatible:
+                return sorted(
+                    compatible,
+                    key=lambda r: (*_utensil_compatibility_score(r, user_utensils), r.prep_minutes, r.recipe_id),
+                )
         return sorted(
-            pool,
+            pool_ut,
             key=lambda r: (*_utensil_compatibility_score(r, user_utensils), r.prep_minutes, r.recipe_id),
         )
 
-    return pool
+    if extra_opts:
+        opt_matched = [r for r in base_pool if all(_matches_diet_option(r, o) for o in extra_opts)]
+        utensil_opt_matched = _apply_utensil_filter(opt_matched) if opt_matched else []
+        if utensil_opt_matched:
+            return utensil_opt_matched
+        # Fallback only if zero recipes match all extra_opts + utensils; still apply utensil filter first
+        utensil_base = _apply_utensil_filter(base_pool)
+        return sorted(
+            utensil_base,
+            key=lambda r: (
+                -sum(1 for o in extra_opts if _matches_diet_option(r, o)),
+                *_utensil_compatibility_score(r, user_utensils),
+                r.prep_minutes,
+                r.recipe_id,
+            ),
+        )
+
+    return _apply_utensil_filter(base_pool)
 
 
 def _fast_basket_total(
@@ -520,18 +577,20 @@ def _fast_basket_total(
     """Fast pack-rounded basket total (excluding pantry) for local search optimization."""
     totals: dict[str, float] = {}
     for day_recipes in grid:
-        day_servings = (
-            request.people * _day_calorie_multiplier(day_recipes, request)
+        day_mult = (
+            _day_calorie_multiplier(day_recipes, request)
             if request is not None and getattr(request, "daily_kcal_target", None) is not None
-            else effective_servings
+            else (effective_servings / max(1, request.people) if request is not None else effective_servings)
         )
         for recipe in day_recipes:
+            slot_ppl = _slot_people(recipe.slot, request) if request is not None else 1
+            meal_servings = slot_ppl * day_mult if request is not None else effective_servings
             for ing in recipe.ingredients:
                 if ing.ingredient_id in pantry_ids:
                     continue
                 price = store_prices.get(ing.ingredient_id)
                 pack_unit = price.pack_unit if price is not None else ing.unit
-                amt = _convert_amount(ing.amount * day_servings, ing.unit, pack_unit, ing.ingredient_id)
+                amt = _convert_amount(ing.amount * meal_servings, ing.unit, pack_unit, ing.ingredient_id)
                 totals[ing.ingredient_id] = totals.get(ing.ingredient_id, 0.0) + amt
 
     basket_total = 0.0
@@ -612,7 +671,7 @@ def _build_days_from_grid(
         meals = [
             _build_planned_meal(
                 r,
-                people,
+                _slot_people(r.slot, request) if request is not None else people,
                 store_prices,
                 portion_multiplier=day_mult,
                 kitchen_utensils=utensils,
@@ -732,6 +791,29 @@ def _generate_tips(
     if utensils:
         names = ", ".join(_UTENSIL_LABELS_ES.get(u, u) for u in utensils)
         tips.append(f"Recetas y pasos adaptados a tus utensilios: {names}.")
+
+    bp = getattr(request, "breakfast_people", None)
+    if bp is not None and 0 < int(bp) < request.people:
+        tips.append(
+            f"Desayunos calculados para {int(bp)} persona(s) y comidas/cenas para {request.people} personas."
+        )
+
+    weight_kg = getattr(request, "weight_kg", None)
+    height_cm = getattr(request, "height_cm", None)
+    if weight_kg is not None and height_cm is not None:
+        bmi = calculate_bmi(weight_kg, height_cm)
+        cat = bmi_category_es(bmi)
+        maint = calculate_maintenance_kcal(weight_kg, height_cm)
+        target_kcal = effective_daily_kcal_target(request)
+        active_goals = effective_goals(request)
+        if "perder_peso" in active_goals and "ganar_musculo" not in active_goals and target_kcal < maint:
+            deficit = maint - target_kcal
+            tips.append(
+                f"IMC calculado: {bmi} ({cat}). Objetivo en déficit calórico (~{target_kcal} kcal/día, "
+                f"-{deficit} kcal respecto a mantenimiento ~{maint} kcal)."
+            )
+        else:
+            tips.append(f"IMC calculado: {bmi} ({cat}). Objetivo calórico estimado: ~{target_kcal} kcal/día.")
 
     # Country & supermarket-specific loyalty saving tips
     if request.country == "IE":
@@ -1275,8 +1357,10 @@ class DietPlannerService:
         recipe_ings: dict[str, set[str]] = {}
         recipe_families: dict[str, frozenset[str]] = {}
         for slot in slots:
+            slot_ppl = _slot_people(slot, request)
+            slot_servings = slot_ppl * portion_mult
             for r in candidates_by_slot[slot]:
-                recipe_cost[r.recipe_id] = compute_recipe_cost_eur(r, effective_servings, store_prices)
+                recipe_cost[r.recipe_id] = compute_recipe_cost_eur(r, slot_servings, store_prices)
                 recipe_ings[r.recipe_id] = {
                     i.ingredient_id for i in r.ingredients if i.ingredient_id not in pantry_ids
                 }
@@ -1394,13 +1478,21 @@ class DietPlannerService:
                         else:
                             score -= 1.2 * (cand.carbs_g / 50.0)
 
-                    # Prioritize airfryer recipes whenever user has an airfryer
-                    if prefer_airfryer and not very_tight:
-                        r_uts = recipe_utensils.get(rid, set())
+                    # Utensil scoring: prioritize airfryer when user has it; penalize missing utensils otherwise
+                    r_uts = recipe_utensils.get(rid, set())
+                    if prefer_airfryer:
                         if "airfryer" in r_uts:
-                            score += 2.4
+                            score += 5.5
                         elif "horno" in r_uts and "horno" not in user_utensils:
-                            score += 1.4
+                            score += 2.5
+                    elif user_utensils:
+                        missing_uts, _, direct_uts = _utensil_compatibility_score(cand, user_utensils)
+                        if missing_uts > 0:
+                            score -= 10.0 * missing_uts
+                        else:
+                            score += 0.35 * direct_uts
+                    elif "airfryer" in r_uts:
+                        score -= 12.0
 
                     # Exclude recipes from previous week(s) when regenerating
                     if rid in exclude_recipe_ids:
@@ -1934,13 +2026,13 @@ class DietPlannerService:
         if has_explicit or has_metrics:
             other_kcal = sum(m.kcal_per_serving for m in target_day.meals if m.slot != slot)
             desired_slot = max(180.0, float(effective_daily_kcal_target(existing.request)) - other_kcal)
-            swap_mult = max(0.55, min(1.85, desired_slot / max(1.0, float(chosen.kcal_per_serving))))
+            swap_mult = max(0.55, min(2.5, desired_slot / max(1.0, float(chosen.kcal_per_serving))))
         else:
             swap_mult = portion_multiplier_for_request(existing.request)
 
         new_meal = _build_planned_meal(
             chosen,
-            existing.request.people,
+            _slot_people(slot, existing.request),
             store_prices,
             portion_multiplier=swap_mult,
             kitchen_utensils=list(getattr(existing.request, "kitchen_utensils", []) or []),

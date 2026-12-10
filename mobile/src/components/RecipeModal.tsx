@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Modal,
   Pressable,
@@ -11,13 +11,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { PlannedMeal } from '../types/api';
 import {
-  colors,
   MAX_SHELL_WIDTH,
   radius,
   shadows,
   spacing,
+  ThemeColors,
   typography,
 } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { formatEur } from '../services/api';
 import { getCookingMethodBadges } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
@@ -41,6 +42,8 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   currencySymbol = '€',
 }) => {
   const { isEn, tx, tSlotLabel, tMeasure } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { height: windowHeight } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -235,7 +238,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: colors.scrim,

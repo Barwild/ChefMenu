@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLanguage } from '../i18n';
-import { colors, radius } from '../theme/tokens';
+import { radius, ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 
 export const LanguageToggle: React.FC = () => {
   const { lang, setLang } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Language">
@@ -28,7 +31,7 @@ export const LanguageToggle: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',

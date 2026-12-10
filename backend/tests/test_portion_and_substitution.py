@@ -489,6 +489,103 @@ def test_airfryer_prioritized_in_plan_when_selected(isolated_services):
     assert len(airfryer_meals) >= 10
 
 
+def test_no_airfryer_when_not_selected_even_with_diet_options(isolated_services):
+    _, planner = isolated_services
+    for utensils in (["sarten", "olla", "horno"], []):
+        plan = planner.generate_plan(
+            PlanRequest(
+                country="IE",
+                people=1,
+                diet_type="mediterranea",
+                diet_options=["rapido", "alta_proteina"],
+                goal="equilibrada",
+                kitchen_utensils=utensils,
+                budget_eur=85.0,
+                budget_period="weekly",
+                meals_per_day=4,
+                include_snacks=True,
+            )
+        )
+        airfryer_meals = [
+            meal
+            for day in plan.days
+            for meal in day.meals
+            if "airfryer" in meal.cooking_methods or "airfryer" in meal.title.lower()
+        ]
+        assert airfryer_meals == []
+
+
+def test_weight_loss_bmi_and_caloric_deficit(isolated_services):
+    from app.planner.optimizer import (
+        calculate_bmi,
+        calculate_established_kcal,
+        calculate_maintenance_kcal,
+    )
+
+    _, planner = isolated_services
+    bmi = calculate_bmi(95, 175)
+    assert 30.5 <= bmi <= 31.5
+    maint = calculate_maintenance_kcal(95, 175)
+    deficit_kcal = calculate_established_kcal(95, 175, ["perder_peso"], "mucho")
+    assert deficit_kcal <= maint - 400
+
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="ES",
+            people=1,
+            diet_type="mediterranea",
+            goal="perder_peso",
+            weight_kg=95,
+            height_cm=175,
+            portion_size="normal",
+            kitchen_utensils=["sarten", "olla"],
+            budget_eur=80.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=True,
+        )
+    )
+    assert plan.nutrition_summary.avg_kcal_per_person_day <= maint - 350
+    assert any("imc calculado" in tip.lower() and "déficit calórico" in tip.lower() for tip in plan.tips)
+
+
+def test_flexible_meals_and_breakfast_people(isolated_services):
+    _, planner = isolated_services
+    plan_2meals = planner.generate_plan(
+        PlanRequest(
+            country="ES",
+            people=2,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            meals_per_day=2,
+            include_snacks=False,
+            budget_eur=80.0,
+            budget_period="weekly",
+        )
+    )
+    assert all([m.slot for m in d.meals] == ["comida", "cena"] for d in plan_2meals.days)
+
+    plan_split = planner.generate_plan(
+        PlanRequest(
+            country="ES",
+            people=2,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            meals_per_day=3,
+            include_snacks=False,
+            breakfast_people=1,
+            budget_eur=80.0,
+            budget_period="weekly",
+        )
+    )
+    for day in plan_split.days:
+        by_slot = {m.slot: m for m in day.meals}
+        assert by_slot["desayuno"].servings == 1
+        assert by_slot["comida"].servings == 2
+        assert by_slot["cena"].servings == 2
+    assert any("desayunos calculados para 1 persona" in tip.lower() for tip in plan_split.tips)
+
+
 
 
 

@@ -13,13 +13,14 @@ import { api, ApiError, formatEur } from '../services/api';
 import { getCountryByCode } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import {
-  colors,
   getStoreTheme,
   radius,
   shadows,
   spacing,
+  ThemeColors,
   typography,
 } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -37,6 +38,8 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   onGoToShopping,
 }) => {
   const { tx, tCountry } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [switchingStore, setSwitchingStore] = useState<StoreId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -407,7 +410,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,

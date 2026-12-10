@@ -8,89 +8,183 @@ import { StoreId } from '../types/api';
  * Includes full M3 tonal surface hierarchy, semantic roles, typography scale,
  * shape tokens, and elevation levels while keeping backwards-compatible keys.
  */
-export const colors = {
-  // M3 Primary (Irish Culinary Emerald / Teal)
-  primary: '#006A60',
+export type ThemeMode = 'light' | 'dark';
+
+export const lightColors = {
+  // M3 Primary (Softened Culinary Emerald / Teal)
+  primary: '#1B6B61',
   onPrimary: '#FFFFFF',
-  primaryDark: '#004F47',
-  primaryContainer: '#9EF2E4',
-  onPrimaryContainer: '#00201C',
+  primaryDark: '#125048',
+  primaryContainer: '#CFEBE5',
+  onPrimaryContainer: '#0C3530',
   // Legacy aliases
-  primaryLight: '#9EF2E4',
-  primarySoft: '#E2F5F1',
+  primaryLight: '#CFEBE5',
+  primarySoft: '#E7F3F0',
 
   // M3 Secondary (Muted Sage Teal)
-  secondary: '#4A635F',
+  secondary: '#4F6662',
   onSecondary: '#FFFFFF',
-  secondaryContainer: '#CCE8E2',
-  onSecondaryContainer: '#05201C',
+  secondaryContainer: '#DCE9E5',
+  onSecondaryContainer: '#18302C',
 
   // M3 Tertiary (Warm Culinary Terracotta / Amber)
-  tertiary: '#9C4500',
+  tertiary: '#9D5320',
   onTertiary: '#FFFFFF',
-  tertiaryContainer: '#FFDBCB',
-  onTertiaryContainer: '#331200',
+  tertiaryContainer: '#FBE2D4',
+  onTertiaryContainer: '#3E1D07',
 
   // Mint / Emerald accent aliases
-  mint: '#00877A',
-  mintLight: '#9EF2E4',
-  mintDark: '#004F47',
+  mint: '#238276',
+  mintLight: '#CFEBE5',
+  mintDark: '#125048',
 
-  // M3 Layered Tonal Surfaces
-  background: '#F4FBF8',
-  surface: '#FFFFFF',
-  surfaceContainerLowest: '#FFFFFF',
-  surfaceContainerLow: '#EEF5F2',
-  surfaceContainer: '#E7F0EC',
-  surfaceContainerHigh: '#E0EAE5',
-  surfaceContainerHighest: '#D9E4DF',
-  surfaceMuted: '#E7F0EC',
-  surfaceTint: '#EEF5F2',
-  surfaceVariant: '#DAE5E1',
+  // M3 Layered Tonal Surfaces (Soft warm-sage neutrals, low glare)
+  background: '#F2F5F3',
+  surface: '#FAFBF9',
+  surfaceContainerLowest: '#FCFDFC',
+  surfaceContainerLow: '#EEF2EF',
+  surfaceContainer: '#E6ECE8',
+  surfaceContainerHigh: '#DEE6E1',
+  surfaceContainerHighest: '#D6DFDA',
+  surfaceMuted: '#E6ECE8',
+  surfaceTint: '#EEF2EF',
+  surfaceVariant: '#DCE4DF',
 
-  // M3 On-Surface / Typography roles
-  onSurface: '#171D1B',
-  onSurfaceVariant: '#3F4946',
-  text: '#171D1B',
-  textSecondary: '#3F4946',
-  textMuted: '#606B68',
-  textLight: '#85918D',
-  textInverse: '#FFFFFF',
+  // M3 On-Surface / Typography roles (Soft charcoal, comfortable contrast)
+  onSurface: '#232D2A',
+  onSurfaceVariant: '#4B5753',
+  text: '#232D2A',
+  textSecondary: '#4B5753',
+  textMuted: '#6A7772',
+  textLight: '#8B9793',
+  textInverse: '#FAFBF9',
 
-  // M3 Outlines & Borders
-  outline: '#6F7976',
-  outlineVariant: '#BEC9C5',
-  border: '#DCE5E1',
-  borderStrong: '#BEC9C5',
+  // M3 Outlines & Borders (Subtle, non-harsh)
+  outline: '#76827E',
+  outlineVariant: '#C7D1CD',
+  border: '#DFE6E2',
+  borderStrong: '#C7D1CD',
 
   // M3 Semantic & Error roles
-  error: '#BA1A1A',
+  error: '#B53835',
   onError: '#FFFFFF',
-  errorContainer: '#FFDAD6',
-  onErrorContainer: '#410002',
+  errorContainer: '#FADEDC',
+  onErrorContainer: '#4A1211',
 
-  success: '#006E4B',
-  successBg: '#D4F7E6',
-  warning: '#9C4500',
-  warningBg: '#FFDBCB',
-  danger: '#BA1A1A',
-  dangerBg: '#FFDAD6',
-  info: '#006494',
-  infoBg: '#D3ECFF',
+  success: '#1D6E52',
+  successBg: '#DCF3E8',
+  warning: '#9D5320',
+  warningBg: '#FBE2D4',
+  danger: '#B53835',
+  dangerBg: '#FADEDC',
+  info: '#24668C',
+  infoBg: '#DCECF7',
 
-  // M3 Tonal Macro Pill colors
-  protein: '#005048',
-  proteinBg: '#D2F6EE',
-  carbs: '#7A3500',
-  carbsBg: '#FFE3D4',
-  fat: '#54387C',
-  fatBg: '#F1E2FF',
-  kcal: '#8C1D3B',
-  kcalBg: '#FFE0E7',
+  // M3 Tonal Macro Pill colors (Soft pastels, readable text)
+  protein: '#185951',
+  proteinBg: '#DCF1EC',
+  carbs: '#824417',
+  carbsBg: '#F9E6DA',
+  fat: '#5A417D',
+  fatBg: '#EFE5F9',
+  kcal: '#892D46',
+  kcalBg: '#F9E2E8',
 
   // Scrim for Modal Bottom Sheets
-  scrim: 'rgba(13, 25, 22, 0.44)',
+  scrim: 'rgba(18, 28, 25, 0.38)',
 };
+
+export type ThemeColors = typeof lightColors;
+
+export const darkColors: ThemeColors = {
+  // M3 Primary (Soft Luminous Teal on Dark)
+  primary: '#64C7B8',
+  onPrimary: '#0B2B26',
+  primaryDark: '#47A99A',
+  primaryContainer: '#1D4640',
+  onPrimaryContainer: '#C5EFE8',
+  // Legacy aliases
+  primaryLight: '#24524B',
+  primarySoft: '#19332F',
+
+  // M3 Secondary
+  secondary: '#9DB8B2',
+  onSecondary: '#142623',
+  secondaryContainer: '#263935',
+  onSecondaryContainer: '#D1E6E0',
+
+  // M3 Tertiary
+  tertiary: '#E8A87C',
+  onTertiary: '#3B1C08',
+  tertiaryContainer: '#4B2B17',
+  onTertiaryContainer: '#FADCC8',
+
+  // Mint / Emerald accent aliases
+  mint: '#64C7B8',
+  mintLight: '#24524B',
+  mintDark: '#47A99A',
+
+  // M3 Layered Tonal Surfaces (Soft deep slate-charcoal, no pitch-black glare)
+  background: '#121816',
+  surface: '#1A211F',
+  surfaceContainerLowest: '#151B19',
+  surfaceContainerLow: '#1F2725',
+  surfaceContainer: '#252F2C',
+  surfaceContainerHigh: '#2C3734',
+  surfaceContainerHighest: '#34413D',
+  surfaceMuted: '#252F2C',
+  surfaceTint: '#1F2725',
+  surfaceVariant: '#2B3633',
+
+  // M3 On-Surface / Typography roles (Soft warm off-white, comfortable contrast)
+  onSurface: '#E3EBE8',
+  onSurfaceVariant: '#B4C2BD',
+  text: '#E3EBE8',
+  textSecondary: '#B4C2BD',
+  textMuted: '#8B9A95',
+  textLight: '#6B7A75',
+  textInverse: '#121816',
+
+  // M3 Outlines & Borders
+  outline: '#697873',
+  outlineVariant: '#36433E',
+  border: '#2C3734',
+  borderStrong: '#3B4844',
+
+  // M3 Semantic & Error roles
+  error: '#E88B86',
+  onError: '#441210',
+  errorContainer: '#562220',
+  onErrorContainer: '#FADEDC',
+
+  success: '#6AD1A3',
+  successBg: '#193B2D',
+  warning: '#E8A87C',
+  warningBg: '#442A17',
+  danger: '#E88B86',
+  dangerBg: '#4C201E',
+  info: '#7AC0EE',
+  infoBg: '#1A3446',
+
+  // M3 Tonal Macro Pill colors (Soft dark badges, crisp readable text)
+  protein: '#7CDCCB',
+  proteinBg: '#183832',
+  carbs: '#EEB188',
+  carbsBg: '#402819',
+  fat: '#C9ACEF',
+  fatBg: '#302344',
+  kcal: '#EE95AE',
+  kcalBg: '#421E29',
+
+  // Scrim for Modal Bottom Sheets
+  scrim: 'rgba(6, 10, 9, 0.62)',
+};
+
+export function getThemeColors(mode: ThemeMode): ThemeColors {
+  return mode === 'dark' ? darkColors : lightColors;
+}
+
+export const colors = lightColors;
 
 export interface StoreTheme {
   id: StoreId;

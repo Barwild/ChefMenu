@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors, radius } from '../theme/tokens';
+import { radius } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 
 interface ProgressBarProps {
   progress: number; // 0 to 100+
@@ -11,19 +12,22 @@ interface ProgressBarProps {
 
 export const ProgressBar: React.FC<ProgressBarProps> = ({
   progress,
-  color = colors.primary,
-  trackColor = colors.surfaceContainerHigh,
+  color,
+  trackColor,
   height = 6,
 }) => {
+  const { colors } = useTheme();
+  const fillColor = color ?? colors.primary;
+  const bgTrackColor = trackColor ?? colors.surfaceContainerHigh;
   const clamped = Math.max(0, Math.min(100, progress));
   return (
-    <View style={[styles.track, { backgroundColor: trackColor, height }]}>
+    <View style={[styles.track, { backgroundColor: bgTrackColor, height }]}>
       <View
         style={[
           styles.fill,
           {
             width: `${clamped}%`,
-            backgroundColor: color,
+            backgroundColor: fillColor,
             height,
           },
         ]}

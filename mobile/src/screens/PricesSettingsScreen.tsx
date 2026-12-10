@@ -37,13 +37,14 @@ import {
   getCountryByCode,
 } from '../constants/onboardingData';
 import {
-  colors,
   getStoreTheme,
   radius,
   shadows,
   spacing,
+  ThemeColors,
   typography,
 } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -71,6 +72,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   initialCountry = 'IE',
 }) => {
   const { tx } = useLanguage();
+  const { colors, isDark, toggleMode } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollRef = useRef<ScrollView>(null);
   const [section, setSection] = useState<'prices' | 'settings'>('prices');
 
@@ -672,6 +675,37 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
         ) : (
           /* SETTINGS SECTION */
           <View style={styles.settingsWrap}>
+            {/* Dark mode / Appearance card */}
+            <View style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons
+                      name={isDark ? 'moon' : 'sunny-outline'}
+                      size={18}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.cardTitle}>
+                      {tx('Modo oscuro', 'Dark mode')}
+                    </Text>
+                  </View>
+                  <Text style={styles.cardSub}>
+                    {tx(
+                      'Cambia entre modo claro suave y modo oscuro para leer con mayor comodidad.',
+                      'Switch between soft light mode and dark mode for comfortable reading.'
+                    )}
+                  </Text>
+                </View>
+                <Switch
+                  value={isDark}
+                  onValueChange={toggleMode}
+                  trackColor={{ false: colors.outlineVariant, true: colors.primaryContainer }}
+                  thumbColor={isDark ? colors.primary : colors.surface}
+                  accessibilityLabel={tx('Activar modo oscuro', 'Toggle dark mode')}
+                />
+              </View>
+            </View>
+
             <Pressable
               onPress={onNewQuestionnaire}
               style={({ pressed }) => [
@@ -1257,7 +1291,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,

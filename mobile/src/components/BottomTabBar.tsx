@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppTab } from '../types/api';
 import { useLanguage } from '../i18n';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, ThemeColors } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 
 interface BottomTabBarProps {
   activeTab: AppTab;
@@ -30,6 +31,8 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   shoppingBadgeCount,
 }) => {
   const { isEn } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.container}>
       {TABS.map((tab) => {
@@ -75,7 +78,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -229,6 +229,7 @@ export interface PlanRequest {
   preferred_store: PreferredStoreId;
   meals_per_day: number;
   include_snacks: boolean;
+  breakfast_people?: number | null;
   pantry_items: string[];
   use_ai_recipes: boolean;
   exclude_recipe_ids?: string[];

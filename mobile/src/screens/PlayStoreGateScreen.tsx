@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -12,7 +12,8 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../i18n';
-import { colors, radius, shadows, spacing, typography } from '../theme/tokens';
+import { radius, shadows, spacing, ThemeColors, typography } from '../theme/tokens';
+import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { LanguageToggle } from '../components/LanguageToggle';
 
@@ -32,6 +33,8 @@ export const PlayStoreGateScreen: React.FC<PlayStoreGateScreenProps> = ({
   onRetryVerify,
 }) => {
   const { tx, appName } = useLanguage();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [passcode, setPasscode] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -176,7 +179,7 @@ export const PlayStoreGateScreen: React.FC<PlayStoreGateScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,

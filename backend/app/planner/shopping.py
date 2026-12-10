@@ -34,8 +34,8 @@ def get_country_store_ids(country: CountryCode = "IE") -> tuple[StoreId, ...]:
 _TERM_SYNONYMS: dict[str, tuple[str, ...]] = {
     "pollo": ("pechuga_pollo", "muslo_pollo"),
     "chicken": ("pechuga_pollo", "muslo_pollo"),
-    "pavo": ("pavo_picado",),
-    "turkey": ("pavo_picado",),
+    "pavo": ("pavo_picado", "pavo_lonchas"),
+    "turkey": ("pavo_picado", "pavo_lonchas"),
     "ternera": ("ternera_picada",),
     "carne picada": ("ternera_picada", "pavo_picado"),
     "beef": ("ternera_picada",),
