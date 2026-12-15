@@ -20,6 +20,7 @@ import html
 import json
 import os
 import re
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -1368,7 +1369,10 @@ class AldiDirectConnector:
         client, owns_client = self._get_client()
 
         try:
+            deadline = time.monotonic() + 10.0
             for q in query_list:
+                if time.monotonic() > deadline:
+                    break
                 try:
                     resp = client.get(
                         endpoint,
@@ -1556,7 +1560,10 @@ class LidlDirectConnector:
         client, owns_client = self._get_client()
 
         try:
+            deadline = time.monotonic() + 10.0
             for q in query_list:
+                if time.monotonic() > deadline:
+                    break
                 try:
                     resp = client.get(
                         f"{base_url}/q/api/search",
@@ -2159,7 +2166,10 @@ class DirectIrishStoreConnector:
         client, owns_client = self._get_client()
 
         try:
+            deadline = time.monotonic() + 10.0
             for iid in target_ids:
+                if time.monotonic() > deadline:
+                    break
                 if iid not in INGREDIENTS_BY_ID:
                     continue
                 query = quote_plus(self._search_term_for_store(iid, store_id))

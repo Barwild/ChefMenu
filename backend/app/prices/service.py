@@ -14,7 +14,7 @@ import os
 import threading
 import time
 import unicodedata
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 from typing import Optional
 
 from app.catalog_ids import CANONICAL_INGREDIENTS, INGREDIENTS_BY_ID
@@ -399,62 +399,93 @@ class PriceService:
         direct_results: dict[StoreId, ConnectorResult] = {}
 
         if live_enabled and stores_for_direct:
+            refresh_deadline = time.monotonic() + (18.0 if os.environ.get("VERCEL") == "1" else 45.0)
             max_workers = min(12, len(stores_for_direct))
-            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            executor = ThreadPoolExecutor(max_workers=max_workers)
+            try:
                 future_map = {
                     executor.submit(self.direct_connector.fetch_store_prices, sid): sid
                     for sid in stores_for_direct
                 }
-                for future in as_completed(future_map):
-                    sid = future_map[future]
-                    try:
-                        conn_res = future.result()
-                    except Exception as exc:
-                        conn_res = ConnectorResult(
-                            store_id=sid,
-                            ok=False,
-                            blocked=True,
-                            message=f"Direct refresh failed gracefully: {exc}",
-                            error=str(exc),
-                        )
-                    direct_results[sid] = conn_res
-                    for it in conn_res.items:
-                        live_by_store[sid][it.ingredient_id] = it
-                    if conn_res.items and conn_res.message:
-                        source_notes[sid].append(conn_res.message)
+                remaining = max(1.0, refresh_deadline - time.monotonic() - 4.0)
+                try:
+                    for future in as_completed(future_map, timeout=remaining):
+                        sid = future_map[future]
+                        try:
+                            conn_res = future.result()
+                        except Exception as exc:
+                            conn_res = ConnectorResult(
+                                store_id=sid,
+                                ok=False,
+                                blocked=True,
+                                message=f"Direct refresh failed gracefully: {exc}",
+                                error=str(exc),
+                            )
+                        direct_results[sid] = conn_res
+                        for it in conn_res.items:
+                            live_by_store[sid][it.ingredient_id] = it
+                        if conn_res.items and conn_res.message:
+                            source_notes[sid].append(conn_res.message)
+                except FuturesTimeoutError:
+                    for future, sid in future_map.items():
+                        if sid not in direct_results:
+                            future.cancel()
+                            direct_results[sid] = ConnectorResult(
+                                store_id=sid,
+                                ok=False,
+                                blocked=True,
+                                message=f"{STORE_META_SPECS[sid].name} timed out; using cached/reference prices.",
+                                error="timeout_budget",
+                            )
+            finally:
+                executor.shutdown(wait=False, cancel_futures=True)
 
-            # Enrich with Open Food Facts Open Prices public API across active countries in parallel
-            countries_to_query: dict[CountryCode, list[StoreId]] = {}
-            for sid in stores_for_direct:
-                ccode = STORE_META_SPECS[sid].country_code
-                countries_to_query.setdefault(ccode, []).append(sid)
+            # Enrich with Open Food Facts Open Prices public API only if time budget remains
+            if time.monotonic() < refresh_deadline - 3.0:
+                countries_to_query: dict[CountryCode, list[StoreId]] = {}
+                for sid in stores_for_direct:
+                    ccode = STORE_META_SPECS[sid].country_code
+                    countries_to_query.setdefault(ccode, []).append(sid)
 
-            def _query_op_country(item: tuple[CountryCode, list[StoreId]]):
-                ccode, country_sids = item
-                return self.open_prices_connector.fetch_country_prices(
-                    country=ccode,
-                    target_stores=country_sids,
-                )
+                def _query_op_country(item: tuple[CountryCode, list[StoreId]]):
+                    ccode, country_sids = item
+                    return self.open_prices_connector.fetch_country_prices(
+                        country=ccode,
+                        target_stores=country_sids,
+                    )
 
-            with ThreadPoolExecutor(max_workers=min(7, max(1, len(countries_to_query)))) as op_exec:
-                for op_res in op_exec.map(_query_op_country, countries_to_query.items()):
-                    if op_res.ok:
-                        for sid, items in op_res.items_by_store.items():
-                            added_for_sid = 0
-                            for it in items:
-                                if it.ingredient_id not in live_by_store[sid]:
-                                    live_by_store[sid][it.ingredient_id] = it
-                                    added_for_sid += 1
-                            if added_for_sid > 0:
-                                source_notes[sid].append(
-                                    f"Open Prices: +{added_for_sid} precios verificados en {STORE_META_SPECS[sid].name}."
-                                )
+                op_exec = ThreadPoolExecutor(max_workers=min(7, max(1, len(countries_to_query))))
+                try:
+                    op_futures = [
+                        op_exec.submit(_query_op_country, item)
+                        for item in countries_to_query.items()
+                    ]
+                    op_remaining = max(0.5, refresh_deadline - time.monotonic() - 1.5)
+                    for op_fut in as_completed(op_futures, timeout=op_remaining):
+                        op_res = op_fut.result()
+                        if op_res.ok:
+                            for sid, items in op_res.items_by_store.items():
+                                added_for_sid = 0
+                                for it in items:
+                                    if it.ingredient_id not in live_by_store[sid]:
+                                        live_by_store[sid][it.ingredient_id] = it
+                                        added_for_sid += 1
+                                if added_for_sid > 0:
+                                    source_notes[sid].append(
+                                        f"Open Prices: +{added_for_sid} precios verificados en {STORE_META_SPECS[sid].name}."
+                                    )
+                except FuturesTimeoutError:
+                    pass
+                finally:
+                    op_exec.shutdown(wait=False, cancel_futures=True)
 
             # Targeted per-store Open Prices lookup for focused single-store/country refreshes
             fetch_store_fn = getattr(self.open_prices_connector, "fetch_store_prices", None)
-            if callable(fetch_store_fn) and len(stores_to_fetch) <= 10:
+            if callable(fetch_store_fn) and len(stores_to_fetch) <= 10 and time.monotonic() < refresh_deadline - 2.0:
                 sparse_stores = [sid for sid in stores_for_direct if len(live_by_store[sid]) < 10]
                 for sid in sparse_stores:
+                    if time.monotonic() >= refresh_deadline - 1.0:
+                        break
                     ccode = STORE_META_SPECS[sid].country_code
                     store_op_items = fetch_store_fn(sid, ccode)
                     added_store_op = 0
