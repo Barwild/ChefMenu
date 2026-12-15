@@ -550,10 +550,24 @@ def filter_recipes_for_slot(
     if extra_opts:
         opt_matched = [r for r in base_pool if all(_matches_diet_option(r, o) for o in extra_opts)]
         utensil_opt_matched = _apply_utensil_filter(opt_matched) if opt_matched else []
-        if utensil_opt_matched:
-            return utensil_opt_matched
-        # Fallback only if zero recipes match all extra_opts + utensils; still apply utensil filter first
         utensil_base = _apply_utensil_filter(base_pool)
+        if utensil_opt_matched:
+            if len(utensil_opt_matched) >= 7:
+                return utensil_opt_matched
+            # Expand small option-filtered pools (e.g. batch_cooking breakfasts) so weekly variety & airfryer options stay rich
+            seen_opt = {r.recipe_id for r in utensil_opt_matched}
+            extra_pad = sorted(
+                (r for r in utensil_base if r.recipe_id not in seen_opt),
+                key=lambda r: (
+                    -sum(1 for o in extra_opts if _matches_diet_option(r, o)),
+                    *_utensil_compatibility_score(r, user_utensils),
+                    r.prep_minutes,
+                    r.recipe_id,
+                ),
+            )
+            needed = max(0, min(7, len(utensil_base)) - len(utensil_opt_matched))
+            return utensil_opt_matched + extra_pad[:needed]
+        # Fallback only if zero recipes match all extra_opts + utensils; still apply utensil filter first
         return sorted(
             utensil_base,
             key=lambda r: (
@@ -1112,12 +1126,13 @@ class PlanStore:
                 "SELECT key, value FROM planner_settings WHERE key IN ('play_store_only', 'allowed_device_ids', 'unlock_passcode')"
             ).fetchall()
         data = dict(rows)
+        env_passcode = os.environ.get("APP_ACCESS_PASSCODE", "").strip() or None
         local_cfg = {
             "play_store_only": data.get("play_store_only", "1") != "0",
             "allowed_device_ids": json.loads(data["allowed_device_ids"])
             if "allowed_device_ids" in data
             else [],
-            "unlock_passcode": data.get("unlock_passcode") or None,
+            "unlock_passcode": data.get("unlock_passcode") or env_passcode,
         }
         if self.blob_store.enabled:
             remote = self.blob_store.get_json(self._access_blob_path())
@@ -1197,7 +1212,9 @@ class PlanStore:
             return {"allowed": True, "reason": "device_authorized", "play_store_only": True}
 
         candidate = (passcode or "").strip()
-        configured_pass = (cfg.get("unlock_passcode") or "").strip()
+        configured_pass = (
+            cfg.get("unlock_passcode") or os.environ.get("APP_ACCESS_PASSCODE") or ""
+        ).strip()
         admin_secret = os.environ.get("ADMIN_SECRET", "").strip()
         if candidate and (
             (configured_pass and hmac.compare_digest(candidate, configured_pass))
@@ -1410,6 +1427,12 @@ class DietPlannerService:
             )
             prev_day_recipes = {r.slot: r.recipe_id for r in grid[-1]} if grid else {}
             prev2_day_recipes = {r.slot: r.recipe_id for r in grid[-2]} if len(grid) >= 2 else {}
+            prev_day_has_eggs = bool(
+                grid and any("huevos" in recipe_families[r.recipe_id] for r in grid[-1])
+            )
+            prev2_day_has_eggs = bool(
+                len(grid) >= 2 and any("huevos" in recipe_families[r.recipe_id] for r in grid[-2])
+            )
             day_families_used: set[str] = set()
 
             day_selected: list[RecipeDef] = []
@@ -1418,6 +1441,10 @@ class DietPlannerService:
                 max_slot_cost = max((recipe_cost[r.recipe_id] for r in cands), default=1.0) or 1.0
                 target_kcal = slot_kcal_target[slot]
                 has_unused_in_week = any(week_usage[r.recipe_id] == 0 for r in cands)
+                has_non_egg_slot = any("huevos" not in recipe_families[r.recipe_id] for r in cands)
+                has_airfryer_slot = prefer_airfryer and any(
+                    "airfryer" in recipe_utensils.get(r.recipe_id, set()) for r in cands
+                )
                 prev_slot_rid = prev_day_recipes.get(slot)
                 prev_slot_fams = recipe_families.get(prev_slot_rid, frozenset()) if prev_slot_rid else frozenset()
 
@@ -1478,13 +1505,15 @@ class DietPlannerService:
                         else:
                             score -= 1.2 * (cand.carbs_g / 50.0)
 
-                    # Utensil scoring: prioritize airfryer when user has it; penalize missing utensils otherwise
+                    # Utensil scoring: strongly prioritize airfryer when user has it; penalize missing utensils otherwise
                     r_uts = recipe_utensils.get(rid, set())
                     if prefer_airfryer:
                         if "airfryer" in r_uts:
-                            score += 5.5
+                            score += 18.0
                         elif "horno" in r_uts and "horno" not in user_utensils:
-                            score += 2.5
+                            score += 6.0
+                        elif has_airfryer_slot:
+                            score -= 4.0
                     elif user_utensils:
                         missing_uts, _, direct_uts = _utensil_compatibility_score(cand, user_utensils)
                         if missing_uts > 0:
@@ -1512,14 +1541,19 @@ class DietPlannerService:
 
                     # Strict 2-day recency diversity penalty
                     if prev_day_recipes.get(slot) == rid and len(cands) > 1:
-                        score -= 15.0
+                        score -= 35.0
                     elif prev2_day_recipes.get(slot) == rid and len(cands) > 2:
-                        score -= 5.0
+                        score -= 12.0
 
-                    # Strong weekly & overall variety penalties so recipes don't repeat unnecessarily
+                    # Strong weekly & overall variety penalties so recipes (especially breakfasts) don't repeat unnecessarily
                     w_count = week_usage[rid]
                     if w_count > 0:
-                        weekly_pen = (4.2 if has_unused_in_week else 2.8) if very_tight else 8.0
+                        if slot == "desayuno" and has_unused_in_week and not tight_budget:
+                            weekly_pen = 26.0
+                        elif has_unused_in_week:
+                            weekly_pen = 5.0 if very_tight else (8.0 if tight_budget else 14.0)
+                        else:
+                            weekly_pen = 2.8 if very_tight else 8.0
                         score -= weekly_pen * w_count
                     score -= (0.6 if very_tight else 1.1) * total_recipe_usage[rid]
 
@@ -1529,17 +1563,18 @@ class DietPlannerService:
                         shared_prev = fams & prev_slot_fams
                         if shared_prev:
                             score -= 2.6 * len(shared_prev)
-                    # Strict same-day egg limit: if eggs were already used earlier today, strongly avoid eggs in later slots
-                    if "huevos" in fams and "huevos" in day_families_used:
-                        has_non_egg = any("huevos" not in recipe_families[r.recipe_id] for r in cands)
-                        if has_non_egg:
-                            score -= 25.0
+                    # Strict same-day egg limit & consecutive-day egg avoidance
+                    if "huevos" in fams and has_non_egg_slot:
+                        if "huevos" in day_families_used:
+                            score -= 40.0
+                        if prev_day_has_eggs:
+                            score -= 36.0 if prev2_day_has_eggs else 28.0
                     same_day_clash = fams & day_families_used & {"pasta", "arroz"}
                     if same_day_clash:
                         score -= 2.4 * len(same_day_clash)
                     egg_soft_cap = 4 if ("keto" in active_diets or "vegetariana" in active_diets) else 3
                     if "huevos" in fams and week_family_usage["huevos"] >= egg_soft_cap:
-                        score -= 1.6 * (week_family_usage["huevos"] - egg_soft_cap + 1)
+                        score -= 3.5 * (week_family_usage["huevos"] - egg_soft_cap + 1)
                     if "pasta" in fams and week_family_usage["pasta"] >= 2:
                         score -= 1.8 * (week_family_usage["pasta"] - 1)
                     if not very_tight and "pavo" in fams and week_family_usage["pavo"] == 0:
@@ -1613,13 +1648,31 @@ class DietPlannerService:
                         for other_s in range(len(slots))
                         if other_s != s_idx
                     )
+                    adj_day_has_eggs = (
+                        d_idx > 0
+                        and any("huevos" in recipe_families[r.recipe_id] for r in grid[d_idx - 1])
+                    ) or (
+                        d_idx + 1 < period_days
+                        and any("huevos" in recipe_families[r.recipe_id] for r in grid[d_idx + 1])
+                    )
                     has_non_egg_cand = any(
                         "huevos" not in recipe_families[r.recipe_id] for r in cands
                     )
 
+                    def _cand_af_rank(r: RecipeDef) -> int:
+                        if not prefer_airfryer:
+                            return 0
+                        r_uts = recipe_utensils.get(r.recipe_id, set())
+                        if "airfryer" in r_uts:
+                            return 0
+                        if "horno" in r_uts and "horno" not in user_utensils:
+                            return 1
+                        return 2
+
                     cheaper_cands = sorted(
                         cands,
                         key=lambda r: (
+                            _cand_af_rank(r),
                             w_counts[r.recipe_id],
                             recipe_cost[r.recipe_id],
                             r.recipe_id,
@@ -1635,6 +1688,13 @@ class DietPlannerService:
                         ):
                             continue
                         if (
+                            adj_day_has_eggs
+                            and has_non_egg_cand
+                            and "huevos" in recipe_families[cand.recipe_id]
+                            and "huevos" not in recipe_families[orig.recipe_id]
+                        ):
+                            continue
+                        if (
                             not allow_adjacent_repeat
                             and len(cands) > 2
                             and cand.recipe_id in (prev_rid, next_rid)
@@ -1646,9 +1706,31 @@ class DietPlannerService:
                             and w_counts[cand.recipe_id] > 0
                         ):
                             continue
+                        if (
+                            slot == "desayuno"
+                            and not tight_budget
+                            and not allow_adjacent_repeat
+                            and len(cands) >= 7
+                            and w_counts[cand.recipe_id] > 0
+                        ):
+                            continue
                         if not allow_adjacent_repeat and len(cands) >= 4 and w_counts[cand.recipe_id] >= 2:
                             continue
+                        if slot == "desayuno" and len(cands) >= 5 and w_counts[cand.recipe_id] >= (3 if tight_budget else 2):
+                            continue
                         if len(cands) >= 4 and w_counts[cand.recipe_id] >= 4:
+                            continue
+                        if (
+                            prefer_airfryer
+                            and not tight_budget
+                            and not allow_adjacent_repeat
+                            and "airfryer" in recipe_utensils.get(orig.recipe_id, set())
+                            and "airfryer" not in recipe_utensils.get(cand.recipe_id, set())
+                            and not (
+                                "horno" in recipe_utensils.get(cand.recipe_id, set())
+                                and "horno" not in user_utensils
+                            )
+                        ):
                             continue
                         grid[d_idx][s_idx] = cand
                         cand_total, _ = _fast_basket_total(
@@ -1658,17 +1740,27 @@ class DietPlannerService:
                             # Prefer swaps that reduce cost while preserving recipe & culinary variety
                             fam_clash = len(recipe_families[cand.recipe_id] & adj_fams)
                             adj_repeat_pen = (
-                                2.5 if (allow_adjacent_repeat and cand.recipe_id in (prev_rid, next_rid)) else 0.0
+                                10.0 if (allow_adjacent_repeat and cand.recipe_id in (prev_rid, next_rid)) else 0.0
                             )
                             airfryer_pen = 0.0
                             if prefer_airfryer:
                                 c_uts = recipe_utensils.get(cand.recipe_id, set())
                                 if "airfryer" not in c_uts and not ("horno" in c_uts and "horno" not in user_utensils):
-                                    airfryer_pen = 1.8
+                                    airfryer_pen = 12.0
+                            adj_egg_pen = (
+                                1.5
+                                if (
+                                    adj_day_has_eggs
+                                    and "huevos" in recipe_families[cand.recipe_id]
+                                    and "huevos" not in recipe_families[orig.recipe_id]
+                                )
+                                else 0.0
+                            )
                             repeat_pen = (
-                                0.35 * w_counts[cand.recipe_id]
-                                + 0.10 * t_counts[cand.recipe_id]
+                                (0.35 if tight_budget else (2.5 if slot == "desayuno" else 0.75)) * w_counts[cand.recipe_id]
+                                + 0.15 * t_counts[cand.recipe_id]
                                 + adj_repeat_pen
+                                + adj_egg_pen
                                 + airfryer_pen
                                 + (0.20 * fam_clash if not allow_adjacent_repeat else 0.0)
                             )
@@ -1701,7 +1793,7 @@ class DietPlannerService:
         # If still over budget due to multi-meal pack lock-in (e.g. 2 meals sharing an
         # expensive ingredient so 1-slot swaps don't drop the pack), try replacing all
         # occurrences of a costly ingredient's recipes BEFORE allowing adjacent repeats.
-        if current_total > budget_cap + 1e-6:
+        if current_total > pass2_target + 1e-6:
             for _ in range(4):
                 if current_total <= budget_cap + 1e-6:
                     break
@@ -1736,6 +1828,23 @@ class DietPlannerService:
                             if ing_id not in recipe_ings[r.recipe_id]
                         ]
                         if cands:
+                            other_day_has_eggs = any(
+                                "huevos" in recipe_families[grid[d_idx][other_s].recipe_id]
+                                for other_s in range(len(slots))
+                                if other_s != s_idx
+                            )
+                            adj_day_has_eggs = (
+                                d_idx > 0
+                                and any("huevos" in recipe_families[r.recipe_id] for r in grid[d_idx - 1])
+                            ) or (
+                                d_idx + 1 < period_days
+                                and any("huevos" in recipe_families[r.recipe_id] for r in grid[d_idx + 1])
+                            )
+                            non_egg_cands = [
+                                r for r in cands if "huevos" not in recipe_families[r.recipe_id]
+                            ]
+                            if (other_day_has_eggs or adj_day_has_eggs) and non_egg_cands:
+                                cands = non_egg_cands
                             w_counts = _grid_usage_counts(s_idx, d_idx // 7)
                             prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
                             next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
@@ -1750,6 +1859,16 @@ class DietPlannerService:
                             chosen_alt = min(
                                 varied_cands,
                                 key=lambda r: (
+                                    0
+                                    if (
+                                        not prefer_airfryer
+                                        or "airfryer" in recipe_utensils.get(r.recipe_id, set())
+                                        or (
+                                            "horno" in recipe_utensils.get(r.recipe_id, set())
+                                            and "horno" not in user_utensils
+                                        )
+                                    )
+                                    else 1,
                                     sum(
                                         effective_pack_price(store_prices[new_i])
                                         for new_i in recipe_ings[r.recipe_id]
@@ -1774,10 +1893,10 @@ class DietPlannerService:
                 if not improved_pack:
                     break
 
-        # Pass 3: last-resort fallback allowing adjacent repeats only if still above budget_cap
-        if current_total > budget_cap + 1e-6:
+        # Pass 3: last-resort fallback allowing adjacent repeats only if still above pass2_target
+        if current_total > pass2_target + 1e-6:
             current_total = _run_local_search_pass(
-                False, True, 32 if period_days <= 7 else 40, 60, budget_cap, current_total
+                False, True, 32 if period_days <= 7 else 40, 60, pass2_target, current_total
             )
 
         days = _build_days_from_grid(
@@ -2008,11 +2127,38 @@ class DietPlannerService:
             for ing in m.ingredients
         }
 
-        def _alt_rank(r: RecipeDef) -> tuple[int, float, str]:
+        swap_utensils = set(getattr(existing.request, "kitchen_utensils", []) or [])
+        swap_prefer_airfryer = "airfryer" in swap_utensils
+        same_day_has_eggs = any(
+            m.slot != slot and any("huevos" in i.ingredient_id for i in m.ingredients)
+            for m in target_day.meals
+        )
+        adj_day_has_eggs = (
+            day_idx > 0
+            and any(
+                any("huevos" in i.ingredient_id for i in m.ingredients)
+                for m in existing.days[day_idx - 1].meals
+            )
+        ) or (
+            day_idx + 1 < len(existing.days)
+            and any(
+                any("huevos" in i.ingredient_id for i in m.ingredients)
+                for m in existing.days[day_idx + 1].meals
+            )
+        )
+
+        def _alt_rank(r: RecipeDef) -> tuple[int, int, int, float, str]:
             adj_pen = 1 if r.recipe_id in adjacent_ids else 0
+            has_eggs = "huevos" in _recipe_culinary_families(r)
+            egg_pen = 2 if (has_eggs and same_day_has_eggs) else (1 if (has_eggs and adj_day_has_eggs) else 0)
+            af_pen = 0
+            if swap_prefer_airfryer:
+                r_uts = _infer_recipe_utensils(r)
+                if "airfryer" not in r_uts and not ("horno" in r_uts and "horno" not in swap_utensils):
+                    af_pen = 1
             cost = compute_recipe_cost_eur(r, existing.request.people, store_prices)
             overlap = sum(1 for i in r.ingredients if i.ingredient_id in existing_ings)
-            return (adj_pen, cost - (0.15 * overlap), r.recipe_id)
+            return (egg_pen, adj_pen, af_pen, cost - (0.15 * overlap), r.recipe_id)
 
         pool.sort(key=_alt_rank)
         chosen = pool[0]

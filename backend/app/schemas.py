@@ -205,17 +205,17 @@ class PlanRequest(BaseModel):
     country: CountryCode = "IE"
     people: int = Field(default=2, ge=1, le=12)
     diet_type: DietType = "mediterranea"
-    diet_types: list[DietType] = Field(default_factory=list)
-    diet_options: list[str] = Field(default_factory=list)
+    diet_types: list[DietType] = Field(default_factory=list, max_length=10)
+    diet_options: list[str] = Field(default_factory=list, max_length=20)
     portion_size: PortionSize = "normal"
     daily_kcal_target: Optional[int] = Field(default=None, ge=1100, le=4500)
     weight_kg: Optional[float] = Field(default=None, ge=30.0, le=250.0)
     height_cm: Optional[int] = Field(default=None, ge=120, le=230)
-    kitchen_utensils: list[str] = Field(default_factory=list)
+    kitchen_utensils: list[str] = Field(default_factory=list, max_length=15)
     goal: NutritionGoal = "equilibrada"
-    goals: list[NutritionGoal] = Field(default_factory=list)
-    disliked_ingredients: list[str] = Field(default_factory=list)
-    allergies: list[str] = Field(default_factory=list)
+    goals: list[NutritionGoal] = Field(default_factory=list, max_length=10)
+    disliked_ingredients: list[str] = Field(default_factory=list, max_length=100)
+    allergies: list[str] = Field(default_factory=list, max_length=30)
     budget_eur: float = Field(default=80.0, gt=5.0, le=5000.0)
     budget_period: BudgetPeriod = "weekly"
     custom_days: int = Field(default=3, ge=1, le=28)
@@ -223,9 +223,9 @@ class PlanRequest(BaseModel):
     meals_per_day: int = Field(default=3, ge=2, le=4)
     include_snacks: bool = True
     breakfast_people: Optional[int] = Field(default=None, ge=0, le=12)
-    pantry_items: list[str] = Field(default_factory=list)
+    pantry_items: list[str] = Field(default_factory=list, max_length=200)
     use_ai_recipes: bool = False
-    exclude_recipe_ids: list[str] = Field(default_factory=list)
+    exclude_recipe_ids: list[str] = Field(default_factory=list, max_length=200)
     variation_seed: int = Field(default=0, ge=0)
 
 
@@ -276,8 +276,8 @@ class SubstituteIngredientRequest(BaseModel):
 
 
 class ChecklistState(BaseModel):
-    checked_ids: list[str] = Field(default_factory=list)
-    pantry_override_ids: list[str] = Field(default_factory=list)
+    checked_ids: list[str] = Field(default_factory=list, max_length=500)
+    pantry_override_ids: list[str] = Field(default_factory=list, max_length=500)
     updated_at: Optional[str] = None
 
 

@@ -4,7 +4,7 @@
     "slug": "chefmenu-europe",
     "version": "1.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "backgroundColor": "#F4FBF8",
     "ios": {

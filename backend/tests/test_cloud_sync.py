@@ -379,23 +379,14 @@ def test_cron_refresh_prices_auth_and_blob_persistence(
         assert r_local.status_code == 200
 
 
-def test_vercel_json_weekly_schedule_config() -> None:
+def test_amplify_only_deployment_config() -> None:
     repo_root = Path(__file__).resolve().parents[2]
-    vercel_cfg = json.loads((repo_root / "vercel.json").read_text(encoding="utf-8"))
-
-    assert "buildCommand" in vercel_cfg
-    assert "cp -r public/* ../public/" in vercel_cfg["buildCommand"]
-    assert "api/index.py" in vercel_cfg["functions"]
-    assert any(h["source"] == "/manifest.json" for h in vercel_cfg["headers"])
-    assert any(h["source"] == "/" for h in vercel_cfg["headers"])
-
-    schedule = vercel_cfg["schedules"]["weekly-ireland-prices"]
-    assert schedule == {
-        "schedule": "0 6 * * 4",
-        "timezone": "Europe/Dublin",
-        "path": "/api/v1/cron/refresh-prices",
-        "requestMethod": "POST",
-    }
+    assert not (repo_root / "vercel.json").exists()
+    assert not (repo_root / "api" / "index.py").exists()
+    amplify_yml = (repo_root / "amplify.yml").read_text(encoding="utf-8")
+    assert "appRoot: mobile" in amplify_yml
+    assert "npx expo export --platform web" in amplify_yml
+    assert (repo_root / "template.yaml").exists()
 
 
 # ---------------------------------------------------------------------------

@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import hmac
 import os
+import re
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Header, HTTPException, Query
+from starlette.concurrency import run_in_threadpool
 
 from app.planner.ai_enhancer import enhance_plan_with_ai
 from app.planner.optimizer import get_planner_service
@@ -104,12 +106,35 @@ def list_prices(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+_SAFE_PLAN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _validate_plan_id(plan_id: str) -> str:
+    cleaned = (plan_id or "").strip()
+    if not _SAFE_PLAN_ID_RE.match(cleaned):
+        raise HTTPException(status_code=400, detail="Identificador de plan no válido.")
+    return cleaned
+
+
+def _is_serverless_prod() -> bool:
+    return (
+        os.environ.get("VERCEL") == "1"
+        or bool(os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+        or os.environ.get("CHEFMENU_STRICT_AUTH") == "1"
+    )
+
+
 def _require_admin(
     x_admin_key: Optional[str] = None,
     authorization: Optional[str] = None,
 ) -> None:
     admin_secret = os.environ.get("ADMIN_SECRET", "").strip()
     if not admin_secret:
+        if _is_serverless_prod():
+            raise HTTPException(
+                status_code=503,
+                detail="ADMIN_SECRET no configurado en el servidor.",
+            )
         return
     candidate = (x_admin_key or "").strip()
     if not candidate and authorization:
@@ -156,6 +181,8 @@ def cron_refresh_prices(
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
     cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    if not cron_secret and _is_serverless_prod():
+        raise HTTPException(status_code=503, detail="CRON_SECRET no configured")
     if cron_secret:
         expected = f"Bearer {cron_secret}"
         if not authorization or not hmac.compare_digest(authorization.strip(), expected):
@@ -183,9 +210,9 @@ def cron_refresh_prices(
 async def generate_plan(request: PlanRequest) -> PlanResponse:
     planner = _planner()
     if request.preferred_store:
-        planner.price_service.ensure_store_fresh(request.preferred_store)
+        await run_in_threadpool(planner.price_service.ensure_store_fresh, request.preferred_store)
     try:
-        plan = planner.generate_plan(request)
+        plan = await run_in_threadpool(planner.generate_plan, request)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -205,6 +232,7 @@ async def generate_plan(request: PlanRequest) -> PlanResponse:
 
 @router.get("/plans/{plan_id}", response_model=PlanResponse)
 def get_plan(plan_id: str) -> PlanResponse:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     plan = planner.store.get_plan(plan_id)
     if plan is None:
@@ -214,6 +242,7 @@ def get_plan(plan_id: str) -> PlanResponse:
 
 @router.get("/plans/{plan_id}/checklist", response_model=ChecklistState)
 def get_plan_checklist(plan_id: str) -> ChecklistState:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     state = planner.store.get_checklist(plan_id)
     return ChecklistState(**state)
@@ -221,6 +250,7 @@ def get_plan_checklist(plan_id: str) -> ChecklistState:
 
 @router.put("/plans/{plan_id}/checklist", response_model=ChecklistState)
 def update_plan_checklist(plan_id: str, payload: ChecklistState) -> ChecklistState:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     state = planner.store.save_checklist(
         plan_id=plan_id,
@@ -232,6 +262,7 @@ def update_plan_checklist(plan_id: str, payload: ChecklistState) -> ChecklistSta
 
 @router.post("/plans/{plan_id}/switch-store", response_model=PlanResponse)
 def switch_plan_store(plan_id: str, payload: SwitchStoreRequest) -> PlanResponse:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     planner.price_service.ensure_store_fresh(payload.store_id)
     try:
@@ -244,6 +275,7 @@ def switch_plan_store(plan_id: str, payload: SwitchStoreRequest) -> PlanResponse
 
 @router.post("/plans/{plan_id}/swap-meal", response_model=PlanResponse)
 def swap_plan_meal(plan_id: str, payload: SwapMealRequest) -> PlanResponse:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     try:
         return planner.swap_meal(
@@ -259,6 +291,7 @@ def swap_plan_meal(plan_id: str, payload: SwapMealRequest) -> PlanResponse:
 
 @router.post("/plans/{plan_id}/new-week", response_model=PlanResponse)
 def generate_new_week(plan_id: str) -> PlanResponse:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     try:
         return planner.generate_new_week(plan_id=plan_id)
@@ -273,6 +306,7 @@ def get_ingredient_substitutes(
     plan_id: str,
     ingredient_id: str = Query(..., description="Canonical ingredient ID to substitute"),
 ) -> list[SubstituteOption]:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     try:
         return planner.get_ingredient_substitutes(plan_id=plan_id, ingredient_id=ingredient_id)
@@ -286,6 +320,7 @@ def get_ingredient_substitutes(
 def substitute_plan_ingredient(
     plan_id: str, payload: SubstituteIngredientRequest
 ) -> PlanResponse:
+    plan_id = _validate_plan_id(plan_id)
     planner = _planner()
     try:
         return planner.substitute_ingredient(

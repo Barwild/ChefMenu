@@ -2,6 +2,8 @@ import { jsPDF } from 'jspdf';
 import { PlannedDay, PlanResponse, ShoppingItem } from '../types/api';
 import { formatEur } from '../services/api';
 
+export type PdfExportResult = 'saved' | 'shared' | 'cancelled';
+
 function sanitizePdfText(raw: string): string {
   return raw
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
@@ -22,7 +24,7 @@ export interface ExportDietPdfParams {
   filename: string;
 }
 
-export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> {
+export async function exportDietPdf(params: ExportDietPdfParams): Promise<PdfExportResult> {
   const {
     plan,
     days,
@@ -143,6 +145,7 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> 
   }
 
   doc.save(filename);
+  return 'saved';
 }
 
 export interface ExportShoppingPdfParams {
@@ -157,7 +160,7 @@ export interface ExportShoppingPdfParams {
   filename: string;
 }
 
-export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Promise<void> {
+export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Promise<PdfExportResult> {
   const {
     plan,
     checkedSet,
@@ -255,4 +258,5 @@ export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Pr
   }
 
   doc.save(filename);
+  return 'saved';
 }

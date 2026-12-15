@@ -363,8 +363,22 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     }
   };
 
+  const buildPlanShareUrl = (targetTab: 'plan' | 'shopping' = 'plan'): { webUrl: string; appUrl: string } => {
+    const webBase =
+      Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://main.d1kdwe4g5zoyz9.amplifyapp.com/';
+    const webUrl = `${webBase}?plan=${encodeURIComponent(plan.plan_id)}&tab=${targetTab}`;
+    const appUrl = `chefmenu://${targetTab}?plan=${encodeURIComponent(plan.plan_id)}`;
+    return { webUrl, appUrl };
+  };
+
   const handleShareDiet = async () => {
-    const text = buildDietText();
+    const { webUrl, appUrl } = buildPlanShareUrl('plan');
+    const shareHeader = isEn
+      ? `Open this diet directly in ChefMenu:\nApp: ${appUrl}\nWeb: ${webUrl}`
+      : `Abre esta dieta directamente en ChefMenu:\nApp: ${appUrl}\nWeb: ${webUrl}`;
+    const text = `${shareHeader}\n\n${buildDietText()}`;
     setExportModalOpen(false);
     try {
       if (Platform.OS === 'web') {
@@ -375,6 +389,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 ? `ChefMenu · ${activeDay.day_name} (Día ${activeDay.day_number})`
                 : `ChefMenu · Dieta ${plan.period_days} días`,
             text,
+            url: webUrl,
           });
           showTempStatus('Dieta compartida correctamente.');
           return;
@@ -422,7 +437,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         : `Dieta completa (${plan.period_days} días)`;
     setExportModalOpen(false);
     try {
-      await exportDietPdf({
+      const result = await exportDietPdf({
         plan,
         days: getDaysForExport(),
         scopeLabel,
@@ -432,7 +447,11 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         dietOptionsList,
         filename,
       });
-      showTempStatus(`PDF ${filename} generado correctamente.`);
+      if (result === 'saved') {
+        showTempStatus(`PDF ${filename} guardado correctamente.`);
+      } else if (result === 'shared') {
+        showTempStatus(`PDF ${filename} generado correctamente.`);
+      }
     } catch {
       setError('No se pudo generar el PDF de la dieta.');
     }

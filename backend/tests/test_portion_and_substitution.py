@@ -586,6 +586,52 @@ def test_flexible_meals_and_breakfast_people(isolated_services):
     assert any("desayunos calculados para 1 persona" in tip.lower() for tip in plan_split.tips)
 
 
+def test_eggs_never_same_day_or_consecutive_days(isolated_services):
+    _, planner = isolated_services
+    for diet in ("mediterranea", "alta_proteina", "omnivora"):
+        plan = planner.generate_plan(
+            PlanRequest(
+                country="ES",
+                people=1,
+                diet_types=[diet],
+                goal="equilibrada",
+                budget_eur=35.0,
+                period_days=7,
+                kitchen_utensils=["airfryer", "sarten", "olla", "horno"],
+            )
+        )
+        egg_counts = [
+            sum(1 for m in d.meals if any("huevo" in i.ingredient_id for i in m.ingredients))
+            for d in plan.days
+        ]
+        assert all(c <= 1 for c in egg_counts), f"{diet} had multiple egg meals in one day: {egg_counts}"
+        for idx in range(1, len(egg_counts)):
+            assert not (egg_counts[idx - 1] > 0 and egg_counts[idx] > 0), (
+                f"{diet} had consecutive egg days: {egg_counts}"
+            )
+
+
+def test_airfryer_strong_priority_with_all_utensils(isolated_services):
+    _, planner = isolated_services
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="ES",
+            people=1,
+            diet_types=["mediterranea"],
+            goal="equilibrada",
+            budget_eur=60.0,
+            period_days=7,
+            kitchen_utensils=["airfryer", "sarten", "olla", "horno"],
+        )
+    )
+    af_meals = sum(
+        1 for d in plan.days for m in d.meals if "airfryer" in (m.cooking_methods or [])
+    )
+    total_meals = sum(len(d.meals) for d in plan.days)
+    assert af_meals >= total_meals // 2
+
+
+
 
 
 

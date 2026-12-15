@@ -1,7 +1,11 @@
+import { Alert, Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { PlannedDay, PlanResponse, ShoppingItem } from '../types/api';
 import { formatEur } from '../services/api';
+
+export type PdfExportResult = 'saved' | 'shared' | 'cancelled';
 
 function escapeHtml(raw: string): string {
   return String(raw ?? '')
@@ -11,18 +15,92 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-async function shareNativePdf(html: string, dialogTitle: string): Promise<void> {
+function sanitizeFilename(raw: string): string {
+  const cleaned = String(raw ?? 'chefmenu.pdf')
+    .replace(/[^a-zA-Z0-9._-]/g, '-')
+    .replace(/-+/g, '-');
+  return cleaned.toLowerCase().endsWith('.pdf') ? cleaned : `${cleaned}.pdf`;
+}
+
+async function saveOrShareNativePdf(html: string, filename: string): Promise<PdfExportResult> {
+  const safeName = sanitizeFilename(filename);
   const { uri } = await Print.printToFileAsync({ html });
+
+  let namedUri = uri;
+  const baseDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
+  if (baseDir) {
+    const targetUri = `${baseDir}${safeName}`;
+    try {
+      await FileSystem.deleteAsync(targetUri, { idempotent: true });
+      await FileSystem.copyAsync({ from: uri, to: targetUri });
+      namedUri = targetUri;
+    } catch {
+      namedUri = uri;
+    }
+  }
+
+  if (Platform.OS === 'android' && FileSystem.StorageAccessFramework) {
+    const choice = await new Promise<'share' | 'save' | 'cancel'>((resolve) => {
+      let settled = false;
+      const done = (val: 'share' | 'save' | 'cancel') => {
+        if (!settled) {
+          settled = true;
+          resolve(val);
+        }
+      };
+      Alert.alert(
+        'PDF listo',
+        `Archivo: ${safeName}`,
+        [
+          { text: 'Cancelar', style: 'cancel', onPress: () => done('cancel') },
+          { text: 'Guardar en carpeta', onPress: () => done('save') },
+          { text: 'Compartir (WhatsApp…)', onPress: () => done('share') },
+        ],
+        { cancelable: true, onDismiss: () => done('cancel') }
+      );
+    });
+
+    if (choice === 'cancel') {
+      return 'cancelled';
+    }
+
+    if (choice === 'save') {
+      try {
+        const permissions =
+          await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        if (!permissions.granted) {
+          return 'cancelled';
+        }
+        const base64 = await FileSystem.readAsStringAsync(namedUri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        const destUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          permissions.directoryUri,
+          safeName,
+          'application/pdf'
+        );
+        await FileSystem.writeAsStringAsync(destUri, base64, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        return 'saved';
+      } catch {
+        // Fall back to native share sheet if SAF fails on this device
+      }
+    }
+  }
+
   const available = await Sharing.isAvailableAsync();
   if (available) {
-    await Sharing.shareAsync(uri, {
+    await Sharing.shareAsync(namedUri, {
       mimeType: 'application/pdf',
-      dialogTitle,
+      dialogTitle: safeName,
       UTI: 'com.adobe.pdf',
     });
-  } else {
-    await Print.printAsync({ html });
+    return 'shared';
   }
+
+  await Print.printAsync({ html });
+  return 'shared';
 }
 
 export interface ExportDietPdfParams {
@@ -36,7 +114,7 @@ export interface ExportDietPdfParams {
   filename: string;
 }
 
-export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> {
+export async function exportDietPdf(params: ExportDietPdfParams): Promise<PdfExportResult> {
   const {
     plan,
     days,
@@ -44,6 +122,7 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> 
     countryName,
     currencySymbol,
     dietTypesList,
+    dietOptionsList,
     filename,
   } = params;
 
@@ -72,6 +151,11 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> 
     )
     .join('');
 
+  const optsHtml =
+    dietOptionsList.length > 0
+      ? `<div class="opts">Opciones aplicadas: ${escapeHtml(dietOptionsList.join(' · '))}</div>`
+      : '';
+
   const html = `<!DOCTYPE html>
   <html lang="es">
     <head>
@@ -82,6 +166,7 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> 
         .hero { background: #006A60; color: #FFFFFF; padding: 14px 16px; border-radius: 10px; margin-bottom: 14px; }
         .hero h1 { margin: 0 0 4px 0; font-size: 18px; }
         .hero p { margin: 2px 0; font-size: 11px; opacity: 0.94; }
+        .opts { color: #004F47; font-weight: 700; font-size: 11px; margin-bottom: 10px; }
         .day-block { margin-bottom: 14px; }
         .day-header { display: flex; justify-content: space-between; background: #E7F0EC; color: #00201C; font-weight: 700; padding: 7px 10px; border-radius: 6px; margin-bottom: 8px; }
         .meal-card { border: 1px solid #DCE5E1; border-radius: 8px; padding: 8px 10px; margin-bottom: 7px; page-break-inside: avoid; }
@@ -96,11 +181,12 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<void> 
         <p>${plan.request.people} ${plan.request.people === 1 ? 'persona' : 'personas'} · ${escapeHtml(plan.selected_store_name)} · ${escapeHtml(dietTypesList.join(' + '))}</p>
         <p>Cesta estimada: ${escapeHtml(formatEur(plan.estimated_total_eur, currencySymbol))} / ${escapeHtml(formatEur(plan.budget_eur, currencySymbol))} · ~${plan.nutrition_summary.avg_kcal_per_person_day} kcal/día</p>
       </div>
+      ${optsHtml}
       ${daysHtml}
     </body>
   </html>`;
 
-  await shareNativePdf(html, filename);
+  return saveOrShareNativePdf(html, filename);
 }
 
 export interface ExportShoppingPdfParams {
@@ -115,7 +201,7 @@ export interface ExportShoppingPdfParams {
   filename: string;
 }
 
-export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Promise<void> {
+export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Promise<PdfExportResult> {
   const {
     plan,
     checkedSet,
@@ -189,5 +275,5 @@ export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Pr
     </body>
   </html>`;
 
-  await shareNativePdf(html, filename);
+  return saveOrShareNativePdf(html, filename);
 }

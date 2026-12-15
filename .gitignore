@@ -6,6 +6,7 @@ venv/
 *.db
 *.sqlite3
 .pytest_cache/
+.aws-sam/
 
 # Node / Expo
 node_modules/

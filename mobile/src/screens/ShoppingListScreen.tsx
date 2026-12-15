@@ -309,7 +309,16 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   };
 
   const handleShareList = async () => {
-    const text = buildPlainTextList(false);
+    const webBase =
+      Platform.OS === 'web' && typeof window !== 'undefined' && window.location
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://main.d1kdwe4g5zoyz9.amplifyapp.com/';
+    const webUrl = `${webBase}?plan=${encodeURIComponent(plan.plan_id)}&tab=shopping`;
+    const appUrl = `chefmenu://shopping?plan=${encodeURIComponent(plan.plan_id)}`;
+    const shareHeader = isEn
+      ? `Open this shopping list in ChefMenu:\nApp: ${appUrl}\nWeb: ${webUrl}`
+      : `Abre esta lista de la compra en ChefMenu:\nApp: ${appUrl}\nWeb: ${webUrl}`;
+    const text = `${shareHeader}\n\n${buildPlainTextList(false)}`;
     setExportModalOpen(false);
     try {
       if (Platform.OS === 'web') {
@@ -317,6 +326,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
           await navigator.share({
             title: `Lista de compra · ${plan.shopping_list.store_name}`,
             text,
+            url: webUrl,
           });
           showSuccess('Lista compartida correctamente.');
           return;
@@ -355,7 +365,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
     const filename = `chefmenu-lista-${weekTag}-${plan.shopping_list.store_id}.pdf`;
     setExportModalOpen(false);
     try {
-      await exportShoppingListPdf({
+      const result = await exportShoppingListPdf({
         plan,
         checkedSet,
         pantrySet,
@@ -366,7 +376,11 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
         currencySymbol,
         filename,
       });
-      showSuccess(`PDF ${filename} generado correctamente.`);
+      if (result === 'saved') {
+        showSuccess(`PDF ${filename} guardado correctamente.`);
+      } else if (result === 'shared') {
+        showSuccess(`PDF ${filename} generado correctamente.`);
+      }
     } catch {
       setError('No se pudo generar el PDF de la lista.');
     }

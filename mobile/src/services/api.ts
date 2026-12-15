@@ -25,7 +25,7 @@ import {
   UpdateSettingsRequest,
 } from '../types/api';
 
-export const PRODUCTION_API_BASE_URL = 'https://chefmenu-irlanda.vercel.app';
+export const PRODUCTION_API_BASE_URL = 'https://opdm0kwt41.execute-api.eu-west-1.amazonaws.com';
 
 function resolveDefaultApiBaseUrl(): string {
   const envUrl =
@@ -39,15 +39,14 @@ function resolveDefaultApiBaseUrl(): string {
     const isLocal =
       hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
     if (!isLocal) {
-      // Deployed (e.g. Vercel): API is served on the same origin under /api/v1
-      return origin.replace(/\/+$/, '');
+      return PRODUCTION_API_BASE_URL;
     }
     if (port === '8000') {
       return origin.replace(/\/+$/, '');
     }
     return 'http://localhost:8000';
   }
-  // Native Android / iOS builds connect directly to the live Vercel server
+  // Native Android / iOS builds connect directly to the live AWS API Gateway
   return PRODUCTION_API_BASE_URL;
 }
 
@@ -156,6 +155,14 @@ export async function loadApiBaseUrl(): Promise<string> {
 
 export async function saveApiBaseUrl(url: string): Promise<string> {
   const normalized = normalizeBaseUrl(url);
+  if (!__DEV__) {
+    const isLocal =
+      normalized.startsWith('http://localhost') ||
+      normalized.startsWith('http://127.0.0.1');
+    if (!normalized.startsWith('https://') && !isLocal) {
+      throw new Error('En producción la URL del servidor debe usar HTTPS.');
+    }
+  }
   cachedBaseUrl = normalized;
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.API_URL, normalized);

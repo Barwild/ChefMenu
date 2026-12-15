@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: ChefMenu Backend (FastAPI on AWS Lambda + HTTP API Gateway + S3)
+
+Parameters:
+  AdminSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Secret for X-Admin-Key admin endpoints
+  CronSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Secret for scheduled price refresh endpoint
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 30
+    MemorySize: 1024
+    Architectures:
+      - x86_64
+
+Resources:
+  ChefMenuDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  ChefMenuHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Admin-Key
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  ChefMenuApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: lambda_handler.handler
+      Environment:
+        Variables:
+          VERCEL: '1'
+          CHEFMENU_S3_BUCKET: !Ref ChefMenuDataBucket
+          ADMIN_SECRET: !Ref AdminSecret
+          CRON_SECRET: !Ref CronSecret
+          APP_ACCESS_PASSCODE: CHEF2026
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref ChefMenuDataBucket
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChefMenuHttpApi
+            Path: /{proxy+}
+            Method: ANY
+        ApiRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChefMenuHttpApi
+            Path: /
+            Method: ANY
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the ChefMenu HTTP API
+    Value: !Sub 'https://${ChefMenuHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  DataBucketName:
+    Description: S3 bucket created for ChefMenu data
+    Value: !Ref ChefMenuDataBucket

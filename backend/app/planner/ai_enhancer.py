@@ -56,8 +56,12 @@ def _extract_tips_from_text(text: str) -> list[str]:
 async def _call_gemini(api_key: str, prompt: str) -> list[str]:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent?key={api_key}"
+        f"{GEMINI_MODEL}:generateContent"
     )
+    headers = {
+        "x-goog-api-key": api_key,
+        "Content-Type": "application/json",
+    }
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -67,7 +71,7 @@ async def _call_gemini(api_key: str, prompt: str) -> list[str]:
         },
     }
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS) as client:
-        resp = await client.post(url, json=payload)
+        resp = await client.post(url, headers=headers, json=payload)
         resp.raise_for_status()
         body = resp.json()
     text = body["candidates"][0]["content"]["parts"][0]["text"]

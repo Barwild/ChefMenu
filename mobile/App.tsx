@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   NativeModules,
   Platform,
   Pressable,
@@ -9,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -36,14 +38,26 @@ import { ComparatorScreen } from './src/screens/ComparatorScreen';
 import { ShoppingListScreen } from './src/screens/ShoppingListScreen';
 import { PricesSettingsScreen } from './src/screens/PricesSettingsScreen';
 
-function parseWebParams(): { planId: string | null; tab: AppTab | null } {
+function parseLinkParams(url?: string | null): { planId: string | null; tab: AppTab | null } {
+  const validTabs: AppTab[] = ['plan', 'comparator', 'shopping', 'prices'];
+  try {
+    if (url) {
+      const parsed = new URL(url);
+      const planId = parsed.searchParams.get('plan');
+      const rawTab = parsed.searchParams.get('tab');
+      const hostTab = validTabs.includes(parsed.host as AppTab) ? (parsed.host as AppTab) : null;
+      const tab = rawTab && validTabs.includes(rawTab as AppTab) ? (rawTab as AppTab) : hostTab;
+      return { planId, tab };
+    }
+  } catch {
+    // Ignore malformed deep-link URLs
+  }
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location) {
     return { planId: null, tab: null };
   }
   const params = new URLSearchParams(window.location.search);
   const planId = params.get('plan');
   const rawTab = params.get('tab');
-  const validTabs: AppTab[] = ['plan', 'comparator', 'shopping', 'prices'];
   const tab = rawTab && validTabs.includes(rawTab as AppTab) ? (rawTab as AppTab) : null;
   return { planId, tab };
 }
@@ -167,9 +181,11 @@ function AppInner() {
         passcode: passcode ?? null,
       });
       if (res.allowed) {
+        await AsyncStorage.setItem('@chefmenu:access_verified', id).catch(() => {});
         setAccessBlocked(false);
         return true;
       }
+      await AsyncStorage.removeItem('@chefmenu:access_verified').catch(() => {});
       setAccessBlocked(true);
       if (passcode) {
         setAccessError(
@@ -181,6 +197,11 @@ function AppInner() {
       }
       return false;
     } catch {
+      const cachedId = await AsyncStorage.getItem('@chefmenu:access_verified').catch(() => null);
+      if (cachedId) {
+        setAccessBlocked(false);
+        return true;
+      }
       setAccessBlocked(true);
       setAccessError(
         tx(
@@ -199,7 +220,8 @@ function AppInner() {
     (async () => {
       await loadApiBaseUrl();
       await verifyAppAccess();
-      const { planId: sharedPlanId, tab: requestedTab } = parseWebParams();
+      const initialUrl = Platform.OS !== 'web' ? await Linking.getInitialURL().catch(() => null) : null;
+      const { planId: sharedPlanId, tab: requestedTab } = parseLinkParams(initialUrl);
 
       let loadedPlan: PlanResponse | null = null;
       if (sharedPlanId) {
@@ -255,6 +277,30 @@ function AppInner() {
     })();
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Linking.addEventListener('url', async ({ url }) => {
+      const { planId: linkedPlanId, tab: linkedTab } = parseLinkParams(url);
+      if (!linkedPlanId) return;
+      try {
+        const fetched = normalizeLoadedPlan(await api.getPlan(linkedPlanId));
+        await saveCurrentPlan(fetched);
+        setPlan(fetched);
+        setShowOnboarding(false);
+        if (linkedTab) {
+          setActiveTab(linkedTab);
+        } else {
+          setActiveTab('plan');
+        }
+      } catch {
+        // Ignore unreachable shared plan
+      }
+    });
+    return () => {
+      sub.remove();
     };
   }, []);
 
