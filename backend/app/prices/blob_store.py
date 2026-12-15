@@ -40,8 +40,23 @@ class VercelBlobStore:
         return os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
 
     @property
+    def _s3_bucket(self) -> str:
+        if self._explicit_token is not None:
+            return ""
+        return os.environ.get("CHEFMENU_S3_BUCKET", "").strip()
+
+    @property
     def enabled(self) -> bool:
-        return bool(self._token)
+        return bool(self._token or self._s3_bucket)
+
+    @staticmethod
+    def _get_s3_client() -> Any:
+        try:
+            import boto3  # type: ignore
+
+            return boto3.client("s3")
+        except Exception:
+            return None
 
     def _get_client(self) -> tuple[httpx.Client, bool]:
         if self._injected_client is not None:
@@ -57,9 +72,10 @@ class VercelBlobStore:
         return pathname.strip().lstrip("/")
 
     def put_json(self, pathname: str, data: dict[str, Any]) -> Optional[str]:
-        """Upload a JSON dict to Vercel Blob at ``pathname`` and return its URL, or None."""
+        """Upload a JSON dict to Vercel Blob or AWS S3 at ``pathname`` and return its URL/URI, or None."""
         token = self._token
-        if not token:
+        s3_bucket = "" if token else self._s3_bucket
+        if not token and not s3_bucket:
             return None
 
         clean_path = self._normalize_pathname(pathname)
@@ -70,6 +86,21 @@ class VercelBlobStore:
             body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         except Exception:
             return None
+
+        if s3_bucket:
+            s3 = self._get_s3_client()
+            if s3 is None:
+                return None
+            try:
+                s3.put_object(
+                    Bucket=s3_bucket,
+                    Key=clean_path,
+                    Body=body,
+                    ContentType="application/json; charset=utf-8",
+                )
+                return f"s3://{s3_bucket}/{clean_path}"
+            except Exception:
+                return None
 
         url = f"{self.base_url}/{clean_path}"
         headers = {
@@ -103,14 +134,27 @@ class VercelBlobStore:
                 client.close()
 
     def get_json(self, pathname: str) -> Optional[dict[str, Any]]:
-        """Lookup ``pathname`` in Vercel Blob and return its parsed JSON dict, or None."""
+        """Lookup ``pathname`` in Vercel Blob or AWS S3 and return its parsed JSON dict, or None."""
         token = self._token
-        if not token:
+        s3_bucket = "" if token else self._s3_bucket
+        if not token and not s3_bucket:
             return None
 
         clean_path = self._normalize_pathname(pathname)
         if not clean_path:
             return None
+
+        if s3_bucket:
+            s3 = self._get_s3_client()
+            if s3 is None:
+                return None
+            try:
+                resp = s3.get_object(Bucket=s3_bucket, Key=clean_path)
+                raw = resp["Body"].read().decode("utf-8")
+                payload = json.loads(raw)
+                return payload if isinstance(payload, dict) else None
+            except Exception:
+                return None
 
         headers = {
             "Authorization": f"Bearer {token}",

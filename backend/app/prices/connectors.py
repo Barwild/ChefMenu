@@ -1270,6 +1270,335 @@ class ConsumDirectConnector:
                 client.close()
 
 
+class AldiDirectConnector:
+    """Zero-cost direct public JSON connector for Aldi IE and Aldi UK via api.aldi.{ie,co.uk}/v3/product-search."""
+
+    STORE_CONFIG: dict[StoreId, tuple[str, str, str]] = {
+        "aldi": ("https://api.aldi.ie/v3/product-search", "EUR", "https://www.aldi.ie"),
+        "aldi_uk": ("https://api.aldi.co.uk/v3/product-search", "GBP", "https://www.aldi.co.uk"),
+    }
+
+    DEFAULT_QUERIES: tuple[str, ...] = (
+        "milk",
+        "eggs",
+        "chicken breast",
+        "banana",
+        "basmati rice",
+        "olive oil",
+        "oats",
+        "salmon",
+        "tuna",
+        "tomato",
+        "greek yogurt",
+        "potatoes",
+    )
+
+    def __init__(
+        self,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        max_queries: int = 12,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.max_queries = max(1, int(max_queries))
+        self._injected_client = client
+
+    def _get_client(self) -> tuple[httpx.Client, bool]:
+        if self._injected_client is not None:
+            return self._injected_client, False
+        client = httpx.Client(
+            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept": "*/*",
+            },
+            follow_redirects=True,
+        )
+        return client, True
+
+    def parse_aldi_payload(self, payload: Any, store_id: StoreId = "aldi") -> dict[str, StoreProductPrice]:
+        matched: dict[str, StoreProductPrice] = {}
+        items = payload.get("data", []) if isinstance(payload, dict) else []
+        if not isinstance(items, list):
+            return matched
+
+        _, _, web_base = self.STORE_CONFIG.get(store_id, ("", "EUR", "https://www.aldi.ie"))
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            raw_name = str(entry.get("name") or "").strip()
+            if not raw_name:
+                continue
+            selling_size = str(entry.get("sellingSize") or "").strip()
+            full_label = f"{raw_name} {selling_size}".strip() if selling_size else raw_name
+            iid = match_ingredient_id(full_label) or match_ingredient_id(raw_name)
+            if iid is None or iid in matched:
+                continue
+
+            price_obj = entry.get("price") or {}
+            cents = price_obj.get("amountRelevant") or price_obj.get("amount")
+            if not isinstance(cents, (int, float)) or cents <= 0:
+                continue
+            price_val = round(float(cents) / 100.0, 2)
+
+            slug = str(entry.get("urlSlugText") or "").strip().lstrip("/")
+            sku = str(entry.get("sku") or "").strip()
+            prod_url = f"{web_base}/product/{slug}-{sku}" if slug and sku else web_base
+            brand_raw = str(entry.get("brandName") or "").strip() or "Aldi"
+
+            built = build_validated_live_price(
+                ingredient_id=iid,
+                store_id=store_id,
+                product_name=full_label,
+                brand=brand_raw,
+                price_eur=price_val,
+                product_url=prod_url,
+            )
+            if built is not None:
+                matched[iid] = built
+        return matched
+
+    def fetch_prices(self, store_id: StoreId = "aldi", queries: Optional[Iterable[str]] = None) -> ConnectorResult:
+        if store_id not in self.STORE_CONFIG:
+            return ConnectorResult(store_id=store_id, ok=False, message=f"Unsupported Aldi store '{store_id}'")
+
+        endpoint, currency, _ = self.STORE_CONFIG[store_id]
+        query_list = list(queries or self.DEFAULT_QUERIES)[: self.max_queries]
+        matched: dict[str, StoreProductPrice] = {}
+        client, owns_client = self._get_client()
+
+        try:
+            for q in query_list:
+                try:
+                    resp = client.get(
+                        endpoint,
+                        params={"q": q, "currency": currency, "serviceType": "walk-in", "limit": 12},
+                    )
+                    if resp.status_code != 200:
+                        continue
+                    parsed = self.parse_aldi_payload(resp.json(), store_id=store_id)
+                    for iid, item in parsed.items():
+                        matched.setdefault(iid, item)
+                except Exception:
+                    continue
+
+            if matched:
+                return ConnectorResult(
+                    store_id=store_id,
+                    items=list(matched.values()),
+                    ok=True,
+                    blocked=False,
+                    message=f"Aldi API directa ({STORE_META_SPECS[store_id].name}): {len(matched)} precios reales.",
+                )
+            return ConnectorResult(
+                store_id=store_id,
+                items=[],
+                ok=False,
+                blocked=False,
+                message=f"Aldi API sin coincidencias para {STORE_META_SPECS[store_id].name}; usando caché/referencia.",
+            )
+        except Exception as exc:
+            return ConnectorResult(
+                store_id=store_id,
+                items=[],
+                ok=False,
+                blocked=True,
+                message=f"Error conectando con Aldi API ({STORE_META_SPECS[store_id].name}): {exc}",
+                error=str(exc),
+            )
+        finally:
+            if owns_client:
+                client.close()
+
+
+class LidlDirectConnector:
+    """Zero-cost direct public JSON connector for Lidl via www.lidl.*/q/api/search."""
+
+    STORE_CONFIG: dict[StoreId, tuple[str, str, str, tuple[str, ...]]] = {
+        "lidl_es": (
+            "https://www.lidl.es",
+            "ES",
+            "es_ES",
+            ("aceite de oliva", "pechuga de pollo", "arroz", "leche", "huevos", "salmon", "garbanzos", "tomate", "avena", "queso"),
+        ),
+        "lidl_de": (
+            "https://www.lidl.de",
+            "DE",
+            "de_DE",
+            ("olivenol", "milch", "reis", "haferflocken", "kase", "tomaten"),
+        ),
+        "lidl_fr": (
+            "https://www.lidl.fr",
+            "FR",
+            "fr_FR",
+            ("huile d olive", "lait", "riz", "flocons d avoine", "fromage"),
+        ),
+        "lidl_it": (
+            "https://www.lidl.it",
+            "IT",
+            "it_IT",
+            ("olio extravergine", "latte", "riso", "avena", "formaggio"),
+        ),
+        "lidl_pt": (
+            "https://www.lidl.pt",
+            "PT",
+            "pt_PT",
+            ("azeite", "leite", "arroz", "aveia", "queijo"),
+        ),
+        "lidl_uk": (
+            "https://www.lidl.co.uk",
+            "GB",
+            "en_GB",
+            ("olive oil", "milk", "rice", "oats", "cheese"),
+        ),
+    }
+
+    def __init__(
+        self,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        max_queries: int = 10,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.timeout_seconds = max(1.0, min(float(timeout_seconds), 5.0))
+        self.max_queries = max(1, int(max_queries))
+        self._injected_client = client
+
+    def _get_client(self) -> tuple[httpx.Client, bool]:
+        if self._injected_client is not None:
+            return self._injected_client, False
+        client = httpx.Client(
+            timeout=httpx.Timeout(self.timeout_seconds, connect=min(DEFAULT_CONNECT_TIMEOUT, self.timeout_seconds)),
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept": "*/*",
+            },
+            follow_redirects=True,
+        )
+        return client, True
+
+    def parse_lidl_payload(self, payload: Any, store_id: StoreId = "lidl_es") -> dict[str, StoreProductPrice]:
+        matched: dict[str, StoreProductPrice] = {}
+        items = payload.get("items", []) if isinstance(payload, dict) else []
+        if not isinstance(items, list):
+            return matched
+
+        base_url = self.STORE_CONFIG.get(store_id, ("https://www.lidl.es", "ES", "es_ES", ()))[0]
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            gd = entry.get("gridbox", {}).get("data", {})
+            if not isinstance(gd, dict):
+                continue
+            raw_name = str(gd.get("fullTitle") or gd.get("title") or "").strip()
+            if not raw_name:
+                continue
+            # Filter out pet food / appliances when matching food staples
+            low_name = raw_name.lower()
+            if any(bad in low_name for bad in ("perro", "gato", "dog", "cat", "arrocera", "molinillo", "radiador", "cafetera")):
+                continue
+
+            iid = match_ingredient_id(raw_name)
+            if iid is None or iid in matched:
+                continue
+
+            price_obj = gd.get("price")
+            if not isinstance(price_obj, dict):
+                continue
+            active_val = parse_price_eur(price_obj.get("price"))
+            if active_val is None or active_val <= 0:
+                continue
+
+            discount_obj = price_obj.get("discount")
+            deleted_val = (
+                parse_price_eur(discount_obj.get("deletedPrice"))
+                if isinstance(discount_obj, dict)
+                else None
+            )
+            if deleted_val is not None and deleted_val > active_val:
+                base_price = deleted_val
+                promo_price: Optional[float] = active_val
+                badge: Optional[str] = "Oferta Lidl"
+            else:
+                base_price = active_val
+                promo_price = None
+                badge = None
+
+            canon = str(gd.get("canonicalUrl") or "").strip()
+            prod_url = f"{base_url}{canon}" if canon.startswith("/") else base_url
+            brand_obj = gd.get("brand")
+            brand_name = (
+                str(brand_obj.get("name") or "").strip()
+                if isinstance(brand_obj, dict)
+                else str(brand_obj or "").strip()
+            ) or "Lidl"
+
+            built = build_validated_live_price(
+                ingredient_id=iid,
+                store_id=store_id,
+                product_name=raw_name,
+                brand=brand_name,
+                price_eur=base_price,
+                promo_price_eur=promo_price,
+                loyalty_label=badge,
+                product_url=prod_url,
+            )
+            if built is not None:
+                matched[iid] = built
+        return matched
+
+    def fetch_prices(self, store_id: StoreId = "lidl_es", queries: Optional[Iterable[str]] = None) -> ConnectorResult:
+        if store_id not in self.STORE_CONFIG:
+            return ConnectorResult(store_id=store_id, ok=False, message=f"Unsupported Lidl store '{store_id}'")
+
+        base_url, assortment, locale, default_qs = self.STORE_CONFIG[store_id]
+        query_list = list(queries or default_qs)[: self.max_queries]
+        matched: dict[str, StoreProductPrice] = {}
+        client, owns_client = self._get_client()
+
+        try:
+            for q in query_list:
+                try:
+                    resp = client.get(
+                        f"{base_url}/q/api/search",
+                        params={"q": q, "assortment": assortment, "locale": locale, "version": "v2.0.0"},
+                    )
+                    if resp.status_code != 200:
+                        continue
+                    parsed = self.parse_lidl_payload(resp.json(), store_id=store_id)
+                    for iid, item in parsed.items():
+                        matched.setdefault(iid, item)
+                except Exception:
+                    continue
+
+            if matched:
+                return ConnectorResult(
+                    store_id=store_id,
+                    items=list(matched.values()),
+                    ok=True,
+                    blocked=False,
+                    message=f"Lidl API directa ({STORE_META_SPECS[store_id].name}): {len(matched)} precios reales.",
+                )
+            return ConnectorResult(
+                store_id=store_id,
+                items=[],
+                ok=False,
+                blocked=False,
+                message=f"Lidl API sin coincidencias para {STORE_META_SPECS[store_id].name}; usando caché/referencia.",
+            )
+        except Exception as exc:
+            return ConnectorResult(
+                store_id=store_id,
+                items=[],
+                ok=False,
+                blocked=True,
+                message=f"Error conectando con Lidl API ({STORE_META_SPECS[store_id].name}): {exc}",
+                error=str(exc),
+            )
+        finally:
+            if owns_client:
+                client.close()
+
+
 class CarrefourEsDirectConnector:
     """Zero-cost direct public JSON connector for Carrefour Spain via Empathy search API."""
 
@@ -1803,6 +2132,18 @@ class DirectIrishStoreConnector:
                 timeout_seconds=self.timeout_seconds,
                 client=self._injected_client,
             ).fetch_prices()
+
+        if store_id in AldiDirectConnector.STORE_CONFIG:
+            return AldiDirectConnector(
+                timeout_seconds=self.timeout_seconds,
+                client=self._injected_client,
+            ).fetch_prices(store_id=store_id)
+
+        if store_id in LidlDirectConnector.STORE_CONFIG:
+            return LidlDirectConnector(
+                timeout_seconds=self.timeout_seconds,
+                client=self._injected_client,
+            ).fetch_prices(store_id=store_id)
 
         if store_id not in STORE_SEARCH_URLS or store_id not in STORE_META_SPECS:
             return ConnectorResult(

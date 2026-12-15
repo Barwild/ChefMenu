@@ -1142,7 +1142,7 @@ class PlanStore:
                     "allowed_device_ids": list(
                         dict.fromkeys(str(x) for x in (remote.get("allowed_device_ids") or []))
                     ),
-                    "unlock_passcode": remote.get("unlock_passcode") or None,
+                    "unlock_passcode": remote.get("unlock_passcode") or env_passcode,
                 }
                 self._save_app_access_local(merged)
                 return merged
