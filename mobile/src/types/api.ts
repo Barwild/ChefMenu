@@ -96,6 +96,8 @@ export interface RefreshStoreResult {
   items_updated: number;
   live_matches: number;
   message: string;
+  /** English version of message (backend i18n). Fall back to `message` when absent. */
+  message_en?: string | null;
 }
 
 export interface RefreshReport {
@@ -258,6 +260,8 @@ export interface PlanResponse {
   shopping_list: ShoppingList;
   store_comparison: StoreComparisonItem[];
   tips: string[];
+  /** English versions of tips, same order as `tips`. Fall back to `tips` when absent. */
+  tips_en?: string[] | null;
   ai_enhanced: boolean;
 }
 
