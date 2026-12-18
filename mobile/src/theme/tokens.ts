@@ -92,92 +92,100 @@ export const lightColors = {
 
   // Scrim for Modal Bottom Sheets
   scrim: 'rgba(18, 28, 25, 0.38)',
+
+  // Tonal container inset pills / glass overlays
+  containerOverlay: 'rgba(255, 255, 255, 0.64)',
+  containerBorder: 'rgba(18, 80, 72, 0.16)',
 };
 
 export type ThemeColors = typeof lightColors;
 
 export const darkColors: ThemeColors = {
   // M3 Primary (Soft Luminous Teal on Dark)
-  primary: '#64C7B8',
-  onPrimary: '#0B2B26',
-  primaryDark: '#47A99A',
-  primaryContainer: '#1D4640',
-  onPrimaryContainer: '#C5EFE8',
+  primary: '#5CD3C2',
+  onPrimary: '#062722',
+  primaryDark: '#82E5D6',
+  primaryContainer: '#133832',
+  onPrimaryContainer: '#D7F7F1',
   // Legacy aliases
-  primaryLight: '#24524B',
-  primarySoft: '#19332F',
+  primaryLight: '#1B4740',
+  primarySoft: '#142E2A',
 
-  // M3 Secondary
-  secondary: '#9DB8B2',
-  onSecondary: '#142623',
-  secondaryContainer: '#263935',
-  onSecondaryContainer: '#D1E6E0',
+  // M3 Secondary (Rich Dark Slate-Sage)
+  secondary: '#A0C6BE',
+  onSecondary: '#0E2521',
+  secondaryContainer: '#1E3430',
+  onSecondaryContainer: '#D8EDE8',
 
-  // M3 Tertiary
-  tertiary: '#E8A87C',
-  onTertiary: '#3B1C08',
-  tertiaryContainer: '#4B2B17',
-  onTertiaryContainer: '#FADCC8',
+  // M3 Tertiary (Warm Culinary Amber on Dark)
+  tertiary: '#F2B488',
+  onTertiary: '#361703',
+  tertiaryContainer: '#442512',
+  onTertiaryContainer: '#FCE3CF',
 
   // Mint / Emerald accent aliases
-  mint: '#64C7B8',
-  mintLight: '#24524B',
-  mintDark: '#47A99A',
+  mint: '#5CD3C2',
+  mintLight: '#1B4740',
+  mintDark: '#82E5D6',
 
-  // M3 Layered Tonal Surfaces (Soft deep slate-charcoal, no pitch-black glare)
-  background: '#121816',
-  surface: '#1A211F',
-  surfaceContainerLowest: '#151B19',
-  surfaceContainerLow: '#1F2725',
-  surfaceContainer: '#252F2C',
-  surfaceContainerHigh: '#2C3734',
-  surfaceContainerHighest: '#34413D',
-  surfaceMuted: '#252F2C',
-  surfaceTint: '#1F2725',
-  surfaceVariant: '#2B3633',
+  // M3 Layered Tonal Surfaces (Rich deep forest-slate, WCAG AA contrast)
+  background: '#0F1614',
+  surface: '#151E1C',
+  surfaceContainerLowest: '#121A18',
+  surfaceContainerLow: '#192421',
+  surfaceContainer: '#1E2B28',
+  surfaceContainerHigh: '#243330',
+  surfaceContainerHighest: '#2B3C38',
+  surfaceMuted: '#1E2B28',
+  surfaceTint: '#192421',
+  surfaceVariant: '#22302D',
 
-  // M3 On-Surface / Typography roles (Soft warm off-white, comfortable contrast)
-  onSurface: '#E3EBE8',
-  onSurfaceVariant: '#B4C2BD',
-  text: '#E3EBE8',
-  textSecondary: '#B4C2BD',
-  textMuted: '#8B9A95',
-  textLight: '#6B7A75',
-  textInverse: '#121816',
+  // M3 On-Surface / Typography roles (Crisp warm off-white, high contrast)
+  onSurface: '#E7F0ED',
+  onSurfaceVariant: '#BFD1CB',
+  text: '#E7F0ED',
+  textSecondary: '#BFD1CB',
+  textMuted: '#96AAA4',
+  textLight: '#7A8E88',
+  textInverse: '#0F1614',
 
   // M3 Outlines & Borders
-  outline: '#697873',
-  outlineVariant: '#36433E',
-  border: '#2C3734',
-  borderStrong: '#3B4844',
+  outline: '#6F827C',
+  outlineVariant: '#33443F',
+  border: '#273632',
+  borderStrong: '#384A45',
 
   // M3 Semantic & Error roles
-  error: '#E88B86',
-  onError: '#441210',
-  errorContainer: '#562220',
-  onErrorContainer: '#FADEDC',
+  error: '#F2938E',
+  onError: '#3D0B09',
+  errorContainer: '#4A1A19',
+  onErrorContainer: '#FCE4E2',
 
-  success: '#6AD1A3',
-  successBg: '#193B2D',
-  warning: '#E8A87C',
-  warningBg: '#442A17',
-  danger: '#E88B86',
-  dangerBg: '#4C201E',
-  info: '#7AC0EE',
-  infoBg: '#1A3446',
+  success: '#6EE0AE',
+  successBg: '#143829',
+  warning: '#F2B488',
+  warningBg: '#422613',
+  danger: '#F2938E',
+  dangerBg: '#4A1A19',
+  info: '#82C8F5',
+  infoBg: '#153244',
 
-  // M3 Tonal Macro Pill colors (Soft dark badges, crisp readable text)
-  protein: '#7CDCCB',
-  proteinBg: '#183832',
-  carbs: '#EEB188',
-  carbsBg: '#402819',
-  fat: '#C9ACEF',
-  fatBg: '#302344',
-  kcal: '#EE95AE',
-  kcalBg: '#421E29',
+  // M3 Tonal Macro Pill colors (Deep dark badges, crisp readable text)
+  protein: '#80E5D6',
+  proteinBg: '#143630',
+  carbs: '#F4B88E',
+  carbsBg: '#3E2516',
+  fat: '#D1B5F6',
+  fatBg: '#2E2042',
+  kcal: '#F49CB4',
+  kcalBg: '#401B26',
 
   // Scrim for Modal Bottom Sheets
-  scrim: 'rgba(6, 10, 9, 0.62)',
+  scrim: 'rgba(5, 9, 8, 0.68)',
+
+  // Tonal container inset pills / glass overlays (rich dark forest inset, never washed-out gray)
+  containerOverlay: 'rgba(9, 20, 18, 0.54)',
+  containerBorder: 'rgba(130, 229, 214, 0.22)',
 };
 
 export function getThemeColors(mode: ThemeMode): ThemeColors {

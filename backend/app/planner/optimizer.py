@@ -121,6 +121,27 @@ _DIET_LABELS_ES: dict[str, str] = {
     "sin_lactosa": "Sin lactosa",
 }
 
+_DIET_LABELS_EN: dict[str, str] = {
+    "omnivora": "Omnivore",
+    "mediterranea": "Mediterranean",
+    "vegetariana": "Vegetarian",
+    "vegana": "Vegan",
+    "alta_proteina": "High-protein",
+    "keto": "Keto",
+    "sin_gluten": "Gluten-free",
+    "sin_lactosa": "Lactose-free",
+}
+
+_COUNTRY_NAMES_EN: dict[str, str] = {
+    "IE": "Ireland",
+    "ES": "Spain",
+    "GB": "United Kingdom",
+    "PT": "Portugal",
+    "FR": "France",
+    "DE": "Germany",
+    "IT": "Italy",
+}
+
 _PORTION_MULTIPLIERS: dict[str, float] = {
     "poco": 0.78,
     "normal": 1.0,
@@ -147,6 +168,17 @@ def bmi_category_es(bmi: float) -> str:
     if bmi < 30.0:
         return "Sobrepeso"
     return "Obesidad"
+
+
+def bmi_category_en(bmi: float) -> str:
+    """Return English BMI category label."""
+    if bmi < 18.5:
+        return "Underweight"
+    if bmi < 25.0:
+        return "Normal weight"
+    if bmi < 30.0:
+        return "Overweight"
+    return "Obesity"
 
 
 def calculate_maintenance_kcal(weight_kg: float, height_cm: int | float) -> int:
@@ -306,6 +338,13 @@ _GOAL_LABELS_ES: dict[str, str] = {
     "ganar_musculo": "Ganar músculo",
 }
 
+_GOAL_LABELS_EN: dict[str, str] = {
+    "ahorro": "Savings",
+    "equilibrada": "Balanced",
+    "perder_peso": "Weight loss",
+    "ganar_musculo": "Muscle gain",
+}
+
 
 _OPT_LABELS_ES: dict[str, str] = {
     "sin_gluten": "Sin gluten",
@@ -315,6 +354,16 @@ _OPT_LABELS_ES: dict[str, str] = {
     "economico": "Máximo ahorro",
     "bajo_carbohidratos": "Bajo en carbohidratos",
     "batch_cooking": "Ideal para táper",
+}
+
+_OPT_LABELS_EN: dict[str, str] = {
+    "sin_gluten": "Gluten-free",
+    "sin_lactosa": "Lactose-free",
+    "alta_proteina": "Extra protein",
+    "rapido": "Quick recipes (≤15 min)",
+    "economico": "Maximum savings",
+    "bajo_carbohidratos": "Low-carb",
+    "batch_cooking": "Meal-prep friendly",
 }
 
 
@@ -373,6 +422,16 @@ _UTENSIL_LABELS_ES: dict[str, str] = {
     "plancha": "Plancha",
     "microondas": "Microondas",
     "batidora": "Batidora",
+}
+
+_UTENSIL_LABELS_EN: dict[str, str] = {
+    "sarten": "Skillet",
+    "olla": "Pot / Saucepan",
+    "horno": "Oven",
+    "airfryer": "Airfryer",
+    "plancha": "Griddle",
+    "microondas": "Microwave",
+    "batidora": "Blender",
 }
 
 
@@ -510,7 +569,7 @@ def filter_recipes_for_slot(
         return []
 
     tier1 = [r for r in safe_recipes if all(d in r.diets for d in active_diets)]
-    if len(tier1) >= 6:
+    if len(tier1) >= 7:
         base_pool = tier1
     else:
         tier2 = [
@@ -882,6 +941,223 @@ def _generate_tips(
         )
 
     return tips
+
+
+_STORE_LOYALTY_TIPS_EN: dict[str, str] = {
+    # IE
+    "tesco": "With Tesco Clubcard you save up to 25% on meat, dairy, and pantry staples.",
+    "dunnes": "Apply Dunnes Stores €10 off €50 vouchers to cut your grocery basket by up to 20%.",
+    "supervalu": "Scan Real Rewards to unlock weekly vouchers and Irish fresh-produce deals.",
+    "aldi": "Weekly Aldi Super 6 deals on fresh fruit, vegetables, and meat trim €3–€5 extra.",
+    "lidl": "Activate Lidl Plus app coupons and weekly Super Savers on fresh produce.",
+    "marks_spencer_ie": "Activate personalized offers in the M&S Sparks app to save on fresh meals and fruit.",
+    "eurospar_ie": "Use your SuperEasy Rewards card at Eurospar for exclusive weekly member prices.",
+    # ES
+    "mercadona": "Mercadona keeps stable everyday low prices without coupons: prioritize Hacendado own-brand staples, dairy, and legumes.",
+    "carrefour_es": "Earn 1% back in your El Club Carrefour ChequeAhorro and stack 3-for-2 and 50%-off-second-item promos.",
+    "lidl_es": "Activate weekly coupons in the Lidl Plus app before checkout to save up to 20% on fresh produce and Milbona dairy.",
+    "aldi_es": "Take advantage of ALDI weekend Superprecios on fruit, vegetables, and GutBio organic staples.",
+    "consum": "Redeem your monthly Mundo Consum gift vouchers and activate 'My 9 Favorites' for direct discounts.",
+    "dia": "Scan your ClubDIA card in the app to apply personalized 15%–25% coupons on DIA own-brand items.",
+    "alcampo": "Auchan value packs at Alcampo offer some of Spain's lowest per-kilo prices on rice, pasta, and meat.",
+    "eroski": "Activate Eroski Club app vouchers to build direct cashback in your wallet on local fresh produce.",
+    "el_corte_ingles": "Use Supermercado El Corte Inglés 50% and 70% second-unit deals on canned goods and dairy.",
+    # GB
+    "tesco_uk": "Scan Tesco Clubcard to unlock Clubcard Prices and Aldi Price Match across hundreds of staples.",
+    "sainsburys": "Link your Nectar account at Sainsbury's to unlock personalized Nectar Prices and redeemable points.",
+    "asda": "Complete Asda Rewards app missions to grow your pound Cashpot and pair it with Just Essentials staples.",
+    "morrisons": "With Morrisons More Card you earn points on promoted items toward £5 'Morrisons Fiver' vouchers.",
+    "aldi_uk": "Weekly Aldi Super 6 offers on British fruit, vegetables, and meat trim £3–£5 off your basket each week.",
+    "lidl_uk": "Activate Lidl Plus GB coupons and hit monthly spend milestones to earn a 10%-off shopping voucher.",
+    "waitrose": "Use your personalized weekly myWaitrose vouchers and pick Essential Waitrose staples to keep costs down.",
+    "marks_spencer_uk": "Look for M&S Food 'Remarksable Value' staples like milk, eggs, bread, and fruit alongside Sparks offers.",
+    # PT
+    "continente": "Activate 10% and 15% full-basket coupons in the Cartão Continente app to earn instant balance.",
+    "pingo_doce": "Link the O Meu Pingo Doce app to catch 20%-off weekend promotions and fuel discounts.",
+    "mercadona_pt": "Hacendado own-brand items at Mercadona Portugal deliver stable prices all month without flyers.",
+    "lidl_pt": "Activate weekly Lidl Plus Portugal coupons before checkout to save on fruit, meat, and Milbona dairy.",
+    "aldi_pt": "Wednesday and weekend ALDI freshness deals cut costs on vegetables, fruit, and fresh protein.",
+    "auchan_pt": "Auchan Portugal's value range keeps pantry staples and legumes at minimum everyday prices.",
+    "intermarche_pt": "Use your Cartão Poupança at Intermarché Portugal and pick PorSi own-brand pantry and dairy staples.",
+    # FR
+    "leclerc": "Earn up to 34% back in Ticket E.Leclerc credit on Marque Repère products to redeem on your next shop.",
+    "carrefour_fr": "With Le Club Carrefour you earn 10% back daily on fruit, vegetables, and Carrefour Bio in your loyalty wallet.",
+    "intermarche_fr": "Activate the 10% loyalty advantage on Intermarché own brands Pâturages, Chabrior, and Monique Ranou.",
+    "auchan_fr": "With Auchan's Waaoh! card you build euro cashback across hundreds of Auchan staples and family packs.",
+    "systeme_u": "On Tuesdays and Thursdays with Carte U you earn extra Carte U euros on U and U Bio brand products.",
+    "lidl_fr": "Scan Lidl Plus France at checkout to trigger instant coupons and digital scratch-card rewards.",
+    "aldi_fr": "Aldi France's Pays Gourmand and Simplement Bon ranges keep everyday discount prices stable all week.",
+    # DE
+    "rewe": "Activate REWE Bonus in the app for weekly euro cashback and choose ja! own-brand items for discount-level prices.",
+    "edeka": "Combine EDEKA App coupons with PAYBACK points and prioritize GUT & GÜNSTIG own-brand daily staples.",
+    "aldi_de": "Monday and Friday Aktionstage at ALDI Germany cut prices on fruit, vegetables, and Meine Metzgerei meats.",
+    "lidl_de": "Activate Rabattsammler milestones and coupons in Lidl Plus Deutschland to save on Milbona, meat, and produce.",
+    "kaufland": "Scan Kaufland Card for member-only prices and buy K-Classic staples in weekly value packs.",
+    "penny": "Activate PENNY App Vorteils-Coupons alongside PAYBACK points to save on Naturgut produce and meats.",
+    "netto": "Use weekly Netto-App coupons on BioBio and Gutes Land ranges to keep your grocery spend low.",
+    # IT
+    "conad": "Show Carta Insieme at Conad for 'Bassi e Fissi' locked-low prices on pasta, dairy, olive oil, and produce.",
+    "coop_it": "With a SocioCoop card you unlock permanent discounts across Coop, ViviVerde, and Origine own-brand lines.",
+    "esselunga": "With Carta Fìdaty at Esselunga you unlock 30%–40% Fìdaty discounts plus the budget-friendly Esselunga Smart line.",
+    "eurospin": "Eurospin leads Italy's smart-value grocery shopping: own brands Tre Mulini, Land, and Delizie dal Sole maximize savings.",
+    "carrefour_it": "Use your SpesAmica PAYBACK card at Carrefour Italia to earn points and save on Simpl and Carrefour Classic lines.",
+    "lidl_it": "Activate digital coupons in Lidl Plus Italia to save on Italiamo, Milbona, fresh vegetables, and proteins.",
+    "aldi_it": "ALDI Italia's 'Regione che Vai' range and weekly specials lower the cost of fresh produce and cheeses.",
+}
+
+
+def _store_loyalty_tip_en(store_id: StoreId) -> str:
+    if store_id in _STORE_LOYALTY_TIPS_EN:
+        return _STORE_LOYALTY_TIPS_EN[store_id]
+    spec = STORE_META_SPECS.get(store_id)
+    if spec and spec.loyalty_program:
+        return f"Use {spec.loyalty_program} deals and own-brand staples to save extra on your weekly shop."
+    return "Choose own-brand staples and weekly fresh-produce offers to maximize savings."
+
+
+def _generate_tips_en(
+    request: PlanRequest,
+    selected_store: StoreId,
+    selected_store_name: str,
+    estimated_total_eur: float,
+    weekly_equivalent_eur: float,
+    pantry_savings_eur: float,
+    comparison: list[StoreComparisonItem],
+    shopping_items_reused_en: list[str],
+) -> list[str]:
+    """Generate natural English equivalents matching _generate_tips in exact count and order."""
+    tips_en: list[str] = []
+    cspec = COUNTRIES_META[request.country]
+    sym = cspec.currency_symbol
+    country_en = _COUNTRY_NAMES_EN.get(request.country, cspec.name)
+
+    selected_comp = next((c for c in comparison if c.store_id == selected_store), comparison[0])
+    cheapest_comp = comparison[0]
+    most_expensive = max(comparison, key=lambda c: c.total_eur)
+
+    if selected_comp.savings_vs_most_expensive_eur >= 0.50:
+        tips_en.append(
+            f"Shopping at {selected_store_name} saves {sym}{selected_comp.savings_vs_most_expensive_eur:.2f} "
+            f"compared to {most_expensive.store_name} for this exact menu in {country_en}."
+        )
+    elif cheapest_comp.store_id != selected_store:
+        diff = round(selected_comp.total_eur - cheapest_comp.total_eur, 2)
+        if diff >= 0.50:
+            tips_en.append(
+                f"Switching your shopping list to {cheapest_comp.store_name} would save an additional {sym}{diff:.2f}."
+            )
+
+    if estimated_total_eur <= request.budget_eur + 1e-6:
+        margin = round(request.budget_eur - estimated_total_eur, 2)
+        if margin >= 1.0:
+            tips_en.append(
+                f"Menu within budget with {sym}{margin:.2f} to spare under your {sym}{request.budget_eur:.2f} limit."
+            )
+    elif estimated_total_eur <= (request.budget_eur * 1.02) + 1e-6:
+        diff = round(estimated_total_eur - request.budget_eur, 2)
+        tips_en.append(
+            f"Menu fitted within the 2% margin above your budget (+{sym}{diff:.2f})."
+        )
+    else:
+        over = round(estimated_total_eur - request.budget_eur, 2)
+        tips_en.append(
+            f"Your budget is very tight ({sym}{over:.2f} over target): mark staples you already have in your pantry "
+            f"or select the 'Savings' goal to reduce packs."
+        )
+
+    if shopping_items_reused_en:
+        sample = ", ".join(shopping_items_reused_en[:4])
+        tips_en.append(
+            f"Key ingredients ({sample}) are reused across multiple recipes to make the most of every pack."
+        )
+
+    if pantry_savings_eur >= 0.50:
+        tips_en.append(
+            f"You saved {sym}{pantry_savings_eur:.2f} thanks to the ingredients marked in your pantry."
+        )
+
+    utensils = getattr(request, "kitchen_utensils", None) or []
+    if utensils:
+        names = ", ".join(_UTENSIL_LABELS_EN.get(u, u) for u in utensils)
+        tips_en.append(f"Recipes and cooking steps adapted to your utensils: {names}.")
+
+    bp = getattr(request, "breakfast_people", None)
+    if bp is not None and 0 < int(bp) < request.people:
+        tips_en.append(
+            f"Breakfasts calculated for {int(bp)} person(s) and lunches/dinners for {request.people} people."
+        )
+
+    weight_kg = getattr(request, "weight_kg", None)
+    height_cm = getattr(request, "height_cm", None)
+    if weight_kg is not None and height_cm is not None:
+        bmi = calculate_bmi(weight_kg, height_cm)
+        cat_en = bmi_category_en(bmi)
+        maint = calculate_maintenance_kcal(weight_kg, height_cm)
+        target_kcal = effective_daily_kcal_target(request)
+        active_goals = effective_goals(request)
+        if "perder_peso" in active_goals and "ganar_musculo" not in active_goals and target_kcal < maint:
+            deficit = maint - target_kcal
+            tips_en.append(
+                f"Calculated BMI: {bmi} ({cat_en}). Calorie deficit target (~{target_kcal} kcal/day, "
+                f"-{deficit} kcal vs maintenance ~{maint} kcal)."
+            )
+        else:
+            tips_en.append(
+                f"Calculated BMI: {bmi} ({cat_en}). Estimated calorie target: ~{target_kcal} kcal/day."
+            )
+
+    if request.country == "IE":
+        dunnes_comp = next((c for c in comparison if c.store_id == "dunnes"), None)
+        if selected_store == "dunnes" and estimated_total_eur >= 50.0:
+            vouchers = int(estimated_total_eur // 50)
+            tips_en.append(
+                f"Dunnes Stores tip: at €{estimated_total_eur:.2f} you can apply {vouchers} €10 off €50 voucher(s) "
+                f"and bring your basket down to ~€{estimated_total_eur - (vouchers * 10):.2f}."
+            )
+        elif selected_store in STORE_META_SPECS:
+            tips_en.append(f"{selected_store_name} tip: {_store_loyalty_tip_en(selected_store)}")
+
+        if selected_store != "dunnes" and dunnes_comp is not None and dunnes_comp.total_eur >= 50.0:
+            effective_dunnes = round(dunnes_comp.total_eur - (int(dunnes_comp.total_eur // 50) * 10), 2)
+            if effective_dunnes < estimated_total_eur - 1.0:
+                tips_en.append(
+                    f"Ireland savings note: with Dunnes Stores' €10 off €50 voucher, this basket could drop to ~€{effective_dunnes:.2f}."
+                )
+    else:
+        if selected_store in STORE_META_SPECS:
+            tips_en.append(f"{selected_store_name} tip: {_store_loyalty_tip_en(selected_store)}")
+
+    active_goals = effective_goals(request)
+    if getattr(request, "daily_kcal_target", None) is not None:
+        diet_names = " + ".join(_DIET_LABELS_EN.get(d, d) for d in effective_diet_types(request))
+        tips_en.append(
+            f"Recipes and quantities adapted to ~{request.daily_kcal_target} kcal/day within your {diet_names} diet."
+        )
+    elif request.portion_size == "poco":
+        tips_en.append(
+            "Portions adjusted to light servings (~22% smaller quantities and calories per person)."
+        )
+    elif request.portion_size == "mucho":
+        tips_en.append(
+            "Portions adjusted to generous servings (~28% larger quantities and energy per person)."
+        )
+    if len(active_goals) >= 2:
+        goal_names = " + ".join(_GOAL_LABELS_EN.get(g, g) for g in active_goals)
+        avg_kcal = round(sum(_GOAL_DAILY_KCAL.get(g, 2050) for g in active_goals) / len(active_goals))
+        tips_en.append(
+            f"Healthy mix ({goal_names}): balanced menu at ~{avg_kcal} kcal/day combining your goals."
+        )
+
+    if request.diet_options:
+        opt_names = " · ".join(_OPT_LABELS_EN.get(o, o) for o in request.diet_options)
+        tips_en.append(f"Preferences applied to your menu: {opt_names}.")
+
+    if request.budget_period == "monthly":
+        tips_en.append(
+            f"28-day monthly plan: equivalent to ~{sym}{weekly_equivalent_eur:.2f}/week; buy fresh produce weekly and dry staples in value packs."
+        )
+
+    return tips_en
 
 
 class PlanStore:
@@ -1298,6 +1574,17 @@ class DietPlannerService:
             for item in aisle.items
             if not item.in_pantry and len(item.used_in_meals) >= 2
         ]
+        reused_items_en = [
+            item.name_en
+            or (
+                INGREDIENTS_BY_ID[item.ingredient_id].name_en
+                if item.ingredient_id in INGREDIENTS_BY_ID
+                else item.name
+            )
+            for aisle in shopping_list.aisles
+            for item in aisle.items
+            if not item.in_pantry and len(item.used_in_meals) >= 2
+        ]
 
         tips = _generate_tips(
             request=request,
@@ -1308,6 +1595,16 @@ class DietPlannerService:
             pantry_savings_eur=shopping_list.pantry_savings_eur,
             comparison=comparison,
             shopping_items_reused=reused_items,
+        )
+        tips_en = _generate_tips_en(
+            request=request,
+            selected_store=selected_store,
+            selected_store_name=shopping_list.store_name,
+            estimated_total_eur=estimated_total,
+            weekly_equivalent_eur=weekly_equiv,
+            pantry_savings_eur=shopping_list.pantry_savings_eur,
+            comparison=comparison,
+            shopping_items_reused_en=reused_items_en,
         )
 
         return PlanResponse(
@@ -1332,6 +1629,7 @@ class DietPlannerService:
             shopping_list=shopping_list,
             store_comparison=comparison,
             tips=tips,
+            tips_en=tips_en,
             ai_enhanced=ai_enhanced,
         )
 
@@ -1407,7 +1705,7 @@ class DietPlannerService:
         tight_budget = budget_per_person_day < 6.5 or ("ahorro" in active_goals)
         very_tight = budget_per_person_day < 4.5
         cost_weight = 4.2 if very_tight else (2.6 if tight_budget else 1.1)
-        overlap_weight = 2.2 if very_tight else (1.1 if tight_budget else 0.55)
+        overlap_weight = 2.2 if very_tight else (1.1 if tight_budget else 1.05)
 
         grid: list[list[RecipeDef]] = []
         used_ingredients: Counter[str] = Counter()
@@ -1529,15 +1827,27 @@ class DietPlannerService:
 
                     # Deterministic variation jitter when variation_seed > 0
                     if variation_seed > 0:
-                        jitter = ((zlib.crc32(f"{rid}:{variation_seed}".encode("utf-8")) % 100) / 100.0) * 0.35
+                        jitter = ((zlib.crc32(f"{rid}:{variation_seed}".encode("utf-8")) % 100) / 100.0) * 1.15
                         score += jitter
 
-                    # Ingredient overlap bonus (rewards sharing packs already in basket)
+                    w_count = week_usage[rid]
+
+                    # Ingredient overlap bonus (strongly rewards distinct new recipes sharing packs already in basket)
                     ings = recipe_ings[rid]
                     if ings:
                         shared = sum(1 for ing_id in ings if used_ingredients[ing_id] > 0)
                         new_ings = len(ings) - shared
-                        score += overlap_weight * (shared / len(ings)) - (0.18 * new_ings if tight_budget else 0.06 * new_ings)
+                        shared_ratio = shared / len(ings)
+                        distinct_reuse_bonus = (
+                            1.25 * shared_ratio + (0.30 if shared >= 2 else 0.0)
+                            if (w_count == 0 and shared > 0 and not tight_budget)
+                            else 0.0
+                        )
+                        score += (
+                            overlap_weight * shared_ratio
+                            + distinct_reuse_bonus
+                            - (0.22 * new_ings if tight_budget else 0.09 * new_ings)
+                        )
 
                     # Strict 2-day recency diversity penalty
                     if prev_day_recipes.get(slot) == rid and len(cands) > 1:
@@ -1545,17 +1855,16 @@ class DietPlannerService:
                     elif prev2_day_recipes.get(slot) == rid and len(cands) > 2:
                         score -= 12.0
 
-                    # Strong weekly & overall variety penalties so recipes (especially breakfasts) don't repeat unnecessarily
-                    w_count = week_usage[rid]
+                    # Strong weekly & overall variety penalties across ALL 4 slots so 7-day menus get 7 distinct recipes per slot
                     if w_count > 0:
-                        if slot == "desayuno" and has_unused_in_week and not tight_budget:
-                            weekly_pen = 26.0
+                        if has_unused_in_week and len(cands) >= 7:
+                            weekly_pen = 5.0 if very_tight else (8.0 if tight_budget else 28.0)
                         elif has_unused_in_week:
-                            weekly_pen = 5.0 if very_tight else (8.0 if tight_budget else 14.0)
+                            weekly_pen = 5.0 if very_tight else (8.0 if tight_budget else 22.0)
                         else:
-                            weekly_pen = 2.8 if very_tight else 8.0
+                            weekly_pen = 2.8 if very_tight else 9.0
                         score -= weekly_pen * w_count
-                    score -= (0.6 if very_tight else 1.1) * total_recipe_usage[rid]
+                    score -= (0.75 if very_tight else 1.25) * total_recipe_usage[rid]
 
                     # Culinary base/protein diversity (avoid back-to-back pasta/eggs/porridge or egg overload)
                     fams = recipe_families[rid]
@@ -1606,7 +1915,7 @@ class DietPlannerService:
             return Counter(grid[d][s_idx].recipe_id for d in range(w_start, w_end))
 
         def _run_local_search_pass(
-            strict_week_variety: bool,
+            min_unique_per_week: int,
             allow_adjacent_repeat: bool,
             max_iters: int,
             cand_limit: int,
@@ -1621,6 +1930,13 @@ class DietPlannerService:
                 best_swap: tuple[int, int, RecipeDef, float] | None = None
                 best_swap_obj = float("inf")
 
+                basket_ings_now = {
+                    iid
+                    for d_row in grid
+                    for rec in d_row
+                    for iid in recipe_ings[rec.recipe_id]
+                }
+
                 # Inspect slots ordered by highest proportional cost first
                 slot_positions = [
                     (d_idx, s_idx, recipe_cost[grid[d_idx][s_idx].recipe_id])
@@ -1629,7 +1945,7 @@ class DietPlannerService:
                 ]
                 slot_positions.sort(key=lambda t: (-t[2], t[0], t[1]))
 
-                for d_idx, s_idx, _ in slot_positions[:28]:
+                for d_idx, s_idx, _ in slot_positions[: max(28, period_days * 2)]:
                     slot = slots[s_idx]
                     cands = candidates_by_slot[slot]
                     if len(cands) <= 1:
@@ -1641,7 +1957,12 @@ class DietPlannerService:
                         recipe_families.get(prev_rid, frozenset())
                         | recipe_families.get(next_rid, frozenset())
                     )
-                    w_counts = _grid_usage_counts(s_idx, d_idx // 7)
+                    w_idx = d_idx // 7
+                    w_start = w_idx * 7
+                    w_len = min(7, period_days - w_start)
+                    w_counts = _grid_usage_counts(s_idx, w_idx)
+                    cur_unique = len(w_counts)
+                    req_unique = min(min_unique_per_week, len(cands), w_len)
                     t_counts = _grid_usage_counts(s_idx, None)
                     other_day_has_eggs = any(
                         "huevos" in recipe_families[grid[d_idx][other_s].recipe_id]
@@ -1669,17 +1990,35 @@ class DietPlannerService:
                             return 1
                         return 2
 
+                    def _new_pack_eur(r: RecipeDef) -> float:
+                        return round(
+                            sum(
+                                effective_pack_price(store_prices[iid])
+                                for iid in recipe_ings[r.recipe_id]
+                                if iid not in basket_ings_now and iid in store_prices
+                            ),
+                            2,
+                        )
+
                     cheaper_cands = sorted(
                         cands,
                         key=lambda r: (
                             _cand_af_rank(r),
-                            w_counts[r.recipe_id],
+                            _new_pack_eur(r),
                             recipe_cost[r.recipe_id],
+                            w_counts[r.recipe_id],
                             r.recipe_id,
                         ),
                     )[:cand_limit]
                     for cand in cheaper_cands:
                         if cand.recipe_id == orig.recipe_id:
+                            continue
+                        new_unique = (
+                            cur_unique
+                            - (1 if w_counts[orig.recipe_id] == 1 else 0)
+                            + (1 if w_counts[cand.recipe_id] == 0 else 0)
+                        )
+                        if new_unique < req_unique:
                             continue
                         if (
                             other_day_has_eggs
@@ -1700,23 +2039,7 @@ class DietPlannerService:
                             and cand.recipe_id in (prev_rid, next_rid)
                         ):
                             continue
-                        if (
-                            strict_week_variety
-                            and len(cands) >= min(7, period_days)
-                            and w_counts[cand.recipe_id] > 0
-                        ):
-                            continue
-                        if (
-                            slot == "desayuno"
-                            and not tight_budget
-                            and not allow_adjacent_repeat
-                            and len(cands) >= 7
-                            and w_counts[cand.recipe_id] > 0
-                        ):
-                            continue
                         if not allow_adjacent_repeat and len(cands) >= 4 and w_counts[cand.recipe_id] >= 2:
-                            continue
-                        if slot == "desayuno" and len(cands) >= 5 and w_counts[cand.recipe_id] >= (3 if tight_budget else 2):
                             continue
                         if len(cands) >= 4 and w_counts[cand.recipe_id] >= 4:
                             continue
@@ -1757,7 +2080,7 @@ class DietPlannerService:
                                 else 0.0
                             )
                             repeat_pen = (
-                                (0.35 if tight_budget else (2.5 if slot == "desayuno" else 0.75)) * w_counts[cand.recipe_id]
+                                (0.35 if tight_budget else 2.2) * w_counts[cand.recipe_id]
                                 + 0.15 * t_counts[cand.recipe_id]
                                 + adj_repeat_pen
                                 + adj_egg_pen
@@ -1781,21 +2104,32 @@ class DietPlannerService:
         current_total, _ = _fast_basket_total(
             grid, effective_servings, store_prices, pantry_ids, request=request
         )
-        # Pass 1 & Pass 2: strictly forbid adjacent repeats while converging toward budget
-        current_total = _run_local_search_pass(
-            True, False, 32 if period_days <= 7 else 44, 18, request.budget_eur, current_total
-        )
+        n_iters = 36 if period_days <= 7 else 48
+        # Pass 1: preserve full 7/7 weekly uniqueness per slot by swapping to shared-ingredient distinct recipes
+        if not tight_budget or budget_per_person_day > 5.5:
+            current_total = _run_local_search_pass(
+                7, False, n_iters, 18 if tight_budget else 45, request.budget_eur, current_total
+            )
         pass2_target = request.budget_eur if (tight_budget or "ahorro" in active_goals) else budget_cap
-        current_total = _run_local_search_pass(
-            False, False, 32 if period_days <= 7 else 44, 60, pass2_target, current_total
-        )
+        # Pass 2a & 2b: step down gently while forbidding adjacent repeats
+        if tight_budget:
+            current_total = _run_local_search_pass(
+                0, False, n_iters, 60, pass2_target, current_total
+            )
+        else:
+            current_total = _run_local_search_pass(
+                6, False, n_iters, 60, pass2_target, current_total
+            )
+            current_total = _run_local_search_pass(
+                5, False, n_iters, 60, pass2_target, current_total
+            )
 
         # If still over budget due to multi-meal pack lock-in (e.g. 2 meals sharing an
         # expensive ingredient so 1-slot swaps don't drop the pack), try replacing all
         # occurrences of a costly ingredient's recipes BEFORE allowing adjacent repeats.
         if current_total > pass2_target + 1e-6:
             for _ in range(4):
-                if current_total <= budget_cap + 1e-6:
+                if current_total <= pass2_target + 1e-6:
                     break
                 ing_meals: dict[str, list[tuple[int, int]]] = {}
                 for d_idx in range(period_days):
@@ -1848,11 +2182,26 @@ class DietPlannerService:
                             w_counts = _grid_usage_counts(s_idx, d_idx // 7)
                             prev_rid = grid[d_idx - 1][s_idx].recipe_id if d_idx > 0 else None
                             next_rid = grid[d_idx + 1][s_idx].recipe_id if d_idx + 1 < period_days else None
-                            varied_cands = [
+                            varied_cands = (
+                                [
+                                    r for r in cands
+                                    if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] == 0
+                                    and r.recipe_id not in (prev_rid, next_rid)
+                                ]
+                                if not tight_budget
+                                else []
+                            ) or [
                                 r for r in cands
                                 if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 2
                                 and r.recipe_id not in (prev_rid, next_rid)
-                            ] or [
+                            ] or (
+                                [
+                                    r for r in cands
+                                    if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 4
+                                ]
+                                if tight_budget
+                                else []
+                            ) or [
                                 r for r in cands
                                 if w_counts[r.recipe_id] + picked_in_batch[r.recipe_id] < 4
                             ] or cands
@@ -1893,10 +2242,14 @@ class DietPlannerService:
                 if not improved_pack:
                     break
 
-        # Pass 3: last-resort fallback allowing adjacent repeats only if still above pass2_target
+        # Pass 3: last-resort fallback only when ultra-tight budget cannot be met with >= 5 unique/week
         if current_total > pass2_target + 1e-6:
             current_total = _run_local_search_pass(
-                False, True, 32 if period_days <= 7 else 40, 60, pass2_target, current_total
+                4, False, 24 if period_days <= 7 else 32, 60, pass2_target, current_total
+            )
+        if current_total > pass2_target + 1e-6:
+            current_total = _run_local_search_pass(
+                0 if tight_budget else 2, True, 32 if period_days <= 7 else 40, 60, pass2_target, current_total
             )
 
         days = _build_days_from_grid(

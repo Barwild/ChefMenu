@@ -20,9 +20,81 @@ import {
 } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { formatEur } from '../services/api';
-import { getCookingMethodBadges } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import { MacroPill } from './MacroPill';
+
+const RECIPE_TAG_LABELS: Record<string, { es: string; en: string }> = {
+  saludable: { es: 'saludable', en: 'healthy' },
+  economico: { es: 'económico', en: 'budget' },
+  rapido: { es: 'rápido', en: 'quick' },
+  fibra: { es: 'fibra', en: 'fibre' },
+  saciante: { es: 'saciante', en: 'filling' },
+  equilibrado: { es: 'equilibrado', en: 'balanced' },
+  alta_proteina: { es: 'alta proteína', en: 'high-protein' },
+  meal_prep: { es: 'meal prep', en: 'meal-prep' },
+  batch_cooking: { es: 'meal prep', en: 'meal-prep' },
+  para_llevar: { es: 'para llevar', en: 'to-go' },
+  clasico: { es: 'clásico', en: 'classic' },
+  airfryer: { es: 'airfryer', en: 'airfryer' },
+  bajo_carbohidratos: { es: 'bajo en carbos', en: 'low-carb' },
+  completo: { es: 'completo', en: 'complete' },
+  confort: { es: 'reconfortante', en: 'comfort' },
+  cuchara: { es: 'de cuchara', en: 'spoon-dish' },
+  energia: { es: 'energía', en: 'energy' },
+  familiar: { es: 'familiar', en: 'family' },
+  ganar_musculo: { es: 'ganar músculo', en: 'muscle-gain' },
+  horno: { es: 'horno', en: 'oven-baked' },
+  keto: { es: 'keto', en: 'keto' },
+  ligero: { es: 'ligero', en: 'light' },
+  mediterraneo: { es: 'mediterráneo', en: 'mediterranean' },
+  omega3: { es: 'omega-3', en: 'omega-3' },
+  practico: { es: 'práctico', en: 'practical' },
+  sabroso: { es: 'sabroso', en: 'tasty' },
+  salado: { es: 'salado', en: 'savoury' },
+  sin_coccion: { es: 'sin cocción', en: 'no-cook' },
+  sin_gluten: { es: 'sin gluten', en: 'gluten-free' },
+  sin_huevo: { es: 'sin huevo', en: 'egg-free' },
+  sin_lactosa: { es: 'sin lactosa', en: 'lactose-free' },
+  vegano: { es: 'vegano', en: 'vegan' },
+  vegetariano: { es: 'vegetariano', en: 'vegetarian' },
+};
+
+function formatRecipeTag(rawTag: string, isEn: boolean): string {
+  const key = rawTag.trim().replace(/^#+/, '').toLowerCase();
+  const mapped = RECIPE_TAG_LABELS[key];
+  if (mapped) {
+    return `#${isEn ? mapped.en : mapped.es}`;
+  }
+  return `#${key.replace(/_/g, isEn ? '-' : ' ')}`;
+}
+
+const COOKING_METHOD_META: Record<
+  string,
+  { es: string; en: string; icon: keyof typeof Ionicons.glyphMap }
+> = {
+  airfryer: { es: 'Freidora de aire', en: 'Airfryer', icon: 'flash-outline' },
+  horno: { es: 'Horno', en: 'Oven', icon: 'cube-outline' },
+  sarten: { es: 'Sartén', en: 'Skillet', icon: 'flame-outline' },
+  olla: { es: 'Olla', en: 'Pot', icon: 'cafe-outline' },
+  plancha: { es: 'Plancha', en: 'Grill', icon: 'grid-outline' },
+  microondas: { es: 'Microondas', en: 'Microwave', icon: 'timer-outline' },
+  batidora: { es: 'Batidora', en: 'Blender', icon: 'sync-outline' },
+  sin_coccion: { es: 'Sin cocción', en: 'No-cook', icon: 'leaf-outline' },
+};
+
+function resolveCookingMethodBadges(methods: string[] | undefined, isEn: boolean) {
+  const list = methods && methods.length > 0 ? methods : ['sin_coccion'];
+  return list.map((rawId) => {
+    const id = rawId.trim().toLowerCase();
+    const meta = COOKING_METHOD_META[id];
+    return {
+      id,
+      label: meta ? (isEn ? meta.en : meta.es) : rawId.replace(/_/g, ' '),
+      icon: meta ? meta.icon : ('restaurant-outline' as keyof typeof Ionicons.glyphMap),
+      isAirfryer: id === 'airfryer',
+    };
+  });
+}
 
 interface RecipeModalProps {
   meal: PlannedMeal | null;
@@ -74,7 +146,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
-          accessibilityLabel="Cerrar fondo"
+          accessibilityLabel={tx('Cerrar fondo', 'Close backdrop')}
         />
         <View style={[styles.sheet, { maxHeight: sheetMaxHeight }]}>
           {/* Authentic M3 Bottom Sheet Drag Handle */}
@@ -94,7 +166,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             <Pressable
               onPress={onClose}
               style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.75 }]}
-              accessibilityLabel="Cerrar receta"
+              accessibilityLabel={tx('Cerrar receta', 'Close recipe')}
             >
               <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
             </Pressable>
@@ -109,7 +181,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.methodRow}>
-              {getCookingMethodBadges(meal.cooking_methods, isEn).map((method) => (
+              {resolveCookingMethodBadges(meal.cooking_methods, isEn).map((method) => (
                 <View
                   key={method.id}
                   style={[
@@ -118,7 +190,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                   ]}
                 >
                   <Ionicons
-                    name={method.icon as keyof typeof Ionicons.glyphMap}
+                    name={method.icon}
                     size={13}
                     color={method.isAirfryer ? colors.onPrimaryContainer : colors.primary}
                   />
@@ -161,7 +233,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <View style={styles.tagsRow}>
                 {meal.tags.map((tag) => (
                   <View key={tag} style={styles.tag}>
-                    <Text style={styles.tagText}>#{tag}</Text>
+                    <Text style={styles.tagText}>{formatRecipeTag(tag, isEn)}</Text>
                   </View>
                 ))}
               </View>
@@ -213,6 +285,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <Pressable
                 onPress={onSwapMeal}
                 disabled={swapping}
+                accessibilityLabel={tx('Cambiar plato', 'Swap meal')}
                 style={({ pressed }) => [
                   styles.swapBtn,
                   pressed && { opacity: 0.85 },
@@ -227,6 +300,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             ) : null}
             <Pressable
               onPress={onClose}
+              accessibilityLabel={tx('Entendido', 'Got it')}
               style={({ pressed }) => [styles.doneBtn, pressed && { opacity: 0.88 }]}
             >
               <Text style={styles.doneBtnText}>{tx('Entendido', 'Got it')}</Text>
@@ -311,7 +385,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.xl,
-    paddingBottom: spacing.xxxl,
+    paddingBottom: 36,
     gap: spacing.md,
   },
   title: {

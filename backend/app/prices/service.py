@@ -11,6 +11,7 @@ Combines:
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 import unicodedata
@@ -48,9 +49,248 @@ from app.schemas import (
 )
 
 
+_COUNTRY_NAMES_EN: dict[str, str] = {
+    "IE": "Ireland",
+    "ES": "Spain",
+    "GB": "United Kingdom",
+    "PT": "Portugal",
+    "FR": "France",
+    "DE": "Germany",
+    "IT": "Italy",
+}
+
+
 def _norm_search(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text.lower())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).strip()
+
+
+def normalize_refresh_message(
+    raw_msg: str,
+    store_id: StoreId,
+    fallback_mode: PriceSource = "reference",
+) -> tuple[str, str]:
+    """Normalize raw connector/status messages into clean (Spanish, English) pairs."""
+    spec = STORE_META_SPECS.get(store_id)
+    store_name = spec.name if spec else store_id
+    ccode = spec.country_code if spec else "IE"
+    country_es = COUNTRIES_META[ccode].name if ccode in COUNTRIES_META else "Irlanda"
+    country_en = _COUNTRY_NAMES_EN.get(ccode, country_es)
+
+    if fallback_mode == "cached":
+        fb_es = "usando precios válidos en caché"
+        fb_en = "using valid cached prices"
+    else:
+        fb_es = f"usando el catálogo de referencia de {country_es}"
+        fb_en = f"using {country_en} reference catalog"
+
+    msg = (raw_msg or "").strip()
+    if not msg:
+        if fallback_mode == "cached":
+            return (
+                f"Usando precios en caché para {store_name}.",
+                f"Using cached prices for {store_name}.",
+            )
+        return (
+            f"Usando el catálogo curado de referencia de {country_es}.",
+            f"Using curated {country_en} reference catalog.",
+        )
+
+    # Multi-part notes joined by " · "
+    if " · " in msg:
+        parts_es: list[str] = []
+        parts_en: list[str] = []
+        for part in msg.split(" · "):
+            p_es, p_en = normalize_refresh_message(part, store_id, fallback_mode=fallback_mode)
+            parts_es.append(p_es)
+            parts_en.append(p_en)
+        return " · ".join(parts_es), " · ".join(parts_en)
+
+    m = re.match(r"^Using cached prices \((\d+) live items within TTL\)\.?$", msg, re.I)
+    if m:
+        n = m.group(1)
+        return (
+            f"Usando precios en caché ({n} productos válidos dentro del TTL).",
+            f"Using cached prices ({n} live items within TTL).",
+        )
+
+    m = re.match(r"^(.+?) blocked direct scraping \(HTTP (\d+)\)", msg, re.I)
+    if m:
+        st, code = m.group(1), m.group(2)
+        return (
+            f"{st} bloqueó la consulta directa (HTTP {code}); {fb_es}.",
+            f"{st} blocked direct scraping (HTTP {code}); {fb_en}.",
+        )
+
+    m = re.match(r"^No parseable live product signals returned by (.+?);", msg, re.I)
+    if m:
+        st = m.group(1)
+        return (
+            f"{st} no devolvió señales de precios en vivo legibles; {fb_es}.",
+            f"No parseable live product signals returned by {st}; {fb_en}.",
+        )
+
+    m = re.match(r"^Updated (\d+) live prices (?:from|for) (.+?)\.?$", msg, re.I)
+    if m:
+        n, st = m.group(1), m.group(2)
+        return (
+            f"Actualizados {n} precios en vivo de {st}.",
+            f"Updated {n} live prices from {st}.",
+        )
+
+    m = re.match(r"^Actualizados (\d+) precios en vivo desde la API pública de Mercadona\.?$", msg)
+    if m:
+        n = m.group(1)
+        return (
+            f"Actualizados {n} precios en vivo desde la API pública de Mercadona.",
+            f"Updated {n} live prices from the public Mercadona API.",
+        )
+
+    m = re.match(r"^Actualizados (\d+) precios en vivo desde Consum España\.?$", msg)
+    if m:
+        n = m.group(1)
+        return (
+            f"Actualizados {n} precios en vivo desde Consum España.",
+            f"Updated {n} live prices from Consum Spain.",
+        )
+
+    m = re.match(r"^Actualizados (\d+) precios en vivo desde Carrefour España\.?$", msg)
+    if m:
+        n = m.group(1)
+        return (
+            f"Actualizados {n} precios en vivo desde Carrefour España.",
+            f"Updated {n} live prices from Carrefour Spain.",
+        )
+
+    m = re.match(r"^(Aldi|Lidl) API directa \((.+?)\):\s*(\d+) precios reales\.?$", msg, re.I)
+    if m:
+        chain, st, n = m.group(1), m.group(2), m.group(3)
+        return (
+            f"API directa de {chain} ({st}): {n} precios reales actualizados.",
+            f"{chain} direct API ({st}): {n} live prices updated.",
+        )
+
+    m = re.match(r"^(Aldi|Lidl) API sin coincidencias para (.+?);", msg, re.I)
+    if m:
+        chain, st = m.group(1), m.group(2)
+        return (
+            f"API de {chain} sin coincidencias para {st}; {fb_es}.",
+            f"No direct matches from {chain} API for {st}; {fb_en}.",
+        )
+
+    m = re.match(r"^Error conectando con (Aldi|Lidl) API \((.+?)\):", msg, re.I)
+    if m:
+        chain, st = m.group(1), m.group(2)
+        return (
+            f"Error al conectar con la API de {chain} ({st}); {fb_es}.",
+            f"Error connecting to {chain} API ({st}); {fb_en}.",
+        )
+
+    m = re.match(r"^(Mercadona|Consum|Carrefour) API devolvió HTTP (\d+);", msg, re.I)
+    if m:
+        chain, code = m.group(1), m.group(2)
+        return (
+            f"La API de {chain} devolvió HTTP {code}; {fb_es}.",
+            f"{chain} API returned HTTP {code}; {fb_en}.",
+        )
+
+    m = re.match(r"^Sin coincidencias directas en (.+?);", msg)
+    if m:
+        st_es = m.group(1)
+        st_en = st_es.replace("España", "Spain")
+        return (
+            f"Sin coincidencias directas en {st_es}; {fb_es}.",
+            f"No direct matches on {st_en}; {fb_en}.",
+        )
+
+    m = re.match(r"^Error de red consultando (.+?);", msg)
+    if m:
+        st_es = m.group(1)
+        st_en = st_es.replace("España", "Spain")
+        return (
+            f"Error de red al consultar {st_es}; {fb_es}.",
+            f"Network error querying {st_en}; {fb_en}.",
+        )
+
+    m = re.match(r"^Timeout contacting (.+?);", msg, re.I) or re.match(
+        r"^(.+?) timed out;", msg, re.I
+    )
+    if m:
+        st = m.group(1)
+        return (
+            f"Tiempo de espera agotado al consultar {st}; {fb_es}.",
+            f"Timed out contacting {st}; {fb_en}.",
+        )
+
+    m = re.match(r"^Network unavailable for (.+?);", msg, re.I)
+    if m:
+        st = m.group(1)
+        return (
+            f"Red no disponible al consultar {st}; {fb_es}.",
+            f"Network unavailable for {st}; {fb_en}.",
+        )
+
+    if msg.lower().startswith(("direct connector error", "direct refresh failed")):
+        return (
+            f"Error temporal al consultar {store_name}; {fb_es}.",
+            f"Temporary error querying {store_name}; {fb_en}.",
+        )
+
+    m = re.match(r"^Open Prices:\s*\+(\d+) precios verificados en (.+?)\.?$", msg)
+    if m:
+        n, st = m.group(1), m.group(2)
+        return (
+            f"Open Prices: +{n} precios verificados en {st}.",
+            f"Open Prices: +{n} verified prices at {st}.",
+        )
+
+    m = re.match(r"^Open Prices tiendas \((.+?)\):\s*\+(\d+) precios\.?$", msg)
+    if m:
+        st, n = m.group(1), m.group(2)
+        return (
+            f"Open Prices tiendas ({st}): +{n} precios.",
+            f"Open Prices stores ({st}): +{n} prices.",
+        )
+
+    m = re.match(r"^Ingested (\d+) live Ireland prices from (.+?)\.?$", msg, re.I)
+    if m:
+        n, provider = m.group(1), m.group(2)
+        return (
+            f"Importados {n} precios en vivo de Irlanda desde {provider}.",
+            f"Ingested {n} live Ireland prices from {provider}.",
+        )
+
+    if msg.lower().startswith("no external basketwatch or apify credentials"):
+        return (
+            f"Sin credenciales externas de BasketWatch o Apify configuradas; {fb_es}.",
+            f"No external BasketWatch or Apify credentials configured; {fb_en}.",
+        )
+
+    if msg.lower().startswith(("external price provider unavailable", "external provider unexpected error")):
+        return (
+            f"Proveedor externo de precios no disponible; {fb_es}.",
+            f"External price provider unavailable; {fb_en}.",
+        )
+
+    if msg.lower().startswith("live fetch disabled"):
+        return (
+            "Consulta en vivo desactivada; se mantienen los precios válidos en caché.",
+            "Live fetch disabled; kept valid cached prices.",
+        )
+
+    if msg.lower().startswith("live scraping disabled"):
+        return (
+            f"Consulta en vivo desactivada en ajustes; usando el catálogo de referencia de {country_es}.",
+            f"Live scraping disabled in settings; using {country_en} reference catalog.",
+        )
+
+    if msg.lower().startswith("using curated"):
+        return (
+            f"Usando el catálogo curado de referencia de {country_es}.",
+            f"Using curated {country_en} reference catalog.",
+        )
+
+    return msg, msg
 
 
 class PriceService:
@@ -353,12 +593,18 @@ class PriceService:
         for sid in unique_stores:
             if not force and self.cache.is_store_cache_fresh(sid, ttl_seconds=self.ttl_seconds):
                 cached_count = len(self.cache.get_store_prices(sid, ttl_seconds=self.ttl_seconds))
+                msg_es, msg_en = normalize_refresh_message(
+                    f"Using cached prices ({cached_count} live items within TTL).",
+                    sid,
+                    fallback_mode="cached",
+                )
                 res = RefreshStoreResult(
                     store_id=sid,
                     status="cached",
                     items_updated=0,
                     live_matches=cached_count,
-                    message=f"Using cached prices ({cached_count} live items within TTL).",
+                    message=msg_es,
+                    message_en=msg_en,
                 )
                 results[sid] = res
             else:
@@ -511,48 +757,68 @@ class PriceService:
             country_name = COUNTRIES_META[STORE_META_SPECS[sid].country_code].name
 
             if new_live_count > 0:
-                msg = " · ".join(source_notes[sid]) if source_notes[sid] else (
+                raw_live_msg = " · ".join(source_notes[sid]) if source_notes[sid] else (
                     f"Updated {new_live_count} live prices for {STORE_META_SPECS[sid].name}."
+                )
+                msg_es, msg_en = normalize_refresh_message(
+                    raw_live_msg, sid, fallback_mode="live"
                 )
                 store_result = RefreshStoreResult(
                     store_id=sid,
                     status="live",
                     items_updated=new_live_count,
                     live_matches=new_live_count,
-                    message=msg,
+                    message=msg_es,
+                    message_en=msg_en,
                 )
             else:
                 existing_cached = self.cache.get_store_prices(sid, ttl_seconds=self.ttl_seconds)
                 if existing_cached:
-                    fallback_reason = (
+                    raw_cached_reason = (
                         dir_res.message
-                        if dir_res
+                        if dir_res and dir_res.message
                         else (external_note or "Live fetch disabled; kept valid cached prices.")
+                    )
+                    msg_es, msg_en = normalize_refresh_message(
+                        raw_cached_reason, sid, fallback_mode="cached"
                     )
                     store_result = RefreshStoreResult(
                         store_id=sid,
                         status="cached",
                         items_updated=0,
                         live_matches=len(existing_cached),
-                        message=fallback_reason,
+                        message=msg_es,
+                        message_en=msg_en,
                     )
                 else:
+                    country_name_en = _COUNTRY_NAMES_EN.get(
+                        STORE_META_SPECS[sid].country_code, country_name
+                    )
                     if not live_enabled and not (apify_token or bw_key):
-                        fallback_reason = (
-                            f"Live scraping disabled in settings; using {country_name} reference catalog."
+                        msg_es = (
+                            f"Consulta en vivo desactivada en ajustes; usando el catálogo de referencia de {country_name}."
+                        )
+                        msg_en = (
+                            f"Live scraping disabled in settings; using {country_name_en} reference catalog."
                         )
                     elif dir_res and dir_res.message:
-                        fallback_reason = dir_res.message
+                        msg_es, msg_en = normalize_refresh_message(
+                            dir_res.message, sid, fallback_mode="reference"
+                        )
                     elif external_note:
-                        fallback_reason = f"{external_note}. Using {country_name} reference catalog."
+                        msg_es, msg_en = normalize_refresh_message(
+                            external_note, sid, fallback_mode="reference"
+                        )
                     else:
-                        fallback_reason = f"Using curated {country_name} reference catalog."
+                        msg_es = f"Usando el catálogo curado de referencia de {country_name}."
+                        msg_en = f"Using curated {country_name_en} reference catalog."
                     store_result = RefreshStoreResult(
                         store_id=sid,
                         status="reference",
                         items_updated=0,
                         live_matches=0,
-                        message=fallback_reason,
+                        message=msg_es,
+                        message_en=msg_en,
                     )
 
             self.cache.save_store_refresh_meta(store_result, refreshed_at=refreshed_at, sync_blob=False)

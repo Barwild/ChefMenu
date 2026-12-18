@@ -3997,3 +3997,7 @@ RECIPES: list[RecipeDef] = [
 ]
 
 RECIPES_BY_ID: dict[str, RecipeDef] = {r.recipe_id: r for r in RECIPES}
+
+from app.planner.recipes_extra import EXTRA_RECIPES as _EXTRA_RECIPES  # noqa: E402
+RECIPES.extend(_EXTRA_RECIPES)
+RECIPES_BY_ID.update({r.recipe_id: r for r in _EXTRA_RECIPES})

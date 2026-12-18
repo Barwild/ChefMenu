@@ -30,7 +30,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   onSelectTab,
   shoppingBadgeCount,
 }) => {
-  const { isEn } = useLanguage();
+  const { isEn, tx } = useLanguage();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -38,6 +38,16 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
       {TABS.map((tab) => {
         const active = activeTab === tab.id;
         const label = isEn ? tab.labelEn : tab.labelEs;
+        const hasBadge =
+          tab.id === 'shopping' &&
+          typeof shoppingBadgeCount === 'number' &&
+          shoppingBadgeCount > 0;
+        const a11yLabel = hasBadge
+          ? tx(
+              `${label}, ${shoppingBadgeCount} pendientes`,
+              `${label}, ${shoppingBadgeCount} items remaining`
+            )
+          : label;
         return (
           <Pressable
             key={tab.id}
@@ -45,7 +55,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
             style={({ pressed }) => [styles.tabItem, pressed && styles.tabPressed]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={label}
+            accessibilityLabel={a11yLabel}
           >
             <View
               style={[
@@ -58,12 +68,10 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
                 size={22}
                 color={active ? colors.onSecondaryContainer : colors.onSurfaceVariant}
               />
-              {tab.id === 'shopping' &&
-              typeof shoppingBadgeCount === 'number' &&
-              shoppingBadgeCount > 0 ? (
+              {hasBadge ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>
-                    {shoppingBadgeCount > 99 ? '99+' : shoppingBadgeCount}
+                    {(shoppingBadgeCount ?? 0) > 99 ? '99+' : shoppingBadgeCount}
                   </Text>
                 </View>
               ) : null}

@@ -18,7 +18,7 @@ export const MacroPill: React.FC<MacroPillProps> = ({
   variant,
   compact = false,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const palette = {
     kcal: { bg: colors.kcalBg, fg: colors.kcal },
     protein: { bg: colors.proteinBg, fg: colors.protein },
@@ -27,9 +27,14 @@ export const MacroPill: React.FC<MacroPillProps> = ({
   }[variant];
   return (
     <View
+      accessibilityLabel={`${label}: ${value}`}
       style={[
         styles.pill,
-        { backgroundColor: palette.bg },
+        {
+          backgroundColor: palette.bg,
+          borderWidth: isDark ? 1 : 0,
+          borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : 'transparent',
+        },
         compact && styles.pillCompact,
       ]}
     >

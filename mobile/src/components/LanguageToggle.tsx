@@ -5,25 +5,33 @@ import { radius, ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 
 export const LanguageToggle: React.FC = () => {
-  const { lang, setLang } = useLanguage();
+  const { lang, setLang, tx } = useLanguage();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel="Language">
+    <View
+      style={styles.wrap}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={tx('Idioma', 'Language')}
+    >
       <Pressable
         onPress={() => setLang('es')}
         style={[styles.pill, lang === 'es' && styles.pillActive]}
+        hitSlop={{ top: 8, bottom: 8, left: 4, right: 2 }}
         accessibilityRole="radio"
         accessibilityState={{ selected: lang === 'es' }}
+        accessibilityLabel="Español"
       >
         <Text style={[styles.text, lang === 'es' && styles.textActive]}>ES</Text>
       </Pressable>
       <Pressable
         onPress={() => setLang('en')}
         style={[styles.pill, lang === 'en' && styles.pillActive]}
+        hitSlop={{ top: 8, bottom: 8, left: 2, right: 4 }}
         accessibilityRole="radio"
         accessibilityState={{ selected: lang === 'en' }}
+        accessibilityLabel="English"
       >
         <Text style={[styles.text, lang === 'en' && styles.textActive]}>EN</Text>
       </Pressable>
@@ -42,8 +50,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.outlineVariant,
   },
   pill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    minHeight: 30,
+    minWidth: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.full,
   },
   pillActive: {

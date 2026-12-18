@@ -89,6 +89,7 @@ class RefreshStoreResult(BaseModel):
     items_updated: int
     live_matches: int = 0
     message: str
+    message_en: Optional[str] = None
 
 
 class RefreshReport(BaseModel):
@@ -251,6 +252,7 @@ class PlanResponse(BaseModel):
     shopping_list: ShoppingList
     store_comparison: list[StoreComparisonItem]
     tips: list[str] = Field(default_factory=list)
+    tips_en: Optional[list[str]] = None
     ai_enhanced: bool = False
 
 

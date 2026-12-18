@@ -62,6 +62,44 @@ const SLOT_ICONS: Record<MealSlot, keyof typeof Ionicons.glyphMap> = {
   snack: 'cafe-outline',
 };
 
+function translateTipFallbackEn(tip: string): string {
+  const out = tip;
+  if (out.startsWith('Comprar en ') && out.includes(' ahorra ')) {
+    const m = out.match(/^Comprar en (.+?) ahorra ([^ ]+) frente a (.+?) para este mismo menú(?: en (.+?))?\.$/);
+    if (m) {
+      return `Shopping at ${m[1]} saves ${m[2]} compared to ${m[3]} for this exact menu.`;
+    }
+  }
+  if (out.startsWith('Tu presupuesto es muy ajustado')) {
+    return 'Your budget is very tight: mark staples you already have in your pantry or choose Savings mode to reduce packs.';
+  }
+  if (out.startsWith('Se han reutilizado ingredientes clave')) {
+    const m = out.match(/\(([^)]+)\)/);
+    return m
+      ? `Key ingredients (${m[1]}) are reused across multiple recipes to make the most of every pack.`
+      : 'Key ingredients are reused across multiple recipes to make the most of every pack.';
+  }
+  if (out.startsWith('Desayunos calculados para')) {
+    const m = out.match(/(\d+)\s*persona.*?(\d+)\s*personas/);
+    if (m) return `Breakfasts calculated for ${m[1]} person(s) and lunches/dinners for ${m[2]} people.`;
+  }
+  if (out.startsWith('Mix saludable')) {
+    return 'Healthy mix: balanced menu combining your selected nutrition goals.';
+  }
+  if (out.startsWith('Preferencias aplicadas')) {
+    return out.replace('Preferencias aplicadas a tu menú:', 'Preferences applied to your menu:');
+  }
+  if (out.startsWith('Recetas y pasos adaptados')) {
+    return out.replace('Recetas y pasos adaptados a tus utensilios:', 'Recipes and cooking steps adapted to your utensils:');
+  }
+  if (out.startsWith('IMC calculado:')) {
+    return out
+      .replace('IMC calculado:', 'Calculated BMI:')
+      .replace('Objetivo calorías:', 'Calorie target:');
+  }
+  return out;
+}
+
 export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   plan,
   onPlanUpdated,
@@ -69,8 +107,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   onOpenOnboarding,
   onGoToComparator,
 }) => {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { height: windowHeight } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -433,27 +471,28 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     const filename = `chefmenu-dieta-${weekTag}-${suffix}.pdf`;
     const scopeLabel =
       exportScope === 'day' && activeDay
-        ? `${activeDay.day_name} (Día ${activeDay.day_number})`
-        : `Dieta completa (${plan.period_days} días)`;
+        ? `${tDayName(activeDay.day_name)} (${tx('Día', 'Day')} ${activeDay.day_number})`
+        : tx(`Dieta completa (${plan.period_days} días)`, `Full meal plan (${plan.period_days} days)`);
     setExportModalOpen(false);
     try {
       const result = await exportDietPdf({
         plan,
         days: getDaysForExport(),
         scopeLabel,
-        countryName,
+        countryName: tCountry(countryName),
         currencySymbol,
         dietTypesList,
         dietOptionsList,
         filename,
+        lang: isEn ? 'en' : 'es',
       });
       if (result === 'saved') {
-        showTempStatus(`PDF ${filename} guardado correctamente.`);
+        showTempStatus(tx(`PDF ${filename} guardado correctamente.`, `PDF ${filename} saved.`));
       } else if (result === 'shared') {
-        showTempStatus(`PDF ${filename} generado correctamente.`);
+        showTempStatus(tx(`PDF ${filename} generado correctamente.`, `PDF ${filename} generated.`));
       }
     } catch {
-      setError('No se pudo generar el PDF de la dieta.');
+      setError(tx('No se pudo generar el PDF de la dieta.', 'Could not generate the meal plan PDF.'));
     }
   };
 
@@ -464,12 +503,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     const filename = `chefmenu-dieta-${suffix}.csv`;
     setExportModalOpen(false);
     if (triggerWebDownload(filename, csv, 'text/csv;charset=utf-8')) {
-      showTempStatus(`Hoja ${filename} descargada (compatible con Excel y Google Sheets).`);
+      showTempStatus(
+        tx(
+          `Hoja ${filename} descargada (compatible con Excel y Google Sheets).`,
+          `Sheet ${filename} downloaded (compatible with Excel & Google Sheets).`
+        )
+      );
     } else {
       try {
         await Share.share({ title: filename, message: csv });
       } catch {
-        setError('No se pudo exportar el archivo CSV.');
+        setError(tx('No se pudo exportar el archivo CSV.', 'Could not export the CSV file.'));
       }
     }
   };
@@ -487,9 +531,14 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     }
     try {
       await Clipboard.setStringAsync(shareUrl);
-      showTempStatus('Enlace directo a tu dieta copiado. Ábrelo desde cualquier dispositivo.');
+      showTempStatus(
+        tx(
+          'Enlace directo a tu dieta copiado. Ábrelo desde cualquier dispositivo.',
+          'Direct link to your meal plan copied. Open it on any device.'
+        )
+      );
     } catch {
-      setError('No se pudo copiar el enlace.');
+      setError(tx('No se pudo copiar el enlace.', 'Could not copy the link.'));
     }
   };
 
@@ -497,21 +546,23 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     <View style={styles.root}>
       {/* M3 Top App Bar */}
       <View style={styles.topAppBar}>
-        <View style={styles.topBrandLeft}>
-          <AppLogo size={38} />
-          <View style={styles.topTitleCol}>
-            <Text style={styles.pageTitle} numberOfLines={1}>
-              {tx('Tu Plan', 'Your Plan')} · {activeCountry.flag} {tCountry(countryName)}
-            </Text>
-            <Text style={styles.pageSubtitle} numberOfLines={1}>
-              {plan.request.people}{' '}
-              {plan.request.people === 1 ? tx('persona', 'person') : tx('personas', 'people')} · {plan.period_days}{' '}
-              {tx('días', 'days')} · {dietTypesList.join(' + ')}
-            </Text>
+        <View style={styles.topBrandRow}>
+          <View style={styles.topBrandLeft}>
+            <AppLogo size={36} />
+            <View style={styles.topTitleCol}>
+              <Text style={styles.pageTitle} numberOfLines={1}>
+                {tx('Tu Plan', 'Your Plan')} · [{activeCountry.country_code}] {tCountry(countryName)}
+              </Text>
+              <Text style={styles.pageSubtitle} numberOfLines={1}>
+                {plan.request.people}{' '}
+                {plan.request.people === 1 ? tx('persona', 'person') : tx('personas', 'people')} · {plan.period_days}{' '}
+                {tx('días', 'days')} · {dietTypesList.join(' + ')}
+              </Text>
+            </View>
           </View>
+          <LanguageToggle />
         </View>
         <View style={styles.topActions}>
-          <LanguageToggle />
           <Pressable
             onPress={() => {
               setExportScope('full');
@@ -521,6 +572,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             accessibilityLabel={tx('Exportar o compartir dieta', 'Export or share plan')}
           >
             <Ionicons name="share-outline" size={16} color={colors.primary} />
+            <Text style={styles.newWeekTopBtnText}>{tx('Exportar', 'Export')}</Text>
           </Pressable>
           <Pressable
             onPress={() => setNewWeekModalOpen(true)}
@@ -643,7 +695,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Text style={styles.metricVal}>
                 {formatEur(plan.cost_per_person_day_eur, currencySymbol)}
               </Text>
-              <Text style={styles.metricKey}>{currencySymbol}/{tx('pers./día', 'ppl/day')}</Text>
+              <Text style={styles.metricKey}>{currencySymbol}/{tx('pers./día', 'person/day')}</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
@@ -675,7 +727,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             </View>
             {plan.tips.slice(0, 3).map((tip, idx) => (
               <Text key={idx} style={styles.tipItem}>
-                • {tip}
+                • {isEn ? (plan.tips_en?.[idx] ?? translateTipFallbackEn(tip)) : tip}
               </Text>
             ))}
           </View>
@@ -751,7 +803,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 {tDayName(activeDay.day_name)} · {tx(`Día ${activeDay.day_number}`, `Day ${activeDay.day_number}`)}
               </Text>
               <Text style={styles.dayMeta}>
-                {activeDay.kcal_per_person} {tx('kcal/pers.', 'kcal/ppl')} ·{' '}
+                {activeDay.kcal_per_person} {tx('kcal/pers.', 'kcal/person')} ·{' '}
                 {formatEur(activeDay.total_cost_eur, currencySymbol)}
               </Text>
             </View>
@@ -923,9 +975,14 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Ionicons name="calendar-outline" size={20} color={colors.onPrimaryContainer} />
             </View>
             <View style={styles.newWeekCopy}>
-              <Text style={styles.newWeekTitle}>¿Terminaste esta semana?</Text>
+              <Text style={styles.newWeekTitle}>
+                {tx('¿Terminaste esta semana?', 'Finished this week?')}
+              </Text>
               <Text style={styles.newWeekSubtitle}>
-                Crea una semana nueva con recetas diferentes o reinicia el cuestionario.
+                {tx(
+                  'Crea una semana nueva con recetas diferentes o reinicia el cuestionario.',
+                  'Generate a new week with fresh recipes or update your preferences.'
+                )}
               </Text>
             </View>
           </View>
@@ -938,7 +995,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           >
             <Ionicons name="refresh-outline" size={17} color={colors.onPrimary} />
             <Text style={styles.newWeekCardBtnText}>
-              Reiniciar y crear semana nueva
+              {tx('Reiniciar y crear semana nueva', 'Generate new week')}
             </Text>
           </Pressable>
         </View>
@@ -961,15 +1018,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
             <View style={styles.modalHandle} />
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleCol}>
-                <Text style={styles.modalTitle}>Nueva semana o reiniciar</Text>
+                <Text style={styles.modalTitle}>
+                  {tx('Nueva semana o reiniciar', 'New week or reset')}
+                </Text>
                 <Text style={styles.modalSubtitle}>
-                  Elige cómo quieres continuar con tu menú
+                  {tx('Elige cómo quieres continuar con tu menú', 'Choose how you want to continue')}
                 </Text>
               </View>
               <Pressable
                 onPress={() => !creatingNewWeek && setNewWeekModalOpen(false)}
                 style={styles.modalCloseBtn}
-                accessibilityLabel="Cerrar"
+                accessibilityLabel={tx('Cerrar', 'Close')}
               >
                 <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
               </Pressable>
@@ -1001,11 +1060,14 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 <View style={styles.sheetOptionBody}>
                   <Text style={styles.sheetOptionTitle}>
                     {creatingNewWeek
-                      ? 'Creando nueva semana...'
-                      : 'Crear semana nueva (misma dieta)'}
+                      ? tx('Creando nueva semana...', 'Creating new week...')
+                      : tx('Crear semana nueva (misma dieta)', 'Generate new week (same diet)')}
                   </Text>
                   <Text style={styles.sheetOptionDesc}>
-                    Genera recetas distintas manteniendo tu dieta, presupuesto y lista limpia.
+                    {tx(
+                      'Genera recetas distintas manteniendo tu dieta, presupuesto y lista limpia.',
+                      'Generate fresh recipes keeping your diet, budget, and a clean list.'
+                    )}
                   </Text>
                 </View>
                 <Ionicons
@@ -1035,10 +1097,16 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 </View>
                 <View style={styles.sheetOptionBody}>
                   <Text style={styles.sheetOptionTitle}>
-                    Reiniciar cuestionario (cambiar país/dieta/presupuesto)
+                    {tx(
+                      'Reiniciar cuestionario (cambiar país/dieta/presupuesto)',
+                      'Restart questionnaire (change country/diet/budget)'
+                    )}
                   </Text>
                   <Text style={styles.sheetOptionDesc}>
-                    Modifica país, personas, estilos de dieta, alergias o presupuesto.
+                    {tx(
+                      'Modifica país, personas, estilos de dieta, alergias o presupuesto.',
+                      'Update country, people, diet styles, allergies, or budget.'
+                    )}
                   </Text>
                 </View>
                 <Ionicons
@@ -1264,35 +1332,40 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
   },
   topAppBar: {
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  topBrandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   topBrandLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     flex: 1,
+    minWidth: 0,
   },
   topTitleCol: {
     flex: 1,
+    minWidth: 0,
   },
   pageTitle: {
     ...typography.titleLarge,
-    fontSize: 20,
-    lineHeight: 24,
+    fontSize: 19,
+    lineHeight: 23,
     color: colors.onSurface,
   },
   pageSubtitle: {
@@ -1305,7 +1378,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'flex-end',
+    gap: 8,
   },
   newWeekTopBtn: {
     flexDirection: 'row',
@@ -1389,7 +1463,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.lg,
-    paddingBottom: 92,
+    paddingBottom: 110,
     gap: spacing.md,
   },
   heroCard: {
@@ -1415,7 +1489,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(0, 106, 96, 0.12)',
+    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.24)' : 'rgba(0, 106, 96, 0.12)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
@@ -1480,7 +1554,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   metricsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.56)',
+    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(255, 255, 255, 0.56)',
     borderRadius: radius.lg,
     paddingVertical: 10,
     paddingHorizontal: spacing.sm,
@@ -1504,7 +1578,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   metricDivider: {
     width: 1,
     height: 24,
-    backgroundColor: 'rgba(0, 32, 28, 0.14)',
+    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 32, 28, 0.14)',
   },
   tipsBanner: {
     backgroundColor: colors.tertiaryContainer,
@@ -1560,6 +1634,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dayRow: {
     gap: spacing.sm,
     paddingVertical: 2,
+    paddingHorizontal: 2,
   },
   dayChip: {
     width: 64,
@@ -1899,12 +1974,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.onSurfaceVariant,
   },
   exportTopBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryContainer,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryContainer,
   },
   exportDayPill: {
     flexDirection: 'row',

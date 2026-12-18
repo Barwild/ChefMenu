@@ -17,6 +17,7 @@ export interface DietOption {
   descriptionEn: string;
   icon: string;
   badge?: string;
+  badgeEn?: string;
 }
 
 export const DIET_OPTIONS: DietOption[] = [
@@ -44,7 +45,8 @@ export const DIET_OPTIONS: DietOption[] = [
     description: 'Enfocada en saciedad y músculo con pollo, huevos, yogur griego y legumbres.',
     descriptionEn: 'Focused on satiety and muscle with chicken, eggs, Greek yogurt and pulses.',
     icon: 'barbell-outline',
-    badge: 'Fitness',
+    badge: 'Deportiva',
+    badgeEn: 'Fitness',
   },
   {
     id: 'vegetariana',
@@ -64,7 +66,7 @@ export const DIET_OPTIONS: DietOption[] = [
   },
   {
     id: 'keto',
-    label: 'Keto / Low-Carb',
+    label: 'Keto / Bajo en carbos',
     labelEn: 'Keto / Low-Carb',
     description: 'Baja en hidratos, rica en grasas saludables, aguacate, huevo y proteína.',
     descriptionEn: 'Low carb, rich in healthy fats, avocado, eggs and protein.',
@@ -329,7 +331,7 @@ export const KITCHEN_UTENSIL_OPTIONS: KitchenUtensilOption[] = [
   { id: 'sarten', label: 'Sartén', labelEn: 'Skillet / Pan', icon: 'flame-outline' },
   { id: 'olla', label: 'Olla / Cazo', labelEn: 'Pot / Saucepan', icon: 'cafe-outline' },
   { id: 'horno', label: 'Horno', labelEn: 'Oven', icon: 'cube-outline' },
-  { id: 'airfryer', label: 'Airfryer', labelEn: 'Airfryer', icon: 'flash-outline' },
+  { id: 'airfryer', label: 'Freidora de aire', labelEn: 'Airfryer', icon: 'flash-outline' },
   { id: 'plancha', label: 'Plancha', labelEn: 'Grill / Griddle', icon: 'grid-outline' },
   { id: 'microondas', label: 'Microondas', labelEn: 'Microwave', icon: 'timer-outline' },
   { id: 'batidora', label: 'Batidora', labelEn: 'Blender', icon: 'sync-outline' },
@@ -449,7 +451,7 @@ export const DEFAULT_PANTRY_OPTIONS: ChipItem[] = [
   { id: 'ajo', label: 'Ajo', labelEn: 'Garlic' },
   { id: 'especias_curry', label: 'Especias / Curry', labelEn: 'Spices / Curry' },
   { id: 'salsa_soja', label: 'Salsa de soja', labelEn: 'Soy sauce' },
-  { id: 'caldo_verduras', label: 'Caldo de verduras', labelEn: 'Veg stock' },
+  { id: 'caldo_verduras', label: 'Caldo de verduras', labelEn: 'Vegetable stock' },
   { id: 'miel', label: 'Miel', labelEn: 'Honey' },
   { id: 'arroz_basmati', label: 'Arroz basmati', labelEn: 'Basmati rice' },
   { id: 'avena', label: 'Avena', labelEn: 'Oats' },
@@ -627,6 +629,61 @@ export interface PreferredStoreOption {
   loyalty?: string;
 }
 
+const STORE_LOYALTY_EN: Record<string, string> = {
+  tesco: 'Clubcard prices on fresh produce and everyday staples',
+  dunnes: '€10 off €50 grocery vouchers',
+  supervalu: 'Irish local produce and Real Rewards vouchers',
+  aldi: 'Weekly Super 6 deals on fruit and veg',
+  lidl: 'Weekly digital coupons with Lidl Plus',
+  marks_spencer_ie: 'M&S Food quality and Sparks offers',
+  eurospar_ie: 'Exclusive SuperEasy member discounts',
+  mercadona: 'Hacendado own brand with Everyday Low Prices',
+  carrefour_es: 'Earn cashback in your Carrefour ChequeAhorro',
+  lidl_es: 'Weekly discount coupons in the Lidl Plus app',
+  aldi_es: 'Weekly Super Deals on fresh food and pantry',
+  consum: 'Gift vouchers and personalized Mundo Consum discounts',
+  dia: 'Save up to 25% with ClubDIA coupons',
+  alcampo: 'Budget Auchan basket and Club Alcampo promos',
+  eroski: 'Member prices and vouchers with Eroski Club',
+  el_corte_ingles: 'Wide fresh selection and 3-for-2 promos',
+  tesco_uk: 'Clubcard Prices and Aldi Price Match on staples',
+  sainsburys: 'Nectar Prices with instant checkout discounts',
+  asda: 'Earn pounds in your Cashpot with Asda Rewards',
+  morrisons: 'More Card points and £5 Morrisons Fivers vouchers',
+  aldi_uk: 'Super 6 on fruit, veg and meat every week',
+  lidl_uk: 'Weekly coupons and rewards on Lidl Plus',
+  waitrose: 'Personalized weekly vouchers with myWaitrose',
+  marks_spencer_uk: 'Remarksable Value range and Sparks offers',
+  continente: '10%–15% cashback coupons with Cartão Continente',
+  pingo_doce: 'Weekend promotions and Poupa Mais',
+  mercadona_pt: 'Hacendado quality with no loyalty card needed',
+  lidl_pt: 'Active weekly coupons in the Lidl Plus app',
+  aldi_pt: 'Fresh produce and budget own brand all week',
+  auchan_pt: 'Budget Polegar brand and Clube Auchan cashback',
+  intermarche_pt: 'Savings on local fresh food with Cartão Poupança',
+  leclerc: 'Marque Repère brand and Ticket E.Leclerc cashback',
+  carrefour_fr: 'Budget Simpl range and Club Carrefour perks',
+  intermarche_fr: 'Own producers Pâturages/Chabrior & Carte Fidélité',
+  auchan_fr: 'Earn euros in your cagnotte with Carte Waaoh!',
+  systeme_u: 'Great-value U products and Carte U points',
+  lidl_fr: 'Weekly deals and Lidl Plus digital coupons',
+  aldi_fr: 'Everyday discount basket on fresh and pantry items',
+  rewe: 'Budget ja! brand and weekly REWE Bonus credit',
+  edeka: 'Gut & Günstig discount range and EDEKA App',
+  aldi_de: 'Germany’s benchmark everyday low base prices',
+  lidl_de: 'Award-winning fresh produce and Lidl Plus coupons',
+  kaufland: 'Family-size K-Classic and Kaufland Card discounts',
+  penny: 'Neighbourhood deals and PENNY App coupons',
+  netto: 'Weekly promos and DeutschlandCard / Netto-App points',
+  conad: 'Bassi e Fissi staples and Carta Insieme promos',
+  coop_it: 'Coop ethical quality and Socio Coop member discounts',
+  esselunga: 'Smart range and up to 40% off with Carta Fìdaty',
+  eurospin: 'La Spesa Intelligente: maximum savings across Italy',
+  carrefour_it: 'Simpl range and SpesAmica Payback points',
+  lidl_it: 'Italiamo range and weekly Lidl Plus coupons',
+  aldi_it: 'Regione Che Vai brand and weekly Super Offerte',
+};
+
 export function buildPreferredStoreOptions(
   countryInfo: CountryInfo,
   isEn = false
@@ -642,11 +699,14 @@ export function buildPreferredStoreOptions(
 
   const storeOpts: PreferredStoreOption[] = countryInfo.stores.map((st) => {
     const theme = getStoreTheme(st.store_id, st.name, st.brand_color);
+    const tip = isEn
+      ? (STORE_LOYALTY_EN[st.store_id] ?? st.loyalty_tip)
+      : st.loyalty_tip;
     return {
       id: st.store_id,
       label: st.name,
-      subtitle: st.loyalty_tip
-        ? `${st.loyalty_program} · ${st.loyalty_tip}`
+      subtitle: tip
+        ? `${st.loyalty_program} · ${tip}`
         : st.loyalty_program,
       color: st.brand_color || theme.brandColor,
       loyalty: st.loyalty_program,

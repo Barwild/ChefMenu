@@ -12,11 +12,11 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppTab, PlanResponse } from './src/types/api';
 import {
   api,
+  getApiLanguage,
   getOrCreateDeviceId,
   loadApiBaseUrl,
   loadCheckedItems,
@@ -111,15 +111,22 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       const fallbackStyles = createStyles(lightColors);
+      const isEn = getApiLanguage() === 'en';
       return (
         <View style={fallbackStyles.splash}>
           <AppLogo size={56} elevated />
-          <Text style={fallbackStyles.splashText}>Algo salió mal al cargar la vista.</Text>
+          <Text style={fallbackStyles.splashText}>
+            {isEn
+              ? 'Something went wrong while loading this view.'
+              : 'Algo salió mal al cargar la vista.'}
+          </Text>
           <Pressable
             onPress={() => this.setState({ hasError: false })}
-            style={fallbackStyles.extendedFab}
+            style={fallbackStyles.retryButton}
           >
-            <Text style={fallbackStyles.extendedFabText}>Reintentar</Text>
+            <Text style={fallbackStyles.retryButtonText}>
+              {isEn ? 'Retry' : 'Reintentar'}
+            </Text>
           </Pressable>
         </View>
       );
@@ -468,27 +475,6 @@ function AppInner() {
               initialCountry={plan.country ?? plan.request.country ?? 'IE'}
             />
           ) : null}
-
-          {/* Authentic M3 Extended FAB for quick access to Shopping List */}
-          {activeTab !== 'shopping' ? (
-            <Pressable
-              onPress={() => setActiveTab('shopping')}
-              style={({ pressed }) => [
-                styles.extendedFab,
-                pressed && styles.extendedFabPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={tx(
-                `Abrir lista de compra, ${remainingToBuyCount} pendientes`,
-                `Open shopping list, ${remainingToBuyCount} remaining`
-              )}
-            >
-              <Ionicons name="cart" size={20} color={colors.onPrimaryContainer} />
-              <Text style={styles.extendedFabText}>
-                {tx(`Lista (${remainingToBuyCount})`, `List (${remainingToBuyCount})`)}
-              </Text>
-            </Pressable>
-          ) : null}
         </View>
 
         <BottomTabBar
@@ -568,30 +554,20 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     position: 'relative',
   },
-  extendedFab: {
-    position: 'absolute',
-    right: 16,
-    bottom: 16,
-    height: 52,
+  retryButton: {
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    backgroundColor: colors.primaryContainer,
-    paddingHorizontal: 18,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 106, 96, 0.14)',
-    ...shadows.level3,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 22,
+    borderRadius: radius.full,
+    ...shadows.level2,
   },
-  extendedFabPressed: {
-    transform: [{ scale: 0.97 }],
-    opacity: 0.92,
-  },
-  extendedFabText: {
+  retryButtonText: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.onPrimaryContainer,
+    color: colors.onPrimary,
     letterSpacing: 0.1,
   },
 });

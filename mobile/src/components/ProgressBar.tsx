@@ -21,7 +21,11 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const bgTrackColor = trackColor ?? colors.surfaceContainerHigh;
   const clamped = Math.max(0, Math.min(100, progress));
   return (
-    <View style={[styles.track, { backgroundColor: bgTrackColor, height }]}>
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped) }}
+      style={[styles.track, { backgroundColor: bgTrackColor, height }]}
+    >
       <View
         style={[
           styles.fill,

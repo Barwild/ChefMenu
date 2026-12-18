@@ -32,17 +32,177 @@ interface ComparatorScreenProps {
   onGoToShopping: () => void;
 }
 
+const LOYALTY_TIPS_EN_BY_STORE: Record<string, string> = {
+  // Ireland (7)
+  tesco:
+    'Save up to 25% on meat, dairy, and pantry staples with Tesco Clubcard.',
+  dunnes:
+    'Apply €10 off €50 shop-and-save vouchers at Dunnes Stores to cut your basket by up to 20%.',
+  supervalu:
+    'Scan Real Rewards to unlock weekly money-off vouchers and deals on fresh Irish produce.',
+  aldi:
+    'Aldi Super 6 weekly offers on fresh fruit, veg, and meat trim an extra €3–€5 off your shop.',
+  lidl:
+    'Activate coupons in the Lidl Plus app alongside weekly Super Savers on fresh produce.',
+  marks_spencer_ie:
+    'Activate personalised offers in the M&S Sparks app to save on fresh meals and fruit.',
+  eurospar_ie:
+    'Use your SuperEasy Rewards card at Eurospar for exclusive member-only prices every week.',
+
+  // Spain (9)
+  mercadona:
+    'Mercadona keeps everyday low prices without coupons: prioritise Hacendado own-brand for pantry, dairy, and pulses.',
+  carrefour_es:
+    'Earn 1% cashback in your El Club Carrefour ChequeAhorro and stack 3-for-2 and 50% off 2nd unit promos.',
+  lidl_es:
+    'Activate weekly coupons in the Lidl Plus app before checkout to save up to 20% on fresh produce and Milbona.',
+  aldi_es:
+    'Take advantage of ALDI weekend Super Deals on fresh fruit, vegetables, and GutBio organics.',
+  consum:
+    "Redeem your monthly Mundo Consum gift vouchers and pick 'My 9 Favourites' for instant discounts.",
+  dia:
+    'Scan your ClubDIA card in the app to apply personalised 15%–25% coupons on Nueva Calidad DIA.',
+  alcampo:
+    "Auchan value packs at Alcampo deliver some of Spain's lowest per-kilo prices on rice, pasta, and meat.",
+  eroski:
+    'Activate savings vouchers in the Eroski Club app to earn instant wallet cashback on local fresh produce.',
+  el_corte_ingles:
+    'Look for 50% and 70% off 2nd unit deals at El Corte Inglés Supermarket on tinned goods and dairy.',
+
+  // United Kingdom (8)
+  tesco_uk:
+    'Scan Tesco Clubcard to unlock Clubcard Prices and Aldi Price Match across hundreds of everyday essentials.',
+  sainsburys:
+    "Link your Nectar account at Sainsbury's to unlock personalised Nectar Prices and earn redeemable points.",
+  asda:
+    'Complete missions in the Asda Rewards app to build your Cashpot in pounds and pair with Just Essentials.',
+  morrisons:
+    "Earn 5 More Points on promoted items with Morrisons More Card towards £5 'Morrisons Fiver' vouchers.",
+  aldi_uk:
+    'Aldi Super 6 weekly deals on British fruit, veg, and meat cut £3–£5 off your weekly basket.',
+  lidl_uk:
+    'Activate Lidl Plus GB coupons and hit monthly spend milestones to unlock a 10% off voucher.',
+  waitrose:
+    'Use your personalised weekly myWaitrose vouchers and pick the Essential Waitrose range to keep costs down.',
+  marks_spencer_uk:
+    "Look for M&S Food 'Remarksable Value' labels on staples like milk, eggs, bread, and fruit alongside Sparks.",
+
+  // Portugal (7)
+  continente:
+    'Activate 10% and 15% store-wide coupons in the Cartão Continente app to earn instant card balance.',
+  pingo_doce:
+    'Link the O Meu Pingo Doce app for 20% instant weekend discounts and fuel savings.',
+  mercadona_pt:
+    'Hacendado own-brand at Mercadona Portugal keeps stable everyday low prices all month without flyers.',
+  lidl_pt:
+    'Activate weekly Lidl Plus Portugal coupons before checkout to cut prices on fruit, meat, and Milbona.',
+  aldi_pt:
+    'Wednesday and weekend ALDI Freshness deals lower your spend on vegetables, fruit, and fresh protein.',
+  auchan_pt:
+    "Auchan Portugal's 'Thumbs Up' value range keeps pantry staples and pulses at rock-bottom prices.",
+  intermarche_pt:
+    'Use your Cartão Poupança at Intermarché Portugal and pick PorSi own-brand for pantry and dairy.',
+
+  // France (7)
+  leclerc:
+    'Earn up to 34% back in Ticket E.Leclerc credit on Marque Repère items to redeem on your next shop.',
+  carrefour_fr:
+    'Get 10% back every day in your loyalty pot on fruit, veg, and Carrefour Bio with Le Club Carrefour.',
+  intermarche_fr:
+    'Unlock 10% loyalty credit on Intermarché own brands Pâturages, Chabrior, and Monique Ranou.',
+  auchan_fr:
+    'Earn euros in your Waaoh! loyalty pot across hundreds of Auchan staples and family packs.',
+  systeme_u:
+    'On Tuesdays and Thursdays, Carte U earns extra €uros Carte U on U and U Bio own-brand products.',
+  lidl_fr:
+    'Scan Lidl Plus France at checkout to trigger instant coupons and digital scratch-and-win cards.',
+  aldi_fr:
+    'Pays Gourmand and Simplement Bon own brands at Aldi France deliver steady discount prices all week.',
+
+  // Germany (7)
+  rewe:
+    'Activate REWE Bonus in the app to build weekly euro cashback and pick ja! to match discounter prices.',
+  edeka:
+    'Combine EDEKA App coupons with PAYBACK points and choose GUT & GÜNSTIG own-brand on daily staples.',
+  aldi_de:
+    'Monday and Friday Aktionstage deals at ALDI Germany cut prices on fruit, veg, and Meine Metzgerei meats.',
+  lidl_de:
+    'Activate Rabattsammler milestones and coupons in Lidl Plus Deutschland to save on Milbona, meat, and veg.',
+  kaufland:
+    'Scan Kaufland Card for member-only prices and pick K-Classic staples in weekly value packs.',
+  penny:
+    'Activate Vorteils-Coupons in the PENNY App alongside PAYBACK points to save on Naturgut produce and meat.',
+  netto:
+    'Use weekly Netto-App coupons on BioBio and Gutes Land ranges to keep your grocery bill minimal.',
+
+  // Italy (7)
+  conad:
+    "Show Carta Insieme at Conad to access 'Bassi e Fissi' locked-low prices on pasta, dairy, olive oil, and produce.",
+  coop_it:
+    'Your SocioCoop card unlocks permanent member discounts on Coop, ViviVerde, and Origine products.',
+  esselunga:
+    'Carta Fìdaty at Esselunga unlocks 30%–40% Sconti Fìdaty deals plus the budget Esselunga Smart range.',
+  eurospin:
+    "Eurospin leads Italy's 'Spesa Intelligente' discount shopping: Tre Mulini, Land, and Delizie dal Sole maximise savings.",
+  carrefour_it:
+    'Use your SpesAmica PAYBACK card at Carrefour Italy to earn points and save on Simpl and Carrefour Classic.',
+  lidl_it:
+    'Activate digital coupons in Lidl Plus Italia to save on Italiamo, Milbona, fresh vegetables, and proteins.',
+  aldi_it:
+    "ALDI Italy's 'Regione che Vai' regional range and weekly deals cut the cost of fresh produce and cheese.",
+};
+
+const LOYALTY_LABEL_EN: Record<string, string> = {
+  '€10 en €50': '€10 off €50',
+  'Siempre Precios Bajos': 'Everyday Low Prices',
+  Superofertas: 'Super Deals',
+  'Super Ofertas': 'Super Deals',
+  'Preços Baixos': 'Everyday Low Prices',
+  'Tarjeta ECI': 'ECI Card',
+  'Club Ahorro': 'Savings Club',
+};
+
+function translateLoyaltyTipEn(storeId: string, rawTip: string): string {
+  const byStore = LOYALTY_TIPS_EN_BY_STORE[storeId];
+  if (byStore) return byStore;
+  if (!rawTip) return '';
+
+  // Phrase-level fallback in case an unrecognized store ID arrives from the API
+  return rawTip
+    .replace(/^Activa los cupones semanales en la app /i, 'Activate weekly coupons in the ')
+    .replace(/^Activa los cupones en la app /i, 'Activate coupons in the ')
+    .replace(/^Activa tus ofertas personalizadas en la app /i, 'Activate personalised offers in the ')
+    .replace(/^Aprovecha las promociones /i, 'Take advantage of ')
+    .replace(/^Aprovecha los /i, 'Take advantage of ')
+    .replace(/^Escanea /i, 'Scan ')
+    .replace(/^Usa tu tarjeta /i, 'Use your ')
+    .replace(/frutas, verduras y carnes frescas/gi, 'fresh fruit, veg, and meat')
+    .replace(/frutas, verduras/gi, 'fruit and vegetables')
+    .replace(/básicos de despensa/gi, 'pantry staples')
+    .replace(/despensa y lácteos/gi, 'pantry and dairy')
+    .replace(/conservas y lácteos/gi, 'tinned goods and dairy')
+    .replace(/marca propia/gi, 'own-brand')
+    .replace(/precios exclusivos para socios cada semana/gi, 'exclusive member prices every week');
+}
+
+function translateLoyaltyLabelEn(label: string): string {
+  return LOYALTY_LABEL_EN[label] ?? label;
+}
+
 export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   plan,
   onPlanUpdated,
   onGoToShopping,
 }) => {
-  const { tx, tCountry } = useLanguage();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { isEn, tx, tCountry } = useLanguage();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [switchingStore, setSwitchingStore] = useState<StoreId | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [switchedStoreInfo, setSwitchedStoreInfo] = useState<{
+    storeName: string;
+    formattedTotal: string;
+  } | null>(null);
 
   const activeCountry = useMemo(
     () => getCountryByCode(plan.country ?? plan.request.country),
@@ -67,19 +227,23 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
     if (storeId === plan.selected_store) return;
     setSwitchingStore(storeId);
     setError(null);
-    setSuccessMsg(null);
+    setSwitchedStoreInfo(null);
     try {
       const updated = await api.switchStore(plan.plan_id, { store_id: storeId });
       onPlanUpdated(updated);
       const nextSym = updated.currency_symbol || currencySymbol;
-      setSuccessMsg(
-        `Lista cambiada a ${updated.selected_store_name} (${formatEur(updated.estimated_total_eur, nextSym)}).`
-      );
+      setSwitchedStoreInfo({
+        storeName: updated.selected_store_name,
+        formattedTotal: formatEur(updated.estimated_total_eur, nextSym),
+      });
     } catch (err: unknown) {
       setError(
         err instanceof ApiError
           ? err.message
-          : 'No se pudo cambiar de supermercado.'
+          : tx(
+              'No se pudo cambiar de supermercado.',
+              'Could not switch supermarket.'
+            )
       );
     } finally {
       setSwitchingStore(null);
@@ -146,13 +310,20 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
 
         {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
 
-        {successMsg ? (
+        {switchedStoreInfo ? (
           <View style={styles.successBanner}>
             <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-            <Text style={styles.successText}>{successMsg}</Text>
+            <Text style={styles.successText}>
+              {tx(
+                `Lista cambiada a ${switchedStoreInfo.storeName} (${switchedStoreInfo.formattedTotal}).`,
+                `Switched list to ${switchedStoreInfo.storeName} (${switchedStoreInfo.formattedTotal}).`
+              )}
+            </Text>
             <Pressable
               onPress={onGoToShopping}
               style={({ pressed }) => [styles.goListBtn, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+              accessibilityLabel={tx('Ver lista de compra', 'View shopping list')}
             >
               <Text style={styles.goListText}>{tx('Ver lista', 'View list')}</Text>
             </Pressable>
@@ -180,7 +351,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                 <View key={store.store_id} style={styles.barRow}>
                   <Text
                     style={[styles.barLabel, isSelected && styles.barLabelSelected]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {theme.shortName}
                   </Text>
@@ -340,8 +511,15 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                       color={colors.primary}
                     />
                     <Text style={styles.loyaltyText}>
-                      <Text style={styles.loyaltyProgram}>{theme.loyaltyLabel}: </Text>
-                      {store.loyalty_tip}
+                      <Text style={styles.loyaltyProgram}>
+                        {isEn
+                          ? translateLoyaltyLabelEn(theme.loyaltyLabel)
+                          : theme.loyaltyLabel}
+                        :{' '}
+                      </Text>
+                      {isEn
+                        ? translateLoyaltyTipEn(store.store_id, store.loyalty_tip)
+                        : store.loyalty_tip}
                     </Text>
                   </View>
 
@@ -361,6 +539,11 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                     <Pressable
                       onPress={() => handleSwitchStore(store.store_id)}
                       disabled={switchingStore !== null}
+                      accessibilityRole="button"
+                      accessibilityLabel={tx(
+                        `Usar ${store.store_name}`,
+                        `Use ${store.store_name}`
+                      )}
                       style={({ pressed }) => [
                         styles.switchBtn,
                         isFilledCta ? styles.switchBtnFilled : styles.switchBtnTonal,
@@ -396,7 +579,9 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
                             : styles.switchBtnTextTonal,
                         ]}
                       >
-                        {isSwitching ? 'Recalculando cesta...' : 'Usar este súper'}
+                        {isSwitching
+                          ? tx('Recalculando cesta...', 'Recalculating basket...')
+                          : tx('Usar este súper', 'Use this store')}
                       </Text>
                     </Pressable>
                   )}
@@ -410,7 +595,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -445,7 +630,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    paddingBottom: 92,
+    paddingBottom: 100,
     gap: spacing.md,
   },
   summaryCard: {
@@ -465,7 +650,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: colors.onPrimaryContainer,
-    opacity: 0.78,
+    opacity: isDark ? 0.88 : 0.8,
   },
   summaryStore: {
     ...typography.titleLarge,
@@ -485,9 +670,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.onPrimary,
+    fontVariant: ['tabular-nums'],
   },
   summaryMetaStrip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.52)',
+    backgroundColor: isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(255, 255, 255, 0.56)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(12, 53, 48, 0.08)',
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -517,7 +705,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   goListBtn: {
     backgroundColor: colors.primary,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    minHeight: 40,
+    justifyContent: 'center',
     borderRadius: radius.full,
   },
   goListText: {
@@ -538,10 +727,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   chartTitle: {
     ...typography.titleMedium,
     color: colors.onSurface,
+    flexShrink: 1,
   },
   chartSub: {
     ...typography.labelSmall,
@@ -556,8 +747,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.sm,
   },
   barLabel: {
-    width: 72,
+    width: 108,
     fontSize: 12,
+    lineHeight: 15,
     fontWeight: '600',
     color: colors.onSurfaceVariant,
   },
@@ -577,11 +769,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.full,
   },
   barAmount: {
-    width: 60,
+    minWidth: 62,
     textAlign: 'right',
     fontSize: 13,
     fontWeight: '700',
     color: colors.onSurface,
+    fontVariant: ['tabular-nums'],
   },
   barAmountCheapest: {
     color: colors.primary,
@@ -621,6 +814,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    flex: 1,
+    minWidth: 0,
   },
   rankCircle: {
     width: 28,
@@ -629,6 +824,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.surfaceContainerHigh,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   rankCircleFirst: {
     backgroundColor: colors.primaryContainer,
@@ -646,6 +842,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '700',
     color: colors.onSurface,
     letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 0,
   },
   badgesRow: {
     flexDirection: 'row',

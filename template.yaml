@@ -42,6 +42,7 @@ Resources:
           - Content-Type
           - Authorization
           - X-Admin-Key
+          - Accept-Language
         AllowMethods:
           - GET
           - POST

@@ -15,11 +15,13 @@ import {
   CountryCode,
   CountryInfo,
   HealthResponse,
+  IngredientMeta,
   LlmProvider,
   RefreshReport,
   RuntimeSettings,
   StoreId,
   StoreProductPrice,
+  UnitType,
 } from '../types/api';
 import {
   api,
@@ -48,7 +50,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { AppLogo } from '../components/AppLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LanguageToggle } from '../components/LanguageToggle';
-import { FreshnessBadge, StoreBadge } from '../components/StoreBadge';
+import { StoreBadge } from '../components/StoreBadge';
 import { useLanguage } from '../i18n';
 
 interface PricesSettingsScreenProps {
@@ -56,22 +58,150 @@ interface PricesSettingsScreenProps {
   initialCountry?: CountryCode;
 }
 
-const AISLE_FILTERS: { id: string; label: string }[] = [
-  { id: 'all', label: 'Todos los pasillos' },
-  ...Object.entries(AISLE_LABELS).map(([id, label]) => ({ id, label })),
-];
+const AISLE_IDS: string[] = ['all', ...Object.keys(AISLE_LABELS)];
 
-const LLM_PROVIDERS: { id: LlmProvider; label: string }[] = [
-  { id: 'none', label: 'Desactivado' },
-  { id: 'gemini', label: 'Gemini' },
-  { id: 'openai', label: 'OpenAI' },
-];
+const FALLBACK_INGREDIENT_EN: Record<string, string> = {
+  platano: 'Bananas',
+  manzana: 'Apples',
+  arandanos: 'Blueberries',
+  fresas: 'Strawberries',
+  limon: 'Lemons',
+  aguacate: 'Avocado',
+  tomate: 'Tomatoes',
+  tomate_cherry: 'Cherry tomatoes',
+  cebolla: 'Brown onions',
+  ajo: 'Garlic',
+  patata: 'Potatoes',
+  boniato: 'Sweet potatoes',
+  zanahoria: 'Carrots',
+  espinacas: 'Baby spinach',
+  brocoli: 'Broccoli',
+  calabacin: 'Courgette',
+  pimiento: 'Red peppers',
+  pepino: 'Cucumber',
+  lechuga: 'Mixed salad leaves',
+  champinones: 'Chestnut mushrooms',
+  coliflor: 'Cauliflower',
+  judias_verdes: 'Green beans',
+  pechuga_pollo: 'Chicken breast fillets',
+  muslo_pollo: 'Chicken thighs',
+  pavo_picado: 'Lean turkey mince',
+  ternera_picada: 'Lean beef mince 5%',
+  lomo_cerdo: 'Pork loin steaks',
+  salmon: 'Salmon fillets',
+  bacalao: 'Cod fillets',
+  atun_lata: 'Tuna chunks in brine',
+  gambas: 'King prawns',
+  pavo_lonchas: 'Sliced roast turkey breast',
+  tofu: 'Firm tofu',
+  garbanzos: 'Chickpeas in water',
+  lentejas: 'Red split lentils',
+  alubias_negras: 'Black beans',
+  hummus: 'Classic houmous',
+  huevos: 'Free range eggs',
+  leche: 'Fresh semi-skimmed milk',
+  bebida_avena: 'Unsweetened oat drink',
+  yogur_griego: 'Greek style natural yogurt',
+  yogur_soja: 'Soya plain yogurt',
+  queso_feta: 'Greek feta cheese',
+  queso_cheddar: 'Mature cheddar',
+  queso_cottage: 'Natural cottage cheese',
+  mantequilla: 'Creamery butter',
+  mozzarella: 'Fresh mozzarella cheese',
+  arroz_basmati: 'Basmati rice',
+  arroz_integral: 'Wholegrain brown rice',
+  pasta_integral: 'Wholewheat penne pasta',
+  pasta_sin_gluten: 'Gluten-free fusilli pasta',
+  quinoa: 'Organic quinoa',
+  cuscus: 'Couscous',
+  alubias_rojas: 'Red kidney beans',
+  avena: 'Porridge oats',
+  pan_integral: 'Wholemeal sliced bread',
+  pan_sin_gluten: 'Gluten-free sliced bread',
+  tortillas_trigo: 'Wholemeal tortilla wraps',
+  tortitas_maiz: 'Salted corn cakes',
+  aceite_oliva: 'Extra virgin olive oil',
+  tomate_triturado: 'Chopped tomatoes tin',
+  leche_coco: 'Coconut milk tin',
+  salsa_soja: 'Soy sauce',
+  caldo_verduras: 'Vegetable stock cubes',
+  miel: 'Clear honey',
+  especias_curry: 'Mild curry powder',
+  aceitunas: 'Pitted green olives',
+  pesto: 'Green basil pesto',
+  almendras: 'Whole almonds',
+  nueces: 'Walnut halves',
+  crema_cacahuete: '100% smooth peanut butter',
+  semillas_chia: 'Chia seeds',
+  semillas_calabaza: 'Pumpkin seeds',
+  guisantes_congelados: 'Frozen garden peas',
+  frutos_rojos_congelados: 'Frozen mixed berries',
+  edamame: 'Frozen edamame beans',
+};
+
+const PROMO_LABELS_EN: Record<string, string> = {
+  'Bajada de precio': 'Price drop',
+  'Oferta Supermercado': 'Store offer',
+  'Oferta Lidl': 'Lidl offer',
+  'Superprecio ALDI': 'ALDI Super Price',
+  'Super Preço ALDI': 'ALDI Super Price',
+  'Super Prix ALDI': 'ALDI Super Price',
+  'ALDI Preis-Hit': 'ALDI Price Hit',
+  'Preço Baixo': 'Low price',
+  'Precio ClubDIA': 'ClubDIA Price',
+  'EDEKA App Preis': 'EDEKA App Price',
+  'Sconto Fìdaty': 'Fìdaty Discount',
+  'Avantage Carte': 'Card Benefit',
+};
+
+function formatPackSuffixEn(packSize: number, packUnit: UnitType): string {
+  if (packUnit === 'g') {
+    if (packSize >= 1000) {
+      const kg = packSize / 1000;
+      return Number.isInteger(kg) ? `${kg}kg` : `${kg.toFixed(2).replace(/\.?0+$/, '')}kg`;
+    }
+    return `${Math.round(packSize)}g`;
+  }
+  if (packUnit === 'ml') {
+    if (packSize >= 1000) {
+      const l = packSize / 1000;
+      return Number.isInteger(l) ? `${l}L` : `${l.toFixed(2).replace(/\.?0+$/, '')}L`;
+    }
+    return `${Math.round(packSize)}ml`;
+  }
+  const cnt = Math.max(1, Math.round(packSize));
+  return cnt === 1 ? '1 pc' : `${cnt} Pack`;
+}
+
+function translatePromoLabel(label: string, isEn: boolean): string {
+  if (!isEn || !label) return label;
+  const trimmed = label.trim();
+  if (trimmed in PROMO_LABELS_EN) {
+    return PROMO_LABELS_EN[trimmed];
+  }
+  const ofertaMatch = /^Oferta\s+(.+)$/i.exec(trimmed);
+  if (ofertaMatch) {
+    return `${ofertaMatch[1]} offer`;
+  }
+  const precioMatch = /^Precio\s+(.+)$/i.exec(trimmed);
+  if (precioMatch) {
+    return `${precioMatch[1]} price`;
+  }
+  return trimmed;
+}
+
+type ExtendedProductPrice = StoreProductPrice & {
+  name_en?: string | null;
+  product_name_en?: string | null;
+  ingredient_name?: string | null;
+  ingredient_name_en?: string | null;
+};
 
 export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   onNewQuestionnaire,
   initialCountry = 'IE',
 }) => {
-  const { tx } = useLanguage();
+  const { isEn, tx, tCountry, tAisleName, tPriceSource, tUnitPrice } = useLanguage();
   const { colors, isDark, toggleMode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollRef = useRef<ScrollView>(null);
@@ -79,6 +209,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
 
   // Countries & Prices explorer state
   const [countries, setCountries] = useState<CountryInfo[]>(FALLBACK_COUNTRIES);
+  const [ingredientsById, setIngredientsById] = useState<Record<string, IngredientMeta>>({});
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(initialCountry);
   const [selectedStore, setSelectedStore] = useState<StoreId | 'all'>('all');
   const [selectedAisle, setSelectedAisle] = useState<string>('all');
@@ -93,15 +224,41 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
     [selectedCountry, countries]
   );
 
+  const activeCountryLabel = useMemo(
+    () => tCountry(activeCountry.country_code),
+    [activeCountry.country_code, tCountry]
+  );
+
   const storeFilters = useMemo<{ id: StoreId | 'all'; label: string }[]>(
     () => [
-      { id: 'all', label: 'Todos' },
+      { id: 'all', label: tx('Todos', 'All') },
       ...activeCountry.stores.map((st) => ({
         id: st.store_id,
         label: st.short_name,
       })),
     ],
-    [activeCountry]
+    [activeCountry, tx]
+  );
+
+  const aisleFilters = useMemo<{ id: string; label: string }[]>(
+    () =>
+      AISLE_IDS.map((id) => ({
+        id,
+        label:
+          id === 'all'
+            ? tx('Todos los pasillos', 'All aisles')
+            : tAisleName(id, AISLE_LABELS[id]),
+      })),
+    [tx, tAisleName]
+  );
+
+  const llmProviders = useMemo<{ id: LlmProvider; label: string }[]>(
+    () => [
+      { id: 'none', label: tx('Desactivado', 'Disabled') },
+      { id: 'gemini', label: 'Gemini' },
+      { id: 'openai', label: 'OpenAI' },
+    ],
+    [tx]
   );
 
   const scrollToTop = () => {
@@ -133,6 +290,20 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       })
       .catch(() => {
         // Fallback countries work seamlessly offline
+      });
+    api
+      .getIngredients()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length > 0) {
+          const map: Record<string, IngredientMeta> = {};
+          for (const item of list) {
+            map[item.ingredient_id] = item;
+          }
+          setIngredientsById(map);
+        }
+      })
+      .catch(() => {
+        // Built-in English dictionary handles offline fallback
       });
     return () => {
       active = false;
@@ -173,12 +344,15 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
         await api.verifyAdmin(storedKey);
         if (mounted) {
           setAdminUnlocked(true);
-          api.getAppAccessConfig(storedKey).then((cfg) => {
-            if (mounted) {
-              setAccessConfig(cfg);
-              setUnlockPasscodeInput(cfg.unlock_passcode ?? '');
-            }
-          }).catch(() => {});
+          api
+            .getAppAccessConfig(storedKey)
+            .then((cfg) => {
+              if (mounted) {
+                setAccessConfig(cfg);
+                setUnlockPasscodeInput(cfg.unlock_passcode ?? '');
+              }
+            })
+            .catch(() => {});
         }
       } catch {
         // Saved key no longer valid
@@ -192,7 +366,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   const handleUnlockAdmin = async () => {
     const cleanKey = adminKeyInput.trim();
     if (!cleanKey) {
-      setError('Introduce tu clave de administrador.');
+      setError(tx('Introduce tu clave de administrador.', 'Please enter your administrator key.'));
       return;
     }
     setVerifyingAdmin(true);
@@ -204,16 +378,24 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       setAdminUnlocked(true);
       setAdminKeyInput('');
       setShowAdminLogin(false);
-      setNotice('Modo administrador desbloqueado en este dispositivo.');
-      api.getAppAccessConfig(cleanKey).then((cfg) => {
-        setAccessConfig(cfg);
-        setUnlockPasscodeInput(cfg.unlock_passcode ?? '');
-      }).catch(() => {});
+      setNotice(
+        tx(
+          'Modo administrador desbloqueado en este dispositivo.',
+          'Admin mode unlocked on this device.'
+        )
+      );
+      api
+        .getAppAccessConfig(cleanKey)
+        .then((cfg) => {
+          setAccessConfig(cfg);
+          setUnlockPasscodeInput(cfg.unlock_passcode ?? '');
+        })
+        .catch(() => {});
     } catch (err: unknown) {
       setError(
         err instanceof ApiError
           ? err.message
-          : 'Clave de administrador incorrecta.'
+          : tx('Clave de administrador incorrecta.', 'Incorrect administrator key.')
       );
     } finally {
       setVerifyingAdmin(false);
@@ -224,7 +406,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
     await clearAdminKey();
     setAdminUnlocked(false);
     setRefreshReport(null);
-    setNotice('Modo administrador bloqueado.');
+    setNotice(tx('Modo administrador bloqueado.', 'Admin mode locked.'));
   };
 
   const fetchPrices = useCallback(async () => {
@@ -242,12 +424,12 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       setError(
         err instanceof ApiError
           ? err.message
-          : 'No se pudieron cargar los precios.'
+          : tx('No se pudieron cargar los precios.', 'Could not load supermarket prices.')
       );
     } finally {
       setLoadingPrices(false);
     }
-  }, [selectedCountry, selectedStore, selectedAisle, searchQuery]);
+  }, [selectedCountry, selectedStore, selectedAisle, searchQuery, tx]);
 
   const fetchSettingsAndHealth = useCallback(async () => {
     try {
@@ -284,12 +466,17 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       });
       setRefreshReport(report);
       await fetchPrices();
-      setNotice(`Precios de supermercados de ${activeCountry.name} actualizados.`);
+      setNotice(
+        tx(
+          `Precios de supermercados de ${activeCountryLabel} actualizados.`,
+          `Supermarket prices for ${activeCountryLabel} updated.`
+        )
+      );
     } catch (err: unknown) {
       setError(
         err instanceof ApiError
           ? err.message
-          : 'Error al actualizar los precios en vivo.'
+          : tx('Error al actualizar los precios en vivo.', 'Failed to refresh live prices.')
       );
     } finally {
       setRefreshingPrices(false);
@@ -309,13 +496,18 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       setSettings(s);
       setLiveScraping(s.live_scraping_enabled);
       setLlmProvider(s.llm_provider);
-      setNotice(`Conectado correctamente a ChefMenu API v${h.version}.`);
+      setNotice(
+        tx(
+          `Conectado correctamente a ChefMenu API v${h.version}.`,
+          `Connected to ChefMenu API v${h.version}.`
+        )
+      );
     } catch (err: unknown) {
       setHealth(null);
       setError(
         err instanceof ApiError
           ? err.message
-          : 'No se pudo conectar con el servidor.'
+          : tx('No se pudo conectar con el servidor.', 'Could not connect to the server.')
       );
     } finally {
       setTestingHealth(false);
@@ -338,16 +530,86 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       setApifyToken('');
       setBasketwatchKey('');
       setLlmKey('');
-      setNotice('Ajustes guardados en el backend correctamente.');
+      setNotice(
+        tx(
+          'Ajustes guardados en el servidor correctamente.',
+          'Settings saved on the server.'
+        )
+      );
     } catch (err: unknown) {
       setError(
         err instanceof ApiError
           ? err.message
-          : 'No se pudieron guardar los ajustes en el servidor.'
+          : tx(
+              'No se pudieron guardar los ajustes en el servidor.',
+              'Could not save settings on the server.'
+            )
       );
     } finally {
       setSavingSettings(false);
     }
+  };
+
+  const getLocalizedProductName = useCallback(
+    (item: StoreProductPrice): string => {
+      const ext = item as ExtendedProductPrice;
+      if (!isEn) {
+        return item.product_name;
+      }
+      if (ext.product_name_en) {
+        return ext.product_name_en;
+      }
+      if (ext.name_en) {
+        return ext.name_en.toLowerCase().startsWith(item.brand.toLowerCase())
+          ? ext.name_en
+          : `${item.brand} ${ext.name_en} ${formatPackSuffixEn(item.pack_size, item.pack_unit)}`;
+      }
+      const ccode = item.country_code ?? selectedCountry;
+      if (ccode === 'ES' || ccode === 'PT') {
+        const rawEn =
+          ext.ingredient_name_en ||
+          ingredientsById[item.ingredient_id]?.name_en ||
+          FALLBACK_INGREDIENT_EN[item.ingredient_id] ||
+          ext.ingredient_name;
+        if (rawEn) {
+          const cleanEn = rawEn
+            .replace(/^Irish\s+/i, '')
+            .replace(/\bIrish\s+/gi, '')
+            .trim();
+          const label = cleanEn.charAt(0).toUpperCase() + cleanEn.slice(1);
+          return `${item.brand} ${label} ${formatPackSuffixEn(item.pack_size, item.pack_unit)}`.trim();
+        }
+      }
+      return (ext.ingredient_name || item.product_name)
+        .replace(/\bPack\s+(\d+)\s+uds\b/gi, '$1 Pack')
+        .replace(/\bEmb\.\s*(\d+)\s+un\b/gi, '$1 Pack')
+        .replace(/\b1\s+ud\b/gi, '1 pc');
+    },
+    [isEn, selectedCountry, ingredientsById]
+  );
+
+  const renderPriceSourceBadge = (source: string) => {
+    const norm = (source || 'reference').trim().toLowerCase();
+    let bg = colors.surfaceContainerHigh;
+    let fg = colors.onSurfaceVariant;
+    let dot = colors.outline;
+
+    if (norm === 'live') {
+      bg = colors.successBg;
+      fg = colors.success;
+      dot = colors.success;
+    } else if (norm === 'cached' || norm === 'cache' || norm === 'hybrid') {
+      bg = colors.infoBg;
+      fg = colors.info;
+      dot = colors.info;
+    }
+
+    return (
+      <View style={[styles.sourceBadge, { backgroundColor: bg }]}>
+        <View style={[styles.sourceBadgeDot, { backgroundColor: dot }]} />
+        <Text style={[styles.sourceBadgeText, { color: fg }]}>{tPriceSource(source)}</Text>
+      </View>
+    );
   };
 
   return (
@@ -359,8 +621,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
           <Text style={styles.topTitle}>{tx('Precios y Ajustes', 'Prices & Settings')}</Text>
           <Text style={styles.topSubtitle} numberOfLines={1}>
             {tx(
-              '7 países europeos · 52 supermercados · €0/mes',
-              '7 European countries · 52 supermarkets · €0/mo'
+              '7 países europeos · 52 supermercados · Gratis',
+              '7 European countries · 52 supermarkets · Free'
             )}
           </Text>
         </View>
@@ -380,6 +642,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               styles.segmentedDivider,
               section === 'prices' && styles.segmentedBtnActive,
             ]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: section === 'prices' }}
           >
             <Ionicons
               name={section === 'prices' ? 'checkmark' : 'pricetag-outline'}
@@ -396,7 +660,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 section === 'prices' && styles.segmentedBtnTextActive,
               ]}
             >
-              {tx('Precios', 'Prices')} ({activeCountry.flag} {activeCountry.country_code})
+              {tx('Precios', 'Prices')} · {activeCountry.country_code}
             </Text>
           </Pressable>
 
@@ -409,6 +673,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               styles.segmentedBtn,
               section === 'settings' && styles.segmentedBtnActive,
             ]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: section === 'settings' }}
           >
             <Ionicons
               name={section === 'settings' ? 'checkmark' : 'settings-outline'}
@@ -442,14 +708,14 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
 
         {notice ? (
           <View style={styles.noticeBanner}>
-            <Ionicons name="checkmark-circle" size={17} color={colors.primary} />
+            <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
             <Text style={styles.noticeText}>{notice}</Text>
           </View>
         ) : null}
 
         {section === 'prices' ? (
           <>
-            {/* Horizontal M3 Country Selector Chip Bar */}
+            {/* Horizontal M3 Country Selector Chip Bar (Clean ISO Code Pill + Localized Country) */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -457,6 +723,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
             >
               {countries.map((c) => {
                 const active = c.country_code === selectedCountry;
+                const countryName = tCountry(c.country_code);
                 return (
                   <Pressable
                     key={c.country_code}
@@ -468,15 +735,32 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       }
                     }}
                     style={[styles.countryChip, active && styles.countryChipActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={countryName}
                   >
-                    <Text style={styles.countryFlagText}>{c.flag}</Text>
+                    <View
+                      style={[
+                        styles.countryCodePill,
+                        active && styles.countryCodePillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.countryCodeText,
+                          active && styles.countryCodeTextActive,
+                        ]}
+                      >
+                        {c.country_code}
+                      </Text>
+                    </View>
                     <Text
                       style={[
                         styles.countryChipText,
                         active && styles.countryChipTextActive,
                       ]}
                     >
-                      {c.name}
+                      {countryName}
                     </Text>
                   </Pressable>
                 );
@@ -486,38 +770,48 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
             <View style={styles.explorerHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.title}>
-                  Explorador · {activeCountry.flag} {activeCountry.name}
+                  {tx('Explorador', 'Price Explorer')} · {activeCountryLabel}
                 </Text>
                 <Text style={styles.subtitle} numberOfLines={2}>
-                  {prices.length} productos en{' '}
-                  {activeCountry.stores.map((s) => s.short_name).join(', ')}
+                  {tx(
+                    `${prices.length} productos en ${activeCountry.stores.map((s) => s.short_name).join(', ')}`,
+                    `${prices.length} products across ${activeCountry.stores.map((s) => s.short_name).join(', ')}`
+                  )}
                 </Text>
               </View>
-              <View style={styles.weeklyBadge}>
+              <View style={styles.currencyBadge}>
                 <Ionicons
-                  name="leaf-outline"
+                  name="cash-outline"
                   size={13}
                   color={colors.onPrimaryContainer}
                 />
-                <Text style={styles.weeklyBadgeText}>
+                <Text style={styles.currencyBadgeText}>
                   {activeCountry.currency_code} ({activeCountry.currency_symbol})
                 </Text>
               </View>
             </View>
 
-            {/* Authentic M3 Search Bar (28dp pill, surfaceContainerHigh) */}
+            {/* Authentic M3 Search Bar */}
             <View style={styles.searchBar}>
               <Ionicons name="search" size={19} color={colors.onSurfaceVariant} />
               <TextInput
                 style={styles.searchInput}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Buscar producto (pollo, salmón, avena, leche...)"
+                placeholder={tx(
+                  'Buscar producto (pollo, salmón, avena, leche...)',
+                  'Search product (chicken, salmon, oats, milk...)'
+                )}
                 placeholderTextColor={colors.textMuted}
               />
               {searchQuery.length > 0 ? (
-                <Pressable onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={19} color={colors.onSurfaceVariant} />
+                <Pressable
+                  onPress={() => setSearchQuery('')}
+                  style={styles.searchClearBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={tx('Limpiar búsqueda', 'Clear search')}
+                >
+                  <Ionicons name="close-circle" size={20} color={colors.onSurfaceVariant} />
                 </Pressable>
               ) : null}
             </View>
@@ -538,11 +832,13 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       scrollToTop();
                     }}
                     style={[styles.filterChip, active && styles.filterChipActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                   >
                     {active ? (
                       <Ionicons
                         name="checkmark"
-                        size={14}
+                        size={15}
                         color={colors.onSecondaryContainer}
                       />
                     ) : null}
@@ -565,18 +861,20 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterRow}
             >
-              {AISLE_FILTERS.map((aisle) => {
+              {aisleFilters.map((aisle) => {
                 const active = selectedAisle === aisle.id;
                 return (
                   <Pressable
                     key={aisle.id}
                     onPress={() => setSelectedAisle(aisle.id)}
                     style={[styles.aisleChip, active && styles.aisleChipActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                   >
                     {active ? (
                       <Ionicons
                         name="checkmark"
-                        size={13}
+                        size={14}
                         color={colors.onPrimaryContainer}
                       />
                     ) : null}
@@ -598,15 +896,23 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={colors.primary} />
                 <Text style={styles.loadingText}>
-                  Cargando precios de {activeCountry.name}...
+                  {tx(
+                    `Cargando precios de ${activeCountryLabel}...`,
+                    `Loading prices for ${activeCountryLabel}...`
+                  )}
                 </Text>
               </View>
             ) : prices.length === 0 ? (
               <View style={styles.emptyBox}>
                 <Ionicons name="search-outline" size={34} color={colors.outline} />
-                <Text style={styles.emptyTitle}>Sin resultados</Text>
+                <Text style={styles.emptyTitle}>
+                  {tx('Sin resultados', 'No results found')}
+                </Text>
                 <Text style={styles.emptyText}>
-                  Prueba con otro término o quita los filtros de pasillo/supermercado.
+                  {tx(
+                    'Prueba con otro término o quita los filtros de pasillo o supermercado.',
+                    'Try another search term or clear the aisle and supermarket filters.'
+                  )}
                 </Text>
               </View>
             ) : (
@@ -614,6 +920,20 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 {prices.slice(0, 80).map((item, idx) => {
                   const sym =
                     item.currency_symbol || activeCountry.currency_symbol || '€';
+                  const displayUnit =
+                    item.pack_unit === 'ud'
+                      ? isEn
+                        ? item.pack_size === 1
+                          ? 'pc'
+                          : 'pcs'
+                        : item.pack_size === 1
+                          ? 'ud'
+                          : 'uds'
+                      : item.pack_unit;
+                  const promoText = item.loyalty_label
+                    ? translatePromoLabel(item.loyalty_label, isEn)
+                    : null;
+
                   return (
                     <View
                       key={`${item.store_id}-${item.ingredient_id}-${idx}`}
@@ -621,23 +941,25 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     >
                       <View style={styles.priceCardTop}>
                         <StoreBadge storeId={item.store_id} size="sm" />
-                        <FreshnessBadge source={item.source} />
+                        {renderPriceSourceBadge(item.source)}
                       </View>
 
                       <View style={styles.priceCardMain}>
-                        <View style={{ flex: 1, gap: 3 }}>
-                          <Text style={styles.productName}>{item.product_name}</Text>
-                          <Text style={styles.productMeta}>
-                            {item.brand} · {item.pack_size} {item.pack_unit}
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text style={styles.productName}>
+                            {getLocalizedProductName(item)}
                           </Text>
-                          {item.loyalty_label ? (
+                          <Text style={styles.productMeta}>
+                            {item.brand} · {item.pack_size} {displayUnit}
+                          </Text>
+                          {promoText ? (
                             <View style={styles.promoPill}>
                               <Ionicons
                                 name="pricetag"
                                 size={11}
                                 color={colors.onPrimaryContainer}
                               />
-                              <Text style={styles.promoLabel}>{item.loyalty_label}</Text>
+                              <Text style={styles.promoLabel}>{promoText}</Text>
                             </View>
                           ) : null}
                         </View>
@@ -657,7 +979,9 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                               {formatEur(item.price_eur, sym)}
                             </Text>
                           )}
-                          <Text style={styles.unitLabel}>{item.unit_price_label}</Text>
+                          <Text style={styles.unitLabel}>
+                            {tUnitPrice(item.unit_price_label)}
+                          </Text>
                         </View>
                       </View>
                     </View>
@@ -665,8 +989,10 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 })}
                 {prices.length > 80 ? (
                   <Text style={styles.moreHint}>
-                    Mostrando 80 de {prices.length} productos. Usa el buscador o filtros
-                    para afinar.
+                    {tx(
+                      `Mostrando 80 de ${prices.length} productos. Usa el buscador o los filtros para afinar.`,
+                      `Showing 80 of ${prices.length} products. Use search or filters to narrow down.`
+                    )}
                   </Text>
                 ) : null}
               </View>
@@ -678,7 +1004,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
             {/* Dark mode / Appearance card */}
             <View style={styles.card}>
               <View style={styles.switchRow}>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, gap: 3 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Ionicons
                       name={isDark ? 'moon' : 'sunny-outline'}
@@ -689,7 +1015,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       {tx('Modo oscuro', 'Dark mode')}
                     </Text>
                   </View>
-                  <Text style={styles.cardSub}>
+                  <Text style={styles.cardSubInline}>
                     {tx(
                       'Cambia entre modo claro suave y modo oscuro para leer con mayor comodidad.',
                       'Switch between soft light mode and dark mode for comfortable reading.'
@@ -710,15 +1036,20 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               onPress={onNewQuestionnaire}
               style={({ pressed }) => [
                 styles.newPlanCardBtn,
-                pressed && { opacity: 0.85 },
+                pressed && { opacity: 0.86 },
               ]}
+              accessibilityRole="button"
             >
               <Ionicons name="sparkles" size={18} color={colors.onSecondaryContainer} />
               <Text style={styles.newPlanCardBtnText}>
-                Nuevo cuestionario y generar otra dieta
+                {tx(
+                  'Nuevo cuestionario y generar otra dieta',
+                  'New questionnaire & generate another plan'
+                )}
               </Text>
             </Pressable>
 
+            {/* Clean Consumer Supermarket Coverage Info Card */}
             <View style={styles.weeklySyncCard}>
               <View style={styles.weeklySyncTop}>
                 <View style={styles.weeklySyncIcon}>
@@ -730,53 +1061,68 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.weeklySyncTitle}>
-                    Conectores directos gratuitos + Open Prices
+                    {tx(
+                      'Precios reales de supermercados europeos',
+                      'Live European supermarket prices'
+                    )}
                   </Text>
                   <Text style={styles.weeklySyncSchedule}>
-                    €0/mes sin gastar en Apify · 7 países y 52 supermercados
+                    {tx(
+                      'Actualización gratuita · 7 países y 52 supermercados',
+                      'Free updates · 7 countries & 52 supermarkets'
+                    )}
                   </Text>
                 </View>
               </View>
 
               <Text style={styles.weeklySyncBody}>
-                ChefMenu consulta conectores directos gratuitos a supermercados europeos
-                (Mercadona, Consum, SuperValu, Sainsbury's, Continente, Carrefour, etc.)
-                combinados con la API pública colaborativa Open Food Facts Open Prices en
-                Irlanda, España, Reino Unido, Portugal, Francia, Alemania e Italia.
+                {tx(
+                  "Comparamos precios actualizados de los principales supermercados europeos (Mercadona, Carrefour, Tesco, Sainsbury's, Lidl, Aldi, Continente, REWE, Conad y más) en Irlanda, España, Reino Unido, Portugal, Francia, Alemania e Italia.",
+                  "We compare up-to-date grocery prices across major European supermarkets (Mercadona, Carrefour, Tesco, Sainsbury's, Lidl, Aldi, Continente, REWE, Conad and more) in Ireland, Spain, the UK, Portugal, France, Germany and Italy."
+                )}
               </Text>
 
               <View style={styles.weeklyBadgesRow}>
-                <View style={styles.weeklyBadge}>
+                <View style={styles.infoChip}>
                   <Ionicons
-                    name="wallet-outline"
-                    size={12}
+                    name="checkmark-done-outline"
+                    size={13}
                     color={colors.onPrimaryContainer}
                   />
-                  <Text style={styles.weeklyBadgeText}>€0/mes · Sin Apify</Text>
+                  <Text style={styles.infoChipText}>
+                    {tx('100% Gratis', '100% Free')}
+                  </Text>
                 </View>
-                <View style={styles.weeklyBadge}>
+                <View style={styles.infoChip}>
                   <Ionicons
                     name="storefront-outline"
-                    size={12}
+                    size={13}
                     color={colors.onPrimaryContainer}
                   />
-                  <Text style={styles.weeklyBadgeText}>52 súpers UE + UK</Text>
+                  <Text style={styles.infoChipText}>
+                    {tx('52 súpers UE + UK', '52 EU + UK stores')}
+                  </Text>
                 </View>
-                <View style={styles.weeklyBadge}>
+                <View style={styles.infoChip}>
                   <Ionicons
-                    name="cloud-done-outline"
-                    size={12}
+                    name="shield-checkmark-outline"
+                    size={13}
                     color={colors.onPrimaryContainer}
                   />
-                  <Text style={styles.weeklyBadgeText}>Open Prices Live</Text>
+                  <Text style={styles.infoChipText}>
+                    {tx('Precios verificados', 'Verified prices')}
+                  </Text>
                 </View>
               </View>
 
               {health ? (
-                <View style={styles.healthPill}>
-                  <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                  <Text style={styles.healthText}>
-                    Online · v{health.version} · 7 países activos (€/£)
+                <View style={styles.infoHealthPill}>
+                  <Ionicons name="checkmark-circle" size={16} color={colors.primaryDark} />
+                  <Text style={styles.infoHealthText}>
+                    {tx(
+                      `Activo · v${health.version} · 7 países (€/£)`,
+                      `Online · v${health.version} · 7 countries (€/£)`
+                    )}
                   </Text>
                 </View>
               ) : null}
@@ -786,13 +1132,19 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               <View style={styles.card}>
                 <Pressable
                   onPress={() => setShowAdminLogin((v) => !v)}
-                  style={styles.switchRow}
+                  style={styles.adminHeaderToggle}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showAdminLogin }}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>Acceso Administrador</Text>
-                    <Text style={styles.cardSub}>
-                      Solo el administrador puede forzar la actualización de precios o
-                      cambiar claves del servidor.
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={styles.cardTitle}>
+                      {tx('Acceso Administrador', 'Admin Access')}
+                    </Text>
+                    <Text style={styles.cardSubInline}>
+                      {tx(
+                        'Solo el administrador puede forzar la actualización de precios o cambiar ajustes del servidor.',
+                        'Only administrators can trigger manual price refreshes or change server settings.'
+                      )}
                     </Text>
                   </View>
                   <Ionicons
@@ -808,7 +1160,10 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       style={styles.input}
                       value={adminKeyInput}
                       onChangeText={setAdminKeyInput}
-                      placeholder="Introduce la clave de administrador"
+                      placeholder={tx(
+                        'Introduce la clave de administrador',
+                        'Enter administrator key'
+                      )}
                       placeholderTextColor={colors.textMuted}
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -822,6 +1177,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                         pressed && { opacity: 0.88 },
                         verifyingAdmin && { opacity: 0.65 },
                       ]}
+                      accessibilityRole="button"
                     >
                       {verifyingAdmin ? (
                         <ActivityIndicator size="small" color={colors.onPrimary} />
@@ -829,7 +1185,9 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                         <Ionicons name="key-outline" size={16} color={colors.onPrimary} />
                       )}
                       <Text style={styles.primaryBtnText}>
-                        {verifyingAdmin ? 'Verificando...' : 'Desbloquear panel admin'}
+                        {verifyingAdmin
+                          ? tx('Verificando...', 'Verifying...')
+                          : tx('Desbloquear panel admin', 'Unlock admin panel')}
                       </Text>
                     </Pressable>
                   </View>
@@ -840,20 +1198,33 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 {/* Admin-only manual price refresh card */}
                 <View style={styles.card}>
                   <View style={styles.switchRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardTitle}>Panel Administrador activo</Text>
-                      <Text style={styles.cardSub}>
-                        Puedes actualizar manualmente los precios de {activeCountry.name} (
-                        {activeCountry.stores.length} supermercados).
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={styles.cardTitle}>
+                        {tx('Panel Administrador activo', 'Admin Panel Active')}
+                      </Text>
+                      <Text style={styles.cardSubInline}>
+                        {tx(
+                          `Puedes actualizar manualmente los precios de ${activeCountryLabel} (${activeCountry.stores.length} supermercados).`,
+                          `Manually refresh prices for ${activeCountryLabel} (${activeCountry.stores.length} supermarkets).`
+                        )}
                       </Text>
                     </View>
-                    <Pressable onPress={handleLockAdmin} style={styles.weeklyBadge}>
+                    <Pressable
+                      onPress={handleLockAdmin}
+                      style={({ pressed }) => [
+                        styles.lockAdminBtn,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                      accessibilityRole="button"
+                    >
                       <Ionicons
                         name="lock-closed"
-                        size={12}
-                        color={colors.onPrimaryContainer}
+                        size={13}
+                        color={colors.onSecondaryContainer}
                       />
-                      <Text style={styles.weeklyBadgeText}>Bloquear</Text>
+                      <Text style={styles.lockAdminBtnText}>
+                        {tx('Bloquear', 'Lock')}
+                      </Text>
                     </Pressable>
                   </View>
 
@@ -865,6 +1236,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       pressed && { opacity: 0.88 },
                       refreshingPrices && { opacity: 0.65 },
                     ]}
+                    accessibilityRole="button"
                   >
                     {refreshingPrices ? (
                       <ActivityIndicator size="small" color={colors.onPrimary} />
@@ -873,52 +1245,75 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     )}
                     <Text style={styles.primaryBtnText}>
                       {refreshingPrices
-                        ? 'Actualizando precios...'
-                        : `Actualizar precios ${activeCountry.flag} ${activeCountry.country_code} ahora`}
+                        ? tx('Actualizando precios...', 'Refreshing prices...')
+                        : tx(
+                            `Actualizar precios (${activeCountry.country_code}) ahora`,
+                            `Refresh ${activeCountry.country_code} prices now`
+                          )}
                     </Text>
                   </Pressable>
 
                   {refreshReport ? (
                     <View style={styles.reportCard}>
-                      <Text style={styles.reportTitle}>Resultado de actualización</Text>
+                      <Text style={styles.reportTitle}>
+                        {tx('Resultado de actualización', 'Refresh summary')}
+                      </Text>
                       <View style={styles.reportGrid}>
-                        {Object.values(refreshReport.results).map((res) => (
-                          <View key={res.store_id} style={styles.reportRow}>
-                            <Text style={styles.reportStore} numberOfLines={1}>
-                              {getStoreTheme(res.store_id).shortName}
-                            </Text>
-                            <FreshnessBadge source={res.status} />
-                            <Text style={styles.reportCount}>
-                              {res.items_updated} prod.
-                            </Text>
-                          </View>
-                        ))}
+                        {Object.values(refreshReport.results).map((res) => {
+                          const detailMsg = isEn
+                            ? res.message_en ?? res.message
+                            : res.message;
+                          return (
+                            <View key={res.store_id} style={styles.reportItem}>
+                              <View style={styles.reportRow}>
+                                <Text style={styles.reportStore} numberOfLines={1}>
+                                  {getStoreTheme(res.store_id).shortName}
+                                </Text>
+                                {renderPriceSourceBadge(res.status)}
+                                <Text style={styles.reportCount}>
+                                  {res.items_updated} {tx('prod.', 'items')}
+                                </Text>
+                              </View>
+                              {detailMsg ? (
+                                <Text style={styles.reportMsg} numberOfLines={2}>
+                                  {detailMsg}
+                                </Text>
+                              ) : null}
+                            </View>
+                          );
+                        })}
                       </View>
                     </View>
                   ) : null}
                 </View>
 
-                {/* Optional External Token Card (Zero-Cost Direct + Open Prices default) */}
+                {/* Optional External Provider Token Card */}
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>
-                    Token Apify externo (100% opcional)
+                    {tx(
+                      'Proveedor externo de precios (opcional)',
+                      'External price provider (optional)'
+                    )}
                   </Text>
                   <Text style={styles.cardSub}>
-                    No necesitas Apify: los conectores directos gratuitos a supermercados y
-                    Open Prices ya funcionan a €0/mes. Configúralo solo si deseas un proveedor
-                    adicional.
+                    {tx(
+                      'Los conectores directos gratuitos ya cubren los 52 supermercados. Configura un token externo solo si necesitas una fuente adicional.',
+                      'Built-in direct connectors already cover all 52 supermarkets for free. Configure an external token only if you need an extra data source.'
+                    )}
                   </Text>
 
                   <View style={styles.fieldGroup}>
                     <Text style={styles.fieldLabel}>
-                      Apify Token opcional{' '}
-                      {settings?.apify_token_configured ? '· Configurado ✓' : ''}
+                      {tx('Token externo opcional', 'Optional external token')}
+                      {settings?.apify_token_configured
+                        ? tx(' · Configurado ✓', ' · Configured ✓')
+                        : ''}
                     </Text>
                     <TextInput
                       style={styles.input}
                       value={apifyToken}
                       onChangeText={setApifyToken}
-                      placeholder="apify_api_... (opcional)"
+                      placeholder={tx('Pegar token opcional...', 'Paste optional token...')}
                       placeholderTextColor={colors.textMuted}
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -934,6 +1329,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       pressed && { opacity: 0.88 },
                       savingSettings && { opacity: 0.65 },
                     ]}
+                    accessibilityRole="button"
                   >
                     {savingSettings ? (
                       <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
@@ -945,343 +1341,388 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                       />
                     )}
                     <Text style={styles.tonalBtnText}>
-                      {savingSettings ? 'Guardando...' : 'Guardar token opcional'}
+                      {savingSettings
+                        ? tx('Guardando...', 'Saving...')
+                        : tx('Guardar token opcional', 'Save optional token')}
                     </Text>
                   </Pressable>
                 </View>
 
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Conexión con el Backend</Text>
-              <Text style={styles.cardSub}>
-                Dirección del servidor FastAPI (en local: http://localhost:8000).
-              </Text>
-              <TextInput
-                style={styles.input}
-                value={apiUrl}
-                onChangeText={setApiUrl}
-                placeholder="http://localhost:8000"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <Pressable
-                onPress={handleSaveAndTestUrl}
-                disabled={testingHealth}
-                style={({ pressed }) => [
-                  styles.tonalBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                {testingHealth ? (
-                  <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
-                ) : (
-                  <Ionicons
-                    name="pulse"
-                    size={16}
-                    color={colors.onSecondaryContainer}
-                  />
-                )}
-                <Text style={styles.tonalBtnText}>
-                  {testingHealth ? 'Probando...' : 'Guardar y probar conexión'}
-                </Text>
-              </Pressable>
-
-              {health ? (
-                <View style={styles.healthPill}>
-                  <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                  <Text style={styles.healthText}>
-                    Online · v{health.version} · Modo precios: {health.price_source_mode}
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>
+                    {tx('Conexión con el servidor', 'Server Connection')}
                   </Text>
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Motor de precios en tiempo real</Text>
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.switchLabel}>Activar consulta en vivo</Text>
-                  <Text style={styles.switchSub}>
-                    Conectores directos gratuitos + Open Prices con degradación automática a caché
-                  </Text>
-                </View>
-                <Switch
-                  value={liveScraping}
-                  onValueChange={setLiveScraping}
-                  trackColor={{
-                    false: colors.surfaceContainerHighest,
-                    true: colors.primary,
-                  }}
-                  thumbColor={colors.surface}
-                />
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>
-                  BasketWatch API Key (opcional){' '}
-                  {settings?.basketwatch_key_configured ? '· Configurada ✓' : ''}
-                </Text>
-                <TextInput
-                  style={styles.input}
-                  value={basketwatchKey}
-                  onChangeText={setBasketwatchKey}
-                  placeholder="Pegar clave (dejar vacío para mantener)"
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  secureTextEntry
-                />
-              </View>
-            </View>
-
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Asistente IA de recetas (opcional)</Text>
-              <Text style={styles.cardSub}>
-                El planificador funciona 100% sin IA. Puedes activar Gemini u OpenAI para
-                consejos extra.
-              </Text>
-
-              {/* M3 Segmented Button for LLM Provider */}
-              <View style={styles.segmentedContainer}>
-                {LLM_PROVIDERS.map((p, idx) => {
-                  const active = llmProvider === p.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      onPress={() => setLlmProvider(p.id)}
-                      style={[
-                        styles.segmentedBtn,
-                        idx < LLM_PROVIDERS.length - 1 && styles.segmentedDivider,
-                        active && styles.segmentedBtnActive,
-                      ]}
-                    >
-                      {active ? (
-                        <Ionicons
-                          name="checkmark"
-                          size={14}
-                          color={colors.onSecondaryContainer}
-                        />
-                      ) : null}
-                      <Text
-                        style={[
-                          styles.segmentedBtnText,
-                          styles.providerSegText,
-                          active && styles.segmentedBtnTextActive,
-                        ]}
-                      >
-                        {p.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {llmProvider !== 'none' ? (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>
-                    API Key de {llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'}{' '}
-                    {settings?.llm_key_configured ? '· Configurada ✓' : ''}
+                  <Text style={styles.cardSub}>
+                    {tx(
+                      'Dirección de la API del servidor (en local: http://localhost:8000).',
+                      'Backend API base URL (local default: http://localhost:8000).'
+                    )}
                   </Text>
                   <TextInput
                     style={styles.input}
-                    value={llmKey}
-                    onChangeText={setLlmKey}
-                    placeholder="Introduce tu API key..."
+                    value={apiUrl}
+                    onChangeText={setApiUrl}
+                    placeholder="http://localhost:8000"
                     placeholderTextColor={colors.textMuted}
                     autoCapitalize="none"
-                    secureTextEntry
+                    autoCorrect={false}
                   />
+                  <Pressable
+                    onPress={handleSaveAndTestUrl}
+                    disabled={testingHealth}
+                    style={({ pressed }) => [
+                      styles.tonalBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                    accessibilityRole="button"
+                  >
+                    {testingHealth ? (
+                      <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
+                    ) : (
+                      <Ionicons
+                        name="pulse"
+                        size={16}
+                        color={colors.onSecondaryContainer}
+                      />
+                    )}
+                    <Text style={styles.tonalBtnText}>
+                      {testingHealth
+                        ? tx('Probando...', 'Testing...')
+                        : tx('Guardar y probar conexión', 'Save & test connection')}
+                    </Text>
+                  </Pressable>
+
+                  {health ? (
+                    <View style={styles.healthPill}>
+                      <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                      <Text style={styles.healthText}>
+                        {tx(
+                          `Activo · v${health.version} · Modo precios: ${tPriceSource(health.price_source_mode)}`,
+                          `Online · v${health.version} · Price mode: ${tPriceSource(health.price_source_mode)}`
+                        )}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
 
-              <Pressable
-                onPress={handleSaveServerSettings}
-                disabled={savingSettings}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  pressed && { opacity: 0.88 },
-                ]}
-              >
-                {savingSettings ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <Ionicons name="save-outline" size={16} color={colors.onPrimary} />
-                )}
-                <Text style={styles.primaryBtnText}>
-                  {savingSettings ? 'Guardando...' : 'Guardar todos los ajustes'}
-                </Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>
-                {tx('Control de acceso APK (Google Play)', 'APK Access Control (Google Play)')}
-              </Text>
-              <Text style={styles.cardSub}>
-                {tx(
-                  'Bloquea las APKs instaladas fuera de Google Play Store, salvo los dispositivos o clave que autorices.',
-                  'Blocks APKs installed outside Google Play Store unless authorized by device code or passcode.'
-                )}
-              </Text>
-
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.switchLabel}>
-                    {tx('Solo Google Play Store', 'Google Play Store only')}
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>
+                    {tx('Motor de precios en tiempo real', 'Real-time Price Engine')}
                   </Text>
-                  <Text style={styles.switchSub}>
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.switchLabel}>
+                        {tx('Activar consulta en vivo', 'Enable live price lookup')}
+                      </Text>
+                      <Text style={styles.switchSub}>
+                        {tx(
+                          'Conectores directos a supermercados con respaldo automático en caché semanal',
+                          'Direct supermarket connectors with automatic weekly cache fallback'
+                        )}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={liveScraping}
+                      onValueChange={setLiveScraping}
+                      trackColor={{
+                        false: colors.surfaceContainerHighest,
+                        true: colors.primary,
+                      }}
+                      thumbColor={colors.surface}
+                    />
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      {tx('BasketWatch API Key (opcional)', 'BasketWatch API Key (optional)')}
+                      {settings?.basketwatch_key_configured
+                        ? tx(' · Configurada ✓', ' · Configured ✓')
+                        : ''}
+                    </Text>
+                    <TextInput
+                      style={styles.input}
+                      value={basketwatchKey}
+                      onChangeText={setBasketwatchKey}
+                      placeholder={tx(
+                        'Pegar clave (dejar vacío para mantener)',
+                        'Paste key (leave blank to keep current)'
+                      )}
+                      placeholderTextColor={colors.textMuted}
+                      autoCapitalize="none"
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>
+                    {tx('Asistente IA de recetas (opcional)', 'AI Recipe Assistant (optional)')}
+                  </Text>
+                  <Text style={styles.cardSub}>
                     {tx(
-                      'Exige descarga oficial o permiso expreso',
-                      'Requires official Play Store install or admin permission'
+                      'El planificador funciona al 100% sin IA. Activa Gemini u OpenAI solo para sugerencias adicionales.',
+                      'The meal planner works 100% without AI. Enable Gemini or OpenAI only for extra suggestions.'
                     )}
                   </Text>
-                </View>
-                <Switch
-                  value={accessConfig?.play_store_only ?? true}
-                  onValueChange={async (val) => {
-                    setSavingAccess(true);
-                    try {
-                      const updated = await api.updateAppAccessConfig({ play_store_only: val });
-                      setAccessConfig(updated);
-                      setNotice(
-                        val
-                          ? tx('Bloqueo fuera de Google Play activado.', 'Google Play-only lock enabled.')
-                          : tx('Bloqueo desactivado temporalmente.', 'Google Play lock disabled.')
+
+                  {/* M3 Segmented Button for LLM Provider */}
+                  <View style={styles.segmentedContainer}>
+                    {llmProviders.map((p, idx) => {
+                      const active = llmProvider === p.id;
+                      return (
+                        <Pressable
+                          key={p.id}
+                          onPress={() => setLlmProvider(p.id)}
+                          style={[
+                            styles.segmentedBtn,
+                            idx < llmProviders.length - 1 && styles.segmentedDivider,
+                            active && styles.segmentedBtnActive,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                        >
+                          {active ? (
+                            <Ionicons
+                              name="checkmark"
+                              size={14}
+                              color={colors.onSecondaryContainer}
+                            />
+                          ) : null}
+                          <Text
+                            style={[
+                              styles.segmentedBtnText,
+                              styles.providerSegText,
+                              active && styles.segmentedBtnTextActive,
+                            ]}
+                          >
+                            {p.label}
+                          </Text>
+                        </Pressable>
                       );
-                    } catch (err: unknown) {
-                      setError(err instanceof ApiError ? err.message : 'Error');
-                    } finally {
-                      setSavingAccess(false);
-                    }
-                  }}
-                  disabled={savingAccess}
-                  trackColor={{
-                    false: colors.surfaceContainerHighest,
-                    true: colors.primary,
-                  }}
-                  thumbColor={colors.surface}
-                />
-              </View>
+                    })}
+                  </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>
-                  {tx('Clave de permiso para usuarios', 'User unlock passcode')}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <TextInput
-                    style={[styles.input, { flex: 1 }]}
-                    value={unlockPasscodeInput}
-                    onChangeText={setUnlockPasscodeInput}
-                    placeholder={tx('Ej. CHEF2026', 'e.g. CHEF2026')}
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="none"
-                  />
-                  <Pressable
-                    onPress={async () => {
-                      setSavingAccess(true);
-                      try {
-                        const updated = await api.updateAppAccessConfig({
-                          unlock_passcode: unlockPasscodeInput.trim(),
-                        });
-                        setAccessConfig(updated);
-                        setNotice(tx('Clave de permiso actualizada.', 'Unlock passcode updated.'));
-                      } catch (err: unknown) {
-                        setError(err instanceof ApiError ? err.message : 'Error');
-                      } finally {
-                        setSavingAccess(false);
-                      }
-                    }}
-                    disabled={savingAccess}
-                    style={[styles.primaryBtn, { paddingHorizontal: 14, height: 42 }]}
-                  >
-                    <Text style={styles.primaryBtnText}>{tx('Guardar', 'Save')}</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>
-                  {tx('Autorizar código de dispositivo (CM-XXXX-XXXX)', 'Authorize device code (CM-XXXX-XXXX)')}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <TextInput
-                    style={[styles.input, { flex: 1 }]}
-                    value={newDeviceIdInput}
-                    onChangeText={setNewDeviceIdInput}
-                    placeholder="CM-XXXX-XXXX"
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="characters"
-                  />
-                  <Pressable
-                    onPress={async () => {
-                      const clean = newDeviceIdInput.trim().toUpperCase();
-                      if (!clean) return;
-                      setSavingAccess(true);
-                      try {
-                        const updated = await api.updateAppAccessConfig({ add_device_id: clean });
-                        setAccessConfig(updated);
-                        setNewDeviceIdInput('');
-                        setNotice(tx(`Dispositivo ${clean} autorizado.`, `Device ${clean} authorized.`));
-                      } catch (err: unknown) {
-                        setError(err instanceof ApiError ? err.message : 'Error');
-                      } finally {
-                        setSavingAccess(false);
-                      }
-                    }}
-                    disabled={savingAccess || !newDeviceIdInput.trim()}
-                    style={[styles.primaryBtn, { paddingHorizontal: 14, height: 42 }]}
-                  >
-                    <Text style={styles.primaryBtnText}>{tx('Dar permiso', 'Authorize')}</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              {accessConfig && accessConfig.allowed_device_ids.length > 0 ? (
-                <View style={{ gap: 6, marginTop: spacing.xs }}>
-                  <Text style={styles.fieldLabel}>
-                    {tx('Dispositivos autorizados', 'Authorized devices')} ({accessConfig.allowed_device_ids.length})
-                  </Text>
-                  {accessConfig.allowed_device_ids.map((devId) => (
-                    <View
-                      key={devId}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        backgroundColor: colors.surface,
-                        paddingHorizontal: spacing.md,
-                        paddingVertical: 8,
-                        borderRadius: radius.md,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <Text style={{ fontWeight: '700', color: colors.onSurface, fontSize: 13 }}>
-                        {devId}
+                  {llmProvider !== 'none' ? (
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>
+                        {tx(
+                          `API Key de ${llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'}`,
+                          `${llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'} API Key`
+                        )}
+                        {settings?.llm_key_configured
+                          ? tx(' · Configurada ✓', ' · Configured ✓')
+                          : ''}
                       </Text>
+                      <TextInput
+                        style={styles.input}
+                        value={llmKey}
+                        onChangeText={setLlmKey}
+                        placeholder={tx('Introduce tu API key...', 'Enter your API key...')}
+                        placeholderTextColor={colors.textMuted}
+                        autoCapitalize="none"
+                        secureTextEntry
+                      />
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    onPress={handleSaveServerSettings}
+                    disabled={savingSettings}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      pressed && { opacity: 0.88 },
+                    ]}
+                    accessibilityRole="button"
+                  >
+                    {savingSettings ? (
+                      <ActivityIndicator size="small" color={colors.onPrimary} />
+                    ) : (
+                      <Ionicons name="save-outline" size={16} color={colors.onPrimary} />
+                    )}
+                    <Text style={styles.primaryBtnText}>
+                      {savingSettings
+                        ? tx('Guardando...', 'Saving...')
+                        : tx('Guardar todos los ajustes', 'Save all settings')}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>
+                    {tx('Control de acceso APK (Google Play)', 'APK Access Control (Google Play)')}
+                  </Text>
+                  <Text style={styles.cardSub}>
+                    {tx(
+                      'Bloquea las APKs instaladas fuera de Google Play Store, salvo los dispositivos o clave que autorices.',
+                      'Blocks APKs installed outside Google Play Store unless authorized by device code or passcode.'
+                    )}
+                  </Text>
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.switchLabel}>
+                        {tx('Solo Google Play Store', 'Google Play Store only')}
+                      </Text>
+                      <Text style={styles.switchSub}>
+                        {tx(
+                          'Exige descarga oficial o permiso expreso',
+                          'Requires official Play Store install or admin permission'
+                        )}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={accessConfig?.play_store_only ?? true}
+                      onValueChange={async (val) => {
+                        setSavingAccess(true);
+                        try {
+                          const updated = await api.updateAppAccessConfig({ play_store_only: val });
+                          setAccessConfig(updated);
+                          setNotice(
+                            val
+                              ? tx('Bloqueo fuera de Google Play activado.', 'Google Play-only lock enabled.')
+                              : tx('Bloqueo desactivado temporalmente.', 'Google Play lock disabled.')
+                          );
+                        } catch (err: unknown) {
+                          setError(err instanceof ApiError ? err.message : tx('Error', 'Error'));
+                        } finally {
+                          setSavingAccess(false);
+                        }
+                      }}
+                      disabled={savingAccess}
+                      trackColor={{
+                        false: colors.surfaceContainerHighest,
+                        true: colors.primary,
+                      }}
+                      thumbColor={colors.surface}
+                    />
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      {tx('Clave de permiso para usuarios', 'User unlock passcode')}
+                    </Text>
+                    <View style={styles.inlineInputRow}>
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        value={unlockPasscodeInput}
+                        onChangeText={setUnlockPasscodeInput}
+                        placeholder={tx('Ej. CHEF2026', 'e.g. CHEF2026')}
+                        placeholderTextColor={colors.textMuted}
+                        autoCapitalize="none"
+                      />
                       <Pressable
                         onPress={async () => {
                           setSavingAccess(true);
                           try {
-                            const updated = await api.updateAppAccessConfig({ remove_device_id: devId });
+                            const updated = await api.updateAppAccessConfig({
+                              unlock_passcode: unlockPasscodeInput.trim(),
+                            });
                             setAccessConfig(updated);
-                            setNotice(tx(`Permiso revocado a ${devId}.`, `Permission revoked for ${devId}.`));
+                            setNotice(tx('Clave de permiso actualizada.', 'Unlock passcode updated.'));
                           } catch (err: unknown) {
-                            setError(err instanceof ApiError ? err.message : 'Error');
+                            setError(err instanceof ApiError ? err.message : tx('Error', 'Error'));
                           } finally {
                             setSavingAccess(false);
                           }
                         }}
                         disabled={savingAccess}
+                        style={[styles.primaryBtn, styles.inlineActionBtn]}
+                        accessibilityRole="button"
                       >
-                        <Text style={{ color: colors.error, fontWeight: '700', fontSize: 12 }}>
-                          {tx('Revocar', 'Revoke')}
-                        </Text>
+                        <Text style={styles.primaryBtnText}>{tx('Guardar', 'Save')}</Text>
                       </Pressable>
                     </View>
-                  ))}
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      {tx(
+                        'Autorizar código de dispositivo (CM-XXXX-XXXX)',
+                        'Authorize device code (CM-XXXX-XXXX)'
+                      )}
+                    </Text>
+                    <View style={styles.inlineInputRow}>
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        value={newDeviceIdInput}
+                        onChangeText={setNewDeviceIdInput}
+                        placeholder="CM-XXXX-XXXX"
+                        placeholderTextColor={colors.textMuted}
+                        autoCapitalize="characters"
+                      />
+                      <Pressable
+                        onPress={async () => {
+                          const clean = newDeviceIdInput.trim().toUpperCase();
+                          if (!clean) return;
+                          setSavingAccess(true);
+                          try {
+                            const updated = await api.updateAppAccessConfig({ add_device_id: clean });
+                            setAccessConfig(updated);
+                            setNewDeviceIdInput('');
+                            setNotice(
+                              tx(`Dispositivo ${clean} autorizado.`, `Device ${clean} authorized.`)
+                            );
+                          } catch (err: unknown) {
+                            setError(err instanceof ApiError ? err.message : tx('Error', 'Error'));
+                          } finally {
+                            setSavingAccess(false);
+                          }
+                        }}
+                        disabled={savingAccess || !newDeviceIdInput.trim()}
+                        style={[
+                          styles.primaryBtn,
+                          styles.inlineActionBtn,
+                          (!newDeviceIdInput.trim() || savingAccess) && { opacity: 0.6 },
+                        ]}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.primaryBtnText}>{tx('Autorizar', 'Authorize')}</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  {accessConfig && accessConfig.allowed_device_ids.length > 0 ? (
+                    <View style={{ gap: 8, marginTop: spacing.xs }}>
+                      <Text style={styles.fieldLabel}>
+                        {tx('Dispositivos autorizados', 'Authorized devices')} (
+                        {accessConfig.allowed_device_ids.length})
+                      </Text>
+                      {accessConfig.allowed_device_ids.map((devId) => (
+                        <View key={devId} style={styles.deviceRow}>
+                          <Text style={styles.deviceIdText}>{devId}</Text>
+                          <Pressable
+                            onPress={async () => {
+                              setSavingAccess(true);
+                              try {
+                                const updated = await api.updateAppAccessConfig({
+                                  remove_device_id: devId,
+                                });
+                                setAccessConfig(updated);
+                                setNotice(
+                                  tx(
+                                    `Permiso revocado a ${devId}.`,
+                                    `Permission revoked for ${devId}.`
+                                  )
+                                );
+                              } catch (err: unknown) {
+                                setError(err instanceof ApiError ? err.message : tx('Error', 'Error'));
+                              } finally {
+                                setSavingAccess(false);
+                              }
+                            }}
+                            disabled={savingAccess}
+                            style={styles.revokeBtn}
+                            accessibilityRole="button"
+                          >
+                            <Text style={styles.revokeBtnText}>
+                              {tx('Revocar', 'Revoke')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
               </>
             )}
           </View>
@@ -1291,537 +1732,683 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  topAppBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  topTitleCol: {
-    flex: 1,
-  },
-  topTitle: {
-    ...typography.titleLarge,
-    fontSize: 20,
-    lineHeight: 24,
-    color: colors.onSurface,
-  },
-  topSubtitle: {
-    ...typography.labelMedium,
-    color: colors.onSurfaceVariant,
-    marginTop: 1,
-    letterSpacing: 0.1,
-  },
-  segmentedWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    backgroundColor: colors.background,
-  },
-  // Authentic M3 Segmented Button
-  segmentedContainer: {
-    flexDirection: 'row',
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.outline,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-  },
-  segmentedBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 40,
-    paddingHorizontal: spacing.sm,
-  },
-  segmentedDivider: {
-    borderRightWidth: 1,
-    borderRightColor: colors.outline,
-  },
-  segmentedBtnActive: {
-    backgroundColor: colors.secondaryContainer,
-  },
-  segmentedBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.onSurfaceVariant,
-  },
-  segmentedBtnTextActive: {
-    color: colors.onSecondaryContainer,
-    fontWeight: '700',
-  },
-  providerSegText: {
-    fontSize: 12,
-  },
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: 92,
-    gap: spacing.md,
-  },
-  noticeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryContainer,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.onPrimaryContainer,
-  },
-  explorerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  title: {
-    ...typography.titleMedium,
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.onSurface,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-    marginTop: 2,
-  },
-  refreshBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    height: 38,
-    borderRadius: radius.full,
-  },
-  refreshBtnText: {
-    color: colors.onPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reportCard: {
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    gap: spacing.sm,
-  },
-  reportTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.onSurface,
-  },
-  reportGrid: {
-    gap: 6,
-  },
-  reportRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  reportStore: {
-    width: 82,
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.onSurface,
-  },
-  reportCount: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.onSurfaceVariant,
-  },
-  // Authentic M3 Search Bar (28dp pill, surfaceContainerHigh)
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceContainerHigh,
-    borderRadius: radius.xxl,
-    paddingHorizontal: spacing.lg,
-    height: 50,
-    gap: spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.onSurface,
-  },
-  filterRow: {
-    gap: spacing.sm,
-  },
-  countryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    height: 38,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  countryChipActive: {
-    backgroundColor: colors.primaryContainer,
-    borderColor: colors.primary,
-    borderWidth: 1.5,
-  },
-  countryFlagText: {
-    fontSize: 16,
-  },
-  countryChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.onSurfaceVariant,
-  },
-  countryChipTextActive: {
-    color: colors.onPrimaryContainer,
-    fontWeight: '700',
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    height: 34,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  filterChipActive: {
-    backgroundColor: colors.secondaryContainer,
-    borderColor: colors.secondaryContainer,
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.onSurfaceVariant,
-  },
-  filterChipTextActive: {
-    color: colors.onSecondaryContainer,
-    fontWeight: '700',
-  },
-  aisleChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 11,
-    height: 30,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceContainer,
-  },
-  aisleChipActive: {
-    backgroundColor: colors.primaryContainer,
-  },
-  aisleChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.onSurfaceVariant,
-  },
-  aisleChipTextActive: {
-    color: colors.onPrimaryContainer,
-    fontWeight: '700',
-  },
-  loadingBox: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    gap: spacing.sm,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: colors.onSurfaceVariant,
-  },
-  emptyBox: {
-    alignItems: 'center',
-    paddingVertical: 36,
-    gap: 6,
-  },
-  emptyTitle: {
-    ...typography.titleMedium,
-    color: colors.onSurface,
-  },
-  emptyText: {
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-    textAlign: 'center',
-  },
-  pricesList: {
-    gap: spacing.sm,
-  },
-  priceCard: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    gap: spacing.xs + 2,
-    ...shadows.level1,
-  },
-  priceCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  priceCardMain: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  productName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.onSurface,
-  },
-  productMeta: {
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-  },
-  promoPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primaryContainer,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    marginTop: 2,
-  },
-  promoLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.onPrimaryContainer,
-  },
-  priceRight: {
-    alignItems: 'flex-end',
-  },
-  regularPrice: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.onSurface,
-  },
-  promoPrice: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  originalPrice: {
-    fontSize: 11,
-    color: colors.textMuted,
-    textDecorationLine: 'line-through',
-  },
-  unitLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  moreHint: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: colors.textMuted,
-    paddingVertical: spacing.sm,
-  },
-  settingsWrap: {
-    gap: spacing.md,
-  },
-  // M3 Tonal Weekly Sync Card
-  weeklySyncCard: {
-    backgroundColor: colors.primaryContainer,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    gap: spacing.md,
-    ...shadows.level1,
-  },
-  weeklySyncTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  weeklySyncIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weeklySyncTitle: {
-    ...typography.titleMedium,
-    fontWeight: '700',
-    color: colors.onPrimaryContainer,
-  },
-  weeklySyncSchedule: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginTop: 1,
-  },
-  weeklySyncBody: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.onPrimaryContainer,
-    opacity: 0.88,
-  },
-  weeklyBadgesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  weeklyBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.58)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-  },
-  weeklyBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.onPrimaryContainer,
-  },
-  weeklyFieldLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.onPrimaryContainer,
-  },
-  weeklyInput: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 106, 96, 0.25)',
-    paddingHorizontal: spacing.md,
-    height: 46,
-    fontSize: 13,
-    color: colors.onSurface,
-  },
-  card: {
-    backgroundColor: colors.surfaceContainerLowest,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    gap: spacing.md,
-    ...shadows.level1,
-  },
-  cardTitle: {
-    ...typography.titleMedium,
-    color: colors.onSurface,
-  },
-  cardSub: {
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-    marginTop: -6,
-    lineHeight: 18,
-  },
-  input: {
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    paddingHorizontal: spacing.md,
-    height: 46,
-    fontSize: 13,
-    color: colors.onSurface,
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    backgroundColor: colors.primary,
-    height: 44,
-    borderRadius: radius.full,
-  },
-  primaryBtnText: {
-    color: colors.onPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  tonalBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    backgroundColor: colors.secondaryContainer,
-    height: 44,
-    borderRadius: radius.full,
-  },
-  tonalBtnText: {
-    color: colors.onSecondaryContainer,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  healthPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: colors.surfaceContainerLow,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-  },
-  healthText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.primaryDark,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.onSurface,
-  },
-  switchSub: {
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-    marginTop: 2,
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.onSurfaceVariant,
-  },
-  newPlanCardBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.secondaryContainer,
-    borderRadius: radius.full,
-    height: 52,
-  },
-  newPlanCardBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.onSecondaryContainer,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    topAppBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      backgroundColor: colors.background,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    topTitleCol: {
+      flex: 1,
+    },
+    topTitle: {
+      ...typography.titleLarge,
+      fontSize: 20,
+      lineHeight: 24,
+      color: colors.onSurface,
+    },
+    topSubtitle: {
+      ...typography.labelMedium,
+      color: colors.onSurfaceVariant,
+      marginTop: 2,
+      letterSpacing: 0.1,
+    },
+    segmentedWrap: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+      backgroundColor: colors.background,
+    },
+    segmentedContainer: {
+      flexDirection: 'row',
+      borderRadius: radius.full,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      overflow: 'hidden',
+      backgroundColor: colors.surface,
+    },
+    segmentedBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      minHeight: 44,
+      paddingHorizontal: spacing.sm,
+    },
+    segmentedDivider: {
+      borderRightWidth: 1,
+      borderRightColor: colors.outlineVariant,
+    },
+    segmentedBtnActive: {
+      backgroundColor: colors.secondaryContainer,
+    },
+    segmentedBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.onSurfaceVariant,
+    },
+    segmentedBtnTextActive: {
+      color: colors.onSecondaryContainer,
+      fontWeight: '700',
+    },
+    providerSegText: {
+      fontSize: 12,
+    },
+    scroll: {
+      flex: 1,
+    },
+    content: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.xxxl,
+      gap: spacing.md,
+    },
+    noticeBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.primaryContainer,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.containerBorder,
+      padding: spacing.md,
+    },
+    noticeText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.onPrimaryContainer,
+    },
+    explorerHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    title: {
+      ...typography.titleMedium,
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.onSurface,
+    },
+    subtitle: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.onSurfaceVariant,
+      marginTop: 2,
+    },
+    currencyBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.containerBorder,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: radius.full,
+    },
+    currencyBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.onPrimaryContainer,
+    },
+    reportCard: {
+      backgroundColor: colors.surfaceContainerLow,
+      borderRadius: radius.lg,
+      padding: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      gap: spacing.sm,
+    },
+    reportTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onSurface,
+    },
+    reportGrid: {
+      gap: 8,
+    },
+    reportItem: {
+      gap: 2,
+    },
+    reportRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    reportStore: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.onSurface,
+    },
+    reportCount: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.onSurfaceVariant,
+      minWidth: 56,
+      textAlign: 'right',
+    },
+    reportMsg: {
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surfaceContainerHigh,
+      borderRadius: radius.xxl,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      paddingLeft: spacing.lg,
+      paddingRight: spacing.xs,
+      minHeight: 50,
+      gap: spacing.sm,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.onSurface,
+      paddingVertical: 10,
+    },
+    searchClearBtn: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    filterRow: {
+      gap: spacing.sm,
+      paddingVertical: 2,
+      paddingRight: spacing.md,
+    },
+    countryChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingLeft: 8,
+      paddingRight: 14,
+      minHeight: 44,
+      borderRadius: radius.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+    },
+    countryChipActive: {
+      backgroundColor: colors.primaryContainer,
+      borderColor: colors.primary,
+      borderWidth: 1.5,
+    },
+    countryCodePill: {
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: radius.full,
+      backgroundColor: colors.surfaceContainerHigh,
+    },
+    countryCodePillActive: {
+      backgroundColor: colors.primary,
+    },
+    countryCodeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.4,
+      color: colors.onSurfaceVariant,
+    },
+    countryCodeTextActive: {
+      color: colors.onPrimary,
+    },
+    countryChipText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.onSurfaceVariant,
+    },
+    countryChipTextActive: {
+      color: colors.onPrimaryContainer,
+      fontWeight: '700',
+    },
+    filterChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      minHeight: 44,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+    },
+    filterChipActive: {
+      backgroundColor: colors.secondaryContainer,
+      borderColor: colors.secondary,
+    },
+    filterChipText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.onSurfaceVariant,
+    },
+    filterChipTextActive: {
+      color: colors.onSecondaryContainer,
+      fontWeight: '700',
+    },
+    aisleChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 13,
+      minHeight: 44,
+      borderRadius: radius.md,
+      backgroundColor: colors.surfaceContainer,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    aisleChipActive: {
+      backgroundColor: colors.primaryContainer,
+      borderColor: colors.primary,
+    },
+    aisleChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.onSurfaceVariant,
+    },
+    aisleChipTextActive: {
+      color: colors.onPrimaryContainer,
+      fontWeight: '700',
+    },
+    sourceBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: radius.sm,
+      gap: 5,
+      alignSelf: 'flex-start',
+    },
+    sourceBadgeDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    sourceBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    loadingBox: {
+      alignItems: 'center',
+      paddingVertical: 40,
+      gap: spacing.sm,
+    },
+    loadingText: {
+      fontSize: 13,
+      color: colors.onSurfaceVariant,
+    },
+    emptyBox: {
+      alignItems: 'center',
+      paddingVertical: 36,
+      paddingHorizontal: spacing.lg,
+      gap: 6,
+    },
+    emptyTitle: {
+      ...typography.titleMedium,
+      color: colors.onSurface,
+    },
+    emptyText: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.onSurfaceVariant,
+      textAlign: 'center',
+    },
+    pricesList: {
+      gap: spacing.sm,
+    },
+    priceCard: {
+      backgroundColor: colors.surfaceContainerLowest,
+      borderRadius: radius.lg,
+      padding: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      gap: spacing.sm,
+      ...shadows.level1,
+    },
+    priceCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    priceCardMain: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    productName: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: '700',
+      color: colors.onSurface,
+    },
+    productMeta: {
+      fontSize: 12,
+      color: colors.onSurfaceVariant,
+    },
+    promoPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.containerBorder,
+      alignSelf: 'flex-start',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: radius.sm,
+      marginTop: 2,
+    },
+    promoLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.onPrimaryContainer,
+    },
+    priceRight: {
+      alignItems: 'flex-end',
+      gap: 1,
+    },
+    regularPrice: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.onSurface,
+    },
+    promoPrice: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.primary,
+    },
+    originalPrice: {
+      fontSize: 11,
+      color: colors.textMuted,
+      textDecorationLine: 'line-through',
+    },
+    unitLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textMuted,
+    },
+    moreHint: {
+      textAlign: 'center',
+      fontSize: 12,
+      color: colors.textMuted,
+      paddingVertical: spacing.sm,
+    },
+    settingsWrap: {
+      gap: spacing.md,
+    },
+    weeklySyncCard: {
+      backgroundColor: colors.primaryContainer,
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      borderColor: colors.containerBorder,
+      padding: spacing.lg,
+      gap: spacing.md,
+      ...shadows.level1,
+    },
+    weeklySyncTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    weeklySyncIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.lg,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    weeklySyncTitle: {
+      ...typography.titleMedium,
+      fontWeight: '700',
+      color: colors.onPrimaryContainer,
+    },
+    weeklySyncSchedule: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryDark,
+      marginTop: 1,
+    },
+    weeklySyncBody: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: colors.onPrimaryContainer,
+      opacity: 0.92,
+    },
+    weeklyBadgesRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    infoChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.containerOverlay,
+      borderWidth: 1,
+      borderColor: colors.containerBorder,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: radius.sm,
+    },
+    infoChipText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.onPrimaryContainer,
+    },
+    infoHealthPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.containerOverlay,
+      borderWidth: 1,
+      borderColor: colors.containerBorder,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderRadius: radius.md,
+    },
+    infoHealthText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.onPrimaryContainer,
+    },
+    card: {
+      backgroundColor: colors.surfaceContainerLowest,
+      borderRadius: radius.xl,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      gap: spacing.md,
+      ...shadows.level1,
+    },
+    cardTitle: {
+      ...typography.titleMedium,
+      color: colors.onSurface,
+    },
+    cardSub: {
+      fontSize: 12,
+      color: colors.onSurfaceVariant,
+      marginTop: -6,
+      lineHeight: 18,
+    },
+    cardSubInline: {
+      fontSize: 12,
+      color: colors.onSurfaceVariant,
+      lineHeight: 18,
+    },
+    adminHeaderToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: 44,
+    },
+    lockAdminBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.secondaryContainer,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      paddingHorizontal: 12,
+      minHeight: 44,
+      borderRadius: radius.full,
+    },
+    lockAdminBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.onSecondaryContainer,
+    },
+    input: {
+      backgroundColor: colors.surfaceContainerLow,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      paddingHorizontal: spacing.md,
+      height: 46,
+      fontSize: 13,
+      color: colors.onSurface,
+    },
+    inlineInputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    inlineActionBtn: {
+      paddingHorizontal: 16,
+      height: 46,
+    },
+    primaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      backgroundColor: colors.primary,
+      minHeight: 46,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.full,
+    },
+    primaryBtnText: {
+      color: colors.onPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    tonalBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      backgroundColor: colors.secondaryContainer,
+      minHeight: 46,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.full,
+    },
+    tonalBtnText: {
+      color: colors.onSecondaryContainer,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    healthPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.surfaceContainerLow,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderRadius: radius.md,
+    },
+    healthText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.primary,
+    },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: 44,
+    },
+    switchLabel: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onSurface,
+    },
+    switchSub: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.onSurfaceVariant,
+      marginTop: 2,
+    },
+    fieldGroup: {
+      gap: 6,
+    },
+    fieldLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.onSurfaceVariant,
+    },
+    deviceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.xs,
+      minHeight: 46,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    deviceIdText: {
+      fontWeight: '700',
+      color: colors.onSurface,
+      fontSize: 13,
+    },
+    revokeBtn: {
+      minHeight: 44,
+      paddingHorizontal: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    revokeBtnText: {
+      color: colors.error,
+      fontWeight: '700',
+      fontSize: 12,
+    },
+    newPlanCardBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.secondaryContainer,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      borderRadius: radius.full,
+      minHeight: 52,
+      paddingHorizontal: spacing.lg,
+    },
+    newPlanCardBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onSecondaryContainer,
+    },
+  });

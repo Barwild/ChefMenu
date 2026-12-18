@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -344,9 +345,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   const getIngredientLabel = (id: string): string => {
     const found = catalog.find((c) => c.ingredient_id === id);
-    if (found) return found.name_es;
+    if (found) return isEn ? (found.name_en ?? found.name_es ?? id) : (found.name_es ?? id);
     const chip = COMMON_DISLIKES.find((c) => c.id === id);
-    if (chip) return chip.label;
+    if (chip) return isEn ? (chip.labelEn ?? chip.label) : chip.label;
     return id.replace(/_/g, ' ');
   };
 
@@ -432,7 +433,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           setShowUrlEditor(true);
         }
       } else {
-        setError('Ocurrió un error al generar tu plan. Inténtalo de nuevo.');
+        setError(
+          tx(
+            'Ocurrió un error al generar tu plan. Inténtalo de nuevo.',
+            'An error occurred while generating your plan. Please try again.'
+          )
+        );
       }
     } finally {
       setLoading(false);
@@ -457,7 +463,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
   const stepTitles = [
     tx('País, hogar y objetivo', 'Country, household & goal'),
-    tx('Tipo de alimentación', 'Diet & calories'),
+    tx('Dieta y utensilios', 'Diet & appliances'),
     tx('Gustos, alergias y despensa', 'Dislikes, allergies & pantry'),
     tx(
       `Presupuesto y súper en ${tCountry(activeCountry.name)}`,
@@ -473,7 +479,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           <AppLogo size={42} elevated />
           <View style={styles.brandTextWrap}>
             <Text style={styles.brandTitle} numberOfLines={1}>
-              {appName} · {activeCountry.flag} {tCountry(activeCountry.name)}
+              {appName} · [{activeCountry.country_code}] {tCountry(activeCountry.name)}
             </Text>
             <Text style={styles.brandSub} numberOfLines={1}>
               {tx(`Paso ${step} de ${TOTAL_STEPS}`, `Step ${step} of ${TOTAL_STEPS}`)} · {stepTitles[step - 1]}
@@ -574,7 +580,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       accessibilityRole="radio"
                       accessibilityState={{ selected: active }}
                     >
-                      <Text style={styles.countryFlag}>{item.flag}</Text>
+                      <View style={[styles.countryCodePill, active && styles.countryCodePillActive]}>
+                        <Text style={[styles.countryCodeText, active && styles.countryCodeTextActive]}>
+                          {item.country_code}
+                        </Text>
+                      </View>
                       <View style={styles.countryTextCol}>
                         <Text
                           style={[
@@ -669,7 +679,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                           active && styles.filterChipTextActive,
                         ]}
                       >
-                        {n} {tx('pers.', 'ppl')}
+                        {n} {tx('pers.', n === 1 ? 'person' : 'people')}
                       </Text>
                     </Pressable>
                   );
@@ -1273,7 +1283,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                         </Text>
                         {item.badge ? (
                           <View style={styles.dietBadge}>
-                            <Text style={styles.dietBadgeText}>{item.badge}</Text>
+                            <Text style={styles.dietBadgeText}>
+                              {isEn ? (item.badgeEn ?? item.badge) : item.badge}
+                            </Text>
                           </View>
                         ) : null}
                       </View>
@@ -1314,7 +1326,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 )}
               </Text>
               <View style={styles.chipsWrap}>
-                {DIET_EXTRA_OPTIONS.map((opt) => {
+                {DIET_EXTRA_OPTIONS.filter(
+                  (opt) => opt.id !== 'sin_gluten' && opt.id !== 'sin_lactosa'
+                ).map((opt) => {
                   const selected = dietOptions.includes(opt.id);
                   return (
                     <Pressable
@@ -1813,7 +1827,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                               active && styles.filterChipTextActive,
                             ]}
                           >
-                            {d} días
+                            {d} {tx('días', 'days')}
                           </Text>
                         </Pressable>
                       );
@@ -1836,7 +1850,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                   placeholderTextColor={colors.textLight}
                 />
                 <Text style={styles.budgetPeriodSuffix} numberOfLines={1}>
-                  / {budgetPeriod === 'days' ? `${customDays} días` : budgetPeriod === 'weekly' ? 'semana' : 'mes'}
+                  / {budgetPeriod === 'days'
+                    ? tx(`${customDays} días`, `${customDays} days`)
+                    : budgetPeriod === 'weekly'
+                    ? tx('semana', 'week')
+                    : tx('mes', 'month')}
                 </Text>
               </View>
 
@@ -1881,8 +1899,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <View style={styles.card}>
               <Text style={styles.cardTitle}>
                 {tx(
-                  `Supermercado preferido en ${activeCountry.flag} ${tCountry(activeCountry.name)}`,
-                  `Preferred supermarket in ${activeCountry.flag} ${tCountry(activeCountry.name)}`
+                  `Supermercado preferido en ${tCountry(activeCountry.name)}`,
+                  `Preferred supermarket in ${tCountry(activeCountry.name)}`
                 )}
               </Text>
               <Text style={styles.cardSubtitle}>
@@ -1925,15 +1943,6 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               </View>
             </View>
 
-            <Pressable
-              onPress={() => setShowUrlEditor((v) => !v)}
-              style={styles.serverLinkBtn}
-            >
-              <Ionicons name="server-outline" size={14} color={colors.textMuted} />
-              <Text style={styles.serverLinkText}>
-                Servidor API: {getApiBaseUrl()}
-              </Text>
-            </Pressable>
           </View>
         ) : null}
       </ScrollView>
@@ -2047,7 +2056,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.lg,
-    paddingBottom: spacing.xxxl,
+    paddingBottom: 120,
   },
   stepWrap: {
     gap: spacing.lg,
@@ -2103,8 +2112,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 8,
   },
   countryCard: {
-    width: '48%',
-    flexGrow: 1,
+    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
@@ -2112,6 +2120,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.lg,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    minHeight: 54,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
   },
@@ -2120,8 +2129,26 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.primary,
     borderWidth: 1.5,
   },
-  countryFlag: {
-    fontSize: 22,
+  countryCodePill: {
+    minWidth: 32,
+    height: 26,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceContainerHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  countryCodePillActive: {
+    backgroundColor: colors.primary,
+  },
+  countryCodeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.onSurface,
+    letterSpacing: 0.4,
+  },
+  countryCodeTextActive: {
+    color: colors.onPrimary,
   },
   countryTextCol: {
     flex: 1,
@@ -2489,6 +2516,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 26,
     fontWeight: '700',
     color: colors.onSurface,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
   budgetPeriodSuffix: {
     fontSize: 14,

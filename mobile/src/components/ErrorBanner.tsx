@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../i18n';
 import { radius, spacing, ThemeColors } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -15,10 +16,11 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
   onRetry,
   onDismiss,
 }) => {
+  const { tx } = useLanguage();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={styles.container}>
+    <View style={styles.container} accessibilityRole="alert">
       <Ionicons
         name="alert-circle"
         size={20}
@@ -30,13 +32,23 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
         {(onRetry || onDismiss) ? (
           <View style={styles.actions}>
             {onRetry ? (
-              <Pressable onPress={onRetry} style={styles.retryBtn}>
-                <Text style={styles.retryText}>Reintentar</Text>
+              <Pressable
+                onPress={onRetry}
+                style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.85 }]}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.retryText}>{tx('Reintentar', 'Retry')}</Text>
               </Pressable>
             ) : null}
             {onDismiss ? (
-              <Pressable onPress={onDismiss} style={styles.dismissBtn}>
-                <Text style={styles.dismissText}>Cerrar</Text>
+              <Pressable
+                onPress={onDismiss}
+                style={({ pressed }) => [styles.dismissBtn, pressed && { opacity: 0.8 }]}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.dismissText}>{tx('Cerrar', 'Dismiss')}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -51,6 +63,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: colors.errorContainer,
     borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.error,
     padding: spacing.md,
     marginBottom: spacing.sm,
     alignItems: 'flex-start',
@@ -67,7 +81,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.onErrorContainer,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   actions: {
     flexDirection: 'row',
@@ -77,17 +91,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   retryBtn: {
     backgroundColor: colors.error,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
+    minHeight: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.full,
   },
   retryText: {
     color: colors.onError,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   dismissBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    minHeight: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.full,
   },
   dismissText: {

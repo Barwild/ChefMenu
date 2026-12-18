@@ -81,7 +81,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   onPlanUpdated,
   onNewWeek,
 }) => {
-  const { isEn, tx, tAisleName, tMeasure, tLeftoverNote } = useLanguage();
+  const { isEn, tx, tAisleName, tMeasure, tLeftoverNote, tUnitPrice } = useLanguage();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { height: windowHeight } = useWindowDimensions();
@@ -93,8 +93,34 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
   const [subOptions, setSubOptions] = useState<SubstituteOption[]>([]);
   const [subLoading, setSubLoading] = useState(false);
   const [subApplying, setSubApplying] = useState(false);
+  const [expandedMealsMap, setExpandedMealsMap] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const mealTitleEnMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const day of plan.days) {
+      for (const meal of day.meals) {
+        if (meal.title && meal.title_en) {
+          map.set(meal.title.trim().toLowerCase(), meal.title_en);
+        }
+      }
+    }
+    return map;
+  }, [plan.days]);
+
+  const translateMealEntry = (entry: string): string => {
+    if (!isEn) return entry;
+    const direct = mealTitleEnMap.get(entry.trim().toLowerCase());
+    if (direct) return direct;
+    const colonIdx = entry.indexOf(':');
+    if (colonIdx > 0) {
+      const rest = entry.slice(colonIdx + 1).trim();
+      const mapped = mealTitleEnMap.get(rest.toLowerCase());
+      if (mapped) return mapped;
+    }
+    return entry;
+  };
 
   const activeCountry = useMemo(
     () => getCountryByCode(plan.country ?? plan.request.country),
@@ -793,7 +819,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                                   : formatEur(item.line_total_eur, currencySymbol)}
                               </Text>
                               <Text style={styles.unitPrice}>
-                                {item.unit_price_label}
+                                {tUnitPrice(item.unit_price_label)}
                               </Text>
                             </View>
                           </Pressable>
@@ -839,11 +865,36 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                           ) : null}
 
                           {/* Used in meals */}
-                          {item.used_in_meals.length > 0 ? (
-                            <Text style={styles.mealsUsed} numberOfLines={2}>
-                              {tx('Usado en:', 'Used in:')} {item.used_in_meals.join(' · ')}
-                            </Text>
-                          ) : null}
+                          {item.used_in_meals.length > 0 ? (() => {
+                            const isExpanded = Boolean(expandedMealsMap[item.ingredient_id]);
+                            const translatedMeals = item.used_in_meals.map(translateMealEntry);
+                            const visibleMeals = isExpanded ? translatedMeals : translatedMeals.slice(0, 2);
+                            const remainingCount = translatedMeals.length - visibleMeals.length;
+                            return (
+                              <View style={styles.mealsUsedWrap}>
+                                <Text style={styles.mealsUsed} numberOfLines={isExpanded ? undefined : 2}>
+                                  {tx('Usado en:', 'Used in:')} {visibleMeals.join(' · ')}
+                                </Text>
+                                {translatedMeals.length > 2 ? (
+                                  <Pressable
+                                    onPress={() =>
+                                      setExpandedMealsMap((prev) => ({
+                                        ...prev,
+                                        [item.ingredient_id]: !prev[item.ingredient_id],
+                                      }))
+                                    }
+                                    style={styles.mealsTogglePill}
+                                  >
+                                    <Text style={styles.mealsToggleText}>
+                                      {isExpanded
+                                        ? tx('Ver menos', 'Show less')
+                                        : tx(`+${remainingCount} más`, `+${remainingCount} more`)}
+                                    </Text>
+                                  </Pressable>
+                                ) : null}
+                              </View>
+                            );
+                          })() : null}
 
                           {/* Bottom row: Freshness, Substitute & "Ya lo tengo" Chip */}
                           <View style={styles.itemFooterRow}>
@@ -856,7 +907,10 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                                   styles.subChip,
                                   pressed && { opacity: 0.8 },
                                 ]}
-                                accessibilityLabel={tx(`Sustituir ${item.name}`, `Substitute ${item.name}`)}
+                                accessibilityLabel={tx(
+                                  `Sustituir ${item.name}`,
+                                  `Substitute ${item.name_en || item.name}`
+                                )}
                               >
                                 <Ionicons
                                   name="swap-horizontal-outline"
@@ -1116,7 +1170,10 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
             <View style={styles.exportHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.exportTitle}>
-                  {tx('Sustituir', 'Substitute')} {subTargetItem?.name ?? ''}
+                  {tx('Sustituir', 'Substitute')}{' '}
+                  {isEn
+                    ? (subTargetItem?.name_en || subTargetItem?.name || '')
+                    : (subTargetItem?.name ?? '')}
                 </Text>
                 <Text style={styles.exportSub}>
                   {tx(
@@ -1128,7 +1185,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
               <Pressable
                 onPress={() => !subApplying && setSubTargetItem(null)}
                 style={styles.closeBtn}
-                accessibilityLabel="Cerrar sustitución"
+                accessibilityLabel={tx('Cerrar sustitución', 'Close substitute')}
               >
                 <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
               </Pressable>
@@ -1136,7 +1193,8 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 
             {subTargetItem && subTargetItem.used_in_meals.length > 0 ? (
               <Text style={styles.subMealHint} numberOfLines={2}>
-                Afecta a: {subTargetItem.used_in_meals.join(' · ')}
+                {tx('Afecta a:', 'Affects:')}{' '}
+                {subTargetItem.used_in_meals.map(translateMealEntry).join(' · ')}
               </Text>
             ) : null}
 
@@ -1150,7 +1208,10 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                 <View style={styles.subEmptyWrap}>
                   <ActivityIndicator size="small" color={colors.primary} />
                   <Text style={styles.exportOptionSub}>
-                    Buscando alternativas compatibles con tu dieta...
+                    {tx(
+                      'Buscando alternativas compatibles con tu dieta...',
+                      'Finding diet-compatible alternatives...'
+                    )}
                   </Text>
                 </View>
               ) : subOptions.length === 0 ? (
@@ -1161,7 +1222,10 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                     color={colors.onSurfaceVariant}
                   />
                   <Text style={styles.exportOptionSub}>
-                    No hay sustitutos compatibles con tus filtros actuales.
+                    {tx(
+                      'No hay sustitutos compatibles con tus filtros actuales.',
+                      'No compatible substitutes for your current filters.'
+                    )}
                   </Text>
                 </View>
               ) : (
@@ -1189,9 +1253,15 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
                       />
                     </View>
                     <View style={styles.exportTextCol}>
-                      <Text style={styles.exportOptionTitle}>{opt.name}</Text>
+                      <Text style={styles.exportOptionTitle}>
+                        {isEn ? ((opt as { name_en?: string }).name_en || opt.name) : opt.name}
+                      </Text>
                       <Text style={styles.exportOptionSub}>
-                        {opt.aisle_name} · Se actualizará receta y nombre del plato
+                        {tAisleName(opt.aisle_name)} ·{' '}
+                        {tx(
+                          'Se actualizará receta y nombre del plato',
+                          'Recipe and dish name will update'
+                        )}
                       </Text>
                     </View>
                     {subApplying ? (
@@ -1260,7 +1330,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    paddingBottom: spacing.xxxl,
+    paddingBottom: 108,
     gap: spacing.md,
   },
   headerCard: {
@@ -1661,10 +1731,28 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '700',
     color: colors.onPrimaryContainer,
   },
+  mealsUsedWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
   mealsUsed: {
     fontSize: 11,
     color: colors.textMuted,
     lineHeight: 15,
+    flexShrink: 1,
+  },
+  mealsTogglePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceContainerHigh,
+  },
+  mealsToggleText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primary,
   },
   itemFooterRow: {
     flexDirection: 'row',

@@ -82,6 +82,15 @@ export function normalizeBaseUrl(raw: string): string {
 
 let cachedBaseUrl: string = DEFAULT_API_BASE_URL;
 let cachedAdminKey: string = '';
+let currentLang: 'es' | 'en' = 'es';
+
+export function setApiLanguage(lang: 'es' | 'en'): void {
+  currentLang = lang === 'en' ? 'en' : 'es';
+}
+
+export function getApiLanguage(): 'es' | 'en' {
+  return currentLang;
+}
 
 export async function loadAdminKey(): Promise<string> {
   try {
@@ -160,7 +169,11 @@ export async function saveApiBaseUrl(url: string): Promise<string> {
       normalized.startsWith('http://localhost') ||
       normalized.startsWith('http://127.0.0.1');
     if (!normalized.startsWith('https://') && !isLocal) {
-      throw new Error('En producción la URL del servidor debe usar HTTPS.');
+      throw new Error(
+        currentLang === 'en'
+          ? 'In production, the server URL must use HTTPS.'
+          : 'En producción la URL del servidor debe usar HTTPS.'
+      );
     }
   }
   cachedBaseUrl = normalized;
@@ -191,6 +204,7 @@ async function fetchJson<T>(
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        'Accept-Language': currentLang,
         ...(options.headers || {}),
       },
       signal: controller.signal,
@@ -207,10 +221,14 @@ async function fetchJson<T>(
     }
 
     if (!response.ok) {
+      const fallbackMsg =
+        currentLang === 'en'
+          ? `Server error (${response.status})`
+          : `Error del servidor (${response.status})`;
       const detail =
         typeof data === 'object' && data !== null && 'detail' in data
           ? String((data as { detail: unknown }).detail)
-          : `Error del servidor (${response.status})`;
+          : fallbackMsg;
       throw new ApiError(detail, response.status, false);
     }
 
@@ -221,13 +239,17 @@ async function fetchJson<T>(
     }
     if (err instanceof Error && err.name === 'AbortError') {
       throw new ApiError(
-        `Tiempo de espera agotado al conectar con ${cachedBaseUrl}. Comprueba que el backend está activo.`,
+        currentLang === 'en'
+          ? `Connection timed out while reaching ${cachedBaseUrl}. Check that the backend is online.`
+          : `Tiempo de espera agotado al conectar con ${cachedBaseUrl}. Comprueba que el backend está activo.`,
         undefined,
         true
       );
     }
     throw new ApiError(
-      `No se pudo conectar con el servidor (${cachedBaseUrl}). Verifica la URL en Ajustes o inicia el backend.`,
+      currentLang === 'en'
+        ? `Could not connect to the server (${cachedBaseUrl}). Check the URL in Settings or start the backend.`
+        : `No se pudo conectar con el servidor (${cachedBaseUrl}). Verifica la URL en Ajustes o inicia el backend.`,
       undefined,
       true
     );

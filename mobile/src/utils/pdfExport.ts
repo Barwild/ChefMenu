@@ -2,10 +2,59 @@ import { Alert, Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { PlannedDay, PlanResponse, ShoppingItem } from '../types/api';
+import { MealSlot, PlannedDay, PlanResponse, ShoppingItem } from '../types/api';
 import { formatEur } from '../services/api';
 
 export type PdfExportResult = 'saved' | 'shared' | 'cancelled';
+
+const DAY_NAMES_EN: Record<string, string> = {
+  Lunes: 'Monday',
+  Martes: 'Tuesday',
+  Miércoles: 'Wednesday',
+  Miercoles: 'Wednesday',
+  Jueves: 'Thursday',
+  Viernes: 'Friday',
+  Sábado: 'Saturday',
+  Sabado: 'Saturday',
+  Domingo: 'Sunday',
+};
+
+const SLOT_LABELS_EN: Record<MealSlot, string> = {
+  desayuno: 'Breakfast',
+  comida: 'Lunch',
+  cena: 'Dinner',
+  snack: 'Snack',
+};
+
+const COUNTRY_ES_TO_EN: Record<string, string> = {
+  Irlanda: 'Ireland',
+  España: 'Spain',
+  'Reino Unido': 'United Kingdom',
+  Portugal: 'Portugal',
+  Francia: 'France',
+  Alemania: 'Germany',
+  Italia: 'Italy',
+};
+
+const AISLE_NAMES_EN: Record<string, string> = {
+  frutas_verduras: 'Fruit & Vegetables',
+  carnes_pescados: 'Meat & Fish',
+  proteina_vegetal: 'Plant Protein',
+  lacteos_huevos: 'Dairy & Eggs',
+  granos_pasta: 'Rice, Pasta & Pulses',
+  panaderia: 'Bakery & Cereals',
+  despensa: 'Pantry, Oils & Sauces',
+  frutos_semillas: 'Nuts & Seeds',
+  congelados: 'Frozen',
+};
+
+function localizeMeasure(measure: string, isEn: boolean): string {
+  if (!isEn || !measure) return measure;
+  return measure
+    .replace(/\buds\b/g, 'pcs')
+    .replace(/\bud\b/g, 'pc')
+    .replace(/\(aprox\./g, '(approx.');
+}
 
 function escapeHtml(raw: string): string {
   return String(raw ?? '')
@@ -22,7 +71,11 @@ function sanitizeFilename(raw: string): string {
   return cleaned.toLowerCase().endsWith('.pdf') ? cleaned : `${cleaned}.pdf`;
 }
 
-async function saveOrShareNativePdf(html: string, filename: string): Promise<PdfExportResult> {
+async function saveOrShareNativePdf(
+  html: string,
+  filename: string,
+  isEn = false
+): Promise<PdfExportResult> {
   const safeName = sanitizeFilename(filename);
   const { uri } = await Print.printToFileAsync({ html });
 
@@ -49,12 +102,22 @@ async function saveOrShareNativePdf(html: string, filename: string): Promise<Pdf
         }
       };
       Alert.alert(
-        'PDF listo',
-        `Archivo: ${safeName}`,
+        isEn ? 'PDF ready' : 'PDF listo',
+        isEn ? `File: ${safeName}` : `Archivo: ${safeName}`,
         [
-          { text: 'Cancelar', style: 'cancel', onPress: () => done('cancel') },
-          { text: 'Guardar en carpeta', onPress: () => done('save') },
-          { text: 'Compartir (WhatsApp…)', onPress: () => done('share') },
+          {
+            text: isEn ? 'Cancel' : 'Cancelar',
+            style: 'cancel',
+            onPress: () => done('cancel'),
+          },
+          {
+            text: isEn ? 'Save to folder' : 'Guardar en carpeta',
+            onPress: () => done('save'),
+          },
+          {
+            text: isEn ? 'Share (WhatsApp…)' : 'Compartir (WhatsApp…)',
+            onPress: () => done('share'),
+          },
         ],
         { cancelable: true, onDismiss: () => done('cancel') }
       );
@@ -112,6 +175,7 @@ export interface ExportDietPdfParams {
   dietTypesList: string[];
   dietOptionsList: string[];
   filename: string;
+  lang?: 'es' | 'en';
 }
 
 export async function exportDietPdf(params: ExportDietPdfParams): Promise<PdfExportResult> {
@@ -124,40 +188,59 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<PdfExp
     dietTypesList,
     dietOptionsList,
     filename,
+    lang = 'es',
   } = params;
+  const isEn = lang === 'en';
+  const displayCountry = isEn ? COUNTRY_ES_TO_EN[countryName] ?? countryName : countryName;
+  const peopleLabel =
+    plan.request.people === 1
+      ? isEn
+        ? 'person'
+        : 'persona'
+      : isEn
+      ? 'people'
+      : 'personas';
 
   const daysHtml = days
-    .map(
-      (day) => `
+    .map((day) => {
+      const dayName = isEn ? DAY_NAMES_EN[day.day_name] ?? day.day_name : day.day_name;
+      return `
       <div class="day-block">
         <div class="day-header">
-          <span>${escapeHtml(day.day_name)} · Día ${day.day_number}</span>
-          <span>${day.kcal_per_person} kcal/pers. · ${escapeHtml(formatEur(day.total_cost_eur, currencySymbol))}</span>
+          <span>${escapeHtml(dayName)} · ${isEn ? 'Day' : 'Día'} ${day.day_number}</span>
+          <span>${day.kcal_per_person} ${isEn ? 'kcal/person' : 'kcal/pers.'} · ${escapeHtml(formatEur(day.total_cost_eur, currencySymbol))}</span>
         </div>
         ${day.meals
-          .map(
-            (meal) => `
+          .map((meal) => {
+            const slotLabel = isEn
+              ? SLOT_LABELS_EN[meal.slot] ?? meal.slot_label
+              : meal.slot_label;
+            const mealTitle = isEn && meal.title_en ? meal.title_en : meal.title;
+            const mealSteps =
+              isEn && meal.steps_en && meal.steps_en.length > 0 ? meal.steps_en : meal.steps;
+            const fatCode = isEn ? 'F' : 'G';
+            return `
           <div class="meal-card">
-            <div class="meal-title">${escapeHtml(meal.slot_label)}: ${escapeHtml(meal.title)}</div>
-            <div class="meal-meta">${meal.prep_minutes} min · ${meal.kcal_per_serving} kcal · P ${meal.protein_g}g / C ${meal.carbs_g}g / G ${meal.fat_g}g · ${escapeHtml(formatEur(meal.estimated_cost_eur, currencySymbol))}</div>
-            <div class="meal-ing"><strong>Ingredientes:</strong> ${meal.ingredients.map((i) => `${escapeHtml(i.name)} (${escapeHtml(i.display_measure)})`).join(', ')}</div>
-            <div class="meal-steps"><strong>Preparación:</strong> ${meal.steps.map((s) => escapeHtml(s)).join(' ')}</div>
+            <div class="meal-title">${escapeHtml(slotLabel)}: ${escapeHtml(mealTitle)}</div>
+            <div class="meal-meta">${meal.prep_minutes} min · ${meal.kcal_per_serving} kcal · P ${meal.protein_g}g / C ${meal.carbs_g}g / ${fatCode} ${meal.fat_g}g · ${escapeHtml(formatEur(meal.estimated_cost_eur, currencySymbol))}</div>
+            <div class="meal-ing"><strong>${isEn ? 'Ingredients' : 'Ingredientes'}:</strong> ${meal.ingredients.map((i) => `${escapeHtml(isEn && i.name_en ? i.name_en : i.name)} (${escapeHtml(localizeMeasure(i.display_measure, isEn))})`).join(', ')}</div>
+            <div class="meal-steps"><strong>${isEn ? 'Instructions' : 'Preparación'}:</strong> ${mealSteps.map((s) => escapeHtml(s)).join(' ')}</div>
           </div>
-        `
-          )
+        `;
+          })
           .join('')}
       </div>
-    `
-    )
+    `;
+    })
     .join('');
 
   const optsHtml =
     dietOptionsList.length > 0
-      ? `<div class="opts">Opciones aplicadas: ${escapeHtml(dietOptionsList.join(' · '))}</div>`
+      ? `<div class="opts">${isEn ? 'Applied preferences' : 'Opciones aplicadas'}: ${escapeHtml(dietOptionsList.join(' · '))}</div>`
       : '';
 
   const html = `<!DOCTYPE html>
-  <html lang="es">
+  <html lang="${isEn ? 'en' : 'es'}">
     <head>
       <meta charset="utf-8" />
       <style>
@@ -177,16 +260,16 @@ export async function exportDietPdf(params: ExportDietPdfParams): Promise<PdfExp
     </head>
     <body>
       <div class="hero">
-        <h1>ChefMenu · ${escapeHtml(countryName)} — ${escapeHtml(scopeLabel)}</h1>
-        <p>${plan.request.people} ${plan.request.people === 1 ? 'persona' : 'personas'} · ${escapeHtml(plan.selected_store_name)} · ${escapeHtml(dietTypesList.join(' + '))}</p>
-        <p>Cesta estimada: ${escapeHtml(formatEur(plan.estimated_total_eur, currencySymbol))} / ${escapeHtml(formatEur(plan.budget_eur, currencySymbol))} · ~${plan.nutrition_summary.avg_kcal_per_person_day} kcal/día</p>
+        <h1>ChefMenu · ${escapeHtml(displayCountry)} — ${escapeHtml(scopeLabel)}</h1>
+        <p>${plan.request.people} ${peopleLabel} · ${escapeHtml(plan.selected_store_name)} · ${escapeHtml(dietTypesList.join(' + '))}</p>
+        <p>${isEn ? 'Estimated basket' : 'Cesta estimada'}: ${escapeHtml(formatEur(plan.estimated_total_eur, currencySymbol))} / ${escapeHtml(formatEur(plan.budget_eur, currencySymbol))} · ~${plan.nutrition_summary.avg_kcal_per_person_day} ${isEn ? 'kcal/day' : 'kcal/día'}</p>
       </div>
       ${optsHtml}
       ${daysHtml}
     </body>
   </html>`;
 
-  return saveOrShareNativePdf(html, filename);
+  return saveOrShareNativePdf(html, filename, isEn);
 }
 
 export interface ExportShoppingPdfParams {
@@ -199,6 +282,7 @@ export interface ExportShoppingPdfParams {
   totalItemsCount: number;
   currencySymbol: string;
   filename: string;
+  lang?: 'es' | 'en';
 }
 
 export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Promise<PdfExportResult> {
@@ -212,7 +296,9 @@ export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Pr
     totalItemsCount,
     currencySymbol,
     filename,
+    lang = 'es',
   } = params;
+  const isEn = lang === 'en';
 
   const isItemInPantry = (item: ShoppingItem) =>
     item.in_pantry || pantrySet.has(item.ingredient_id);
@@ -221,18 +307,23 @@ export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Pr
     .map((aisle) => {
       const itemsToBuy = aisle.items.filter((i) => !isItemInPantry(i));
       if (itemsToBuy.length === 0) return '';
+      const aisleTitle = isEn
+        ? AISLE_NAMES_EN[aisle.aisle_id] ?? aisle.aisle_name
+        : aisle.aisle_name;
       return `
         <div class="aisle">
-          <div class="aisle-title">${escapeHtml(aisle.aisle_name)}</div>
+          <div class="aisle-title">${escapeHtml(aisleTitle)}</div>
           ${itemsToBuy
             .map((item) => {
               const checked = checkedSet.has(item.ingredient_id);
+              const itemName = isEn && item.name_en ? item.name_en : item.name;
+              const neededMeasure = localizeMeasure(item.needed_display, isEn);
               return `
                 <div class="item ${checked ? 'done' : ''}">
                   <span class="box">${checked ? '✓' : ''}</span>
                   <div class="info">
-                    <div class="name">${escapeHtml(item.name)}</div>
-                    <div class="meta">Receta: ${escapeHtml(item.needed_display)} · Envase: ${item.packs_to_buy} × ${escapeHtml(item.pack_name)}</div>
+                    <div class="name">${escapeHtml(itemName)}</div>
+                    <div class="meta">${isEn ? 'Recipe' : 'Receta'}: ${escapeHtml(neededMeasure)} · ${isEn ? 'Pack' : 'Envase'}: ${item.packs_to_buy} × ${escapeHtml(item.pack_name)}</div>
                   </div>
                   <div class="price">${escapeHtml(formatEur(item.line_total_eur, currencySymbol))}</div>
                 </div>
@@ -244,8 +335,14 @@ export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Pr
     })
     .join('');
 
+  const peopleShort = isEn
+    ? plan.request.people === 1
+      ? 'person'
+      : 'people'
+    : 'pers.';
+
   const html = `<!DOCTYPE html>
-  <html lang="es">
+  <html lang="${isEn ? 'en' : 'es'}">
     <head>
       <meta charset="utf-8" />
       <style>
@@ -267,13 +364,13 @@ export async function exportShoppingListPdf(params: ExportShoppingPdfParams): Pr
     </head>
     <body>
       <div class="hero">
-        <h1>Lista de la Compra — ${escapeHtml(plan.shopping_list.store_name)}</h1>
-        <p>${plan.period_days} días · ${plan.request.people} pers. · Progreso: ${coveredCount}/${totalItemsCount}</p>
-        <p>Total pendiente: ${escapeHtml(formatEur(remainingTotalEur, currencySymbol))} · Ahorro despensa: ${escapeHtml(formatEur(totalPantrySavings, currencySymbol))}</p>
+        <h1>${isEn ? 'Shopping List' : 'Lista de la Compra'} — ${escapeHtml(plan.shopping_list.store_name)}</h1>
+        <p>${plan.period_days} ${isEn ? 'days' : 'días'} · ${plan.request.people} ${peopleShort} · ${isEn ? 'Progress' : 'Progreso'}: ${coveredCount}/${totalItemsCount}</p>
+        <p>${isEn ? 'Remaining total' : 'Total pendiente'}: ${escapeHtml(formatEur(remainingTotalEur, currencySymbol))} · ${isEn ? 'Pantry savings' : 'Ahorro despensa'}: ${escapeHtml(formatEur(totalPantrySavings, currencySymbol))}</p>
       </div>
       ${aislesHtml}
     </body>
   </html>`;
 
-  return saveOrShareNativePdf(html, filename);
+  return saveOrShareNativePdf(html, filename, isEn);
 }
