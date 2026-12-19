@@ -1160,6 +1160,29 @@ def _generate_tips_en(
     return tips_en
 
 
+def _refresh_plan_recipe_descriptions(plan: PlanResponse) -> tuple[PlanResponse, bool]:
+    """Ensure saved plans reflect the latest detailed recipe steps from the catalog."""
+    utensils = set(getattr(plan.request, "kitchen_utensils", []) or [])
+    changed = False
+    for day in plan.days:
+        for meal in day.meals:
+            recipe = RECIPES_BY_ID.get(meal.recipe_id)
+            if recipe is None:
+                continue
+            # Preserve custom steps if an ingredient was substituted on this meal
+            meal_ing_ids = {ing.ingredient_id for ing in meal.ingredients}
+            recipe_ing_ids = {ing.ingredient_id for ing in recipe.ingredients}
+            if meal_ing_ids != recipe_ing_ids:
+                continue
+            new_steps = _adapt_steps_for_utensils(recipe.steps, utensils)
+            new_steps_en = translate_steps_en(tuple(new_steps))
+            if meal.steps != new_steps or meal.steps_en != new_steps_en:
+                meal.steps = new_steps
+                meal.steps_en = new_steps_en
+                changed = True
+    return plan, changed
+
+
 class PlanStore:
     """SQLite + in-memory + optional Vercel Blob store for generated plans and checklists."""
 
@@ -1254,6 +1277,9 @@ class PlanStore:
     def get_plan(self, plan_id: str) -> PlanResponse | None:
         cached = self._mem_plans.get(plan_id)
         if cached is not None:
+            cached, changed = _refresh_plan_recipe_descriptions(cached)
+            if changed:
+                self._save_plan_local(cached)
             return cached
         with self._connect() as conn:
             row = conn.execute(
@@ -1262,13 +1288,18 @@ class PlanStore:
             ).fetchone()
         if row is not None:
             plan = PlanResponse.model_validate_json(row[0])
-            self._mem_plans[plan_id] = plan
+            plan, changed = _refresh_plan_recipe_descriptions(plan)
+            if changed:
+                self._save_plan_local(plan)
+            else:
+                self._mem_plans[plan_id] = plan
             return plan
         if self.blob_store.enabled:
             remote = self.blob_store.get_json(self._plan_blob_path(plan_id))
             if isinstance(remote, dict):
                 try:
                     plan = PlanResponse.model_validate(remote)
+                    plan, _ = _refresh_plan_recipe_descriptions(plan)
                     self._save_plan_local(plan)
                     return plan
                 except Exception:

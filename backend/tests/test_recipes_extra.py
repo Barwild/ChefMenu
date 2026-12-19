@@ -4,9 +4,13 @@ from __future__ import annotations
 import re
 
 from app.catalog_ids import INGREDIENTS_BY_ID
+from app.planner.optimizer import DietPlannerService, PlanStore
 from app.planner.recipes import RECIPES, RECIPES_BY_ID
 from app.planner.recipes_en import translate_culinary_text_en
 from app.planner.recipes_extra import EXTRA_RECIPES
+from app.prices.cache import PriceCache
+from app.prices.service import PriceService
+from app.schemas import PlanRequest
 
 
 def test_extra_recipes_count_and_uniqueness():
@@ -50,3 +54,45 @@ def test_all_recipes_english_translations_clean():
             s_en = translate_culinary_text_en(s)
             assert not spanglish_re.search(s_en), f"{r.recipe_id} step: {s_en}"
             assert " a 1" not in s_en and " a 2" not in s_en, f"{r.recipe_id} temp prep: {s_en}"
+
+
+def test_all_recipes_have_detailed_steps():
+    for r in RECIPES:
+        assert len(r.steps) >= 2, f"{r.recipe_id}: expected >= 2 steps"
+        total_chars = sum(len(s) for s in r.steps)
+        assert total_chars >= 120, f"{r.recipe_id}: steps too brief ({total_chars} chars)"
+
+
+def test_existing_saved_plan_refreshes_recipe_steps_on_load(tmp_path):
+    cache = PriceCache(db_path=tmp_path / "prices.db")
+    price_service = PriceService(cache=cache)
+    store = PlanStore(db_path=tmp_path / "plans.db")
+    planner = DietPlannerService(price_service=price_service, store=store)
+
+    plan = planner.generate_plan(
+        PlanRequest(
+            country="IE",
+            people=2,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            budget_eur=80.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=True,
+        )
+    )
+    target_meal = plan.days[0].meals[0]
+    expected_steps = list(target_meal.steps)
+    expected_steps_en = list(target_meal.steps_en or [])
+
+    # Simulate an older saved plan with brief legacy steps
+    target_meal.steps = ["Paso corto antiguo."]
+    target_meal.steps_en = ["Old short step."]
+    store.save_plan(plan)
+    store._mem_plans.clear()
+
+    reloaded = store.get_plan(plan.plan_id)
+    assert reloaded is not None
+    reloaded_meal = reloaded.days[0].meals[0]
+    assert reloaded_meal.steps == expected_steps
+    assert reloaded_meal.steps_en == expected_steps_en

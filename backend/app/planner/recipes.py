@@ -78,9 +78,10 @@ RECIPES: list[RecipeDef] = [
             _ing("platano", 100, "g"),
         ),
         steps=(
-            "Coloca los copos de avena y la bebida de avena en un cazo a fuego medio.",
-            "Remueve durante 5-6 minutos hasta lograr una textura cremosa.",
-            "Sirve caliente con el plátano en rodajas por encima.",
+            "Pela el plátano; corta la mitad en rodajas finas para decorar al final y trocea o machaca el resto para integrarlo durante la cocción y aportar dulzor natural.",
+            "Coloca los copos de avena, la bebida de avena y el plátano troceado en un cazo a fuego medio y lleva a un hervor suave sin dejar de remover.",
+            "Baja el fuego a medio-bajo y cocina durante 5-6 minutos removiendo con frecuencia hasta lograr una textura cremosa; si espesa demasiado, añade un chorrito extra de bebida de avena o agua.",
+            "Sirve caliente en un bol, coloca las rodajas de plátano por encima y deja reposar 1 minuto antes de comer.",
         ),
     ),
     RecipeDef(
@@ -101,9 +102,10 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 15, "g"),
         ),
         steps=(
-            "Calienta la leche con los copos de avena a fuego medio-bajo removiendo constantemente.",
-            "Cocina 6 minutos hasta que espese al gusto.",
-            "Añade los arándanos frescos y un hilo de miel natural antes de servir.",
+            "Coloca la leche y los copos de avena en un cazo a fuego medio-bajo y remueve desde el principio para que la avena libere su almidón de forma uniforme.",
+            "Cocina durante 6-7 minutos removiendo constantemente hasta que espese al gusto y quede suave y cremoso, evitando que se pegue al fondo.",
+            "Mientras tanto, lava los arándanos frescos y sécalos ligeramente.",
+            "Sirve el porridge caliente en un bol, reparte los arándanos por encima y termina con un hilo de miel natural.",
         ),
     ),
     RecipeDef(
@@ -125,9 +127,10 @@ RECIPES: list[RecipeDef] = [
             _ing("tomate_cherry", 50, "g"),
         ),
         steps=(
-            "Tuesta las rebanadas de pan integral hasta que queden crujientes.",
-            "Aplasta el aguacate con un tenedor y úntalo sobre el pan.",
-            "Cocina los huevos a la plancha con una gota de aceite de oliva y colócalos encima con tomates cherry partidos.",
+            "Tuesta las rebanadas de pan integral hasta que queden bien crujientes y doradas por ambos lados; lava los tomates cherry y córtalos por la mitad.",
+            "Abre el aguacate, retira el hueso, saca la pulpa y aplástala con un tenedor en un cuenco junto con una pizca de sal; úntalo generosamente sobre las tostadas.",
+            "Calienta el aceite de oliva en una sartén antiadherente a fuego medio y cocina los huevos a la plancha durante 3 minutos hasta que la clara cuaje y la yema quede jugosa.",
+            "Coloca los huevos sobre el aguacate, reparte los tomates cherry alrededor y añade pimienta negra al gusto.",
         ),
     ),
     RecipeDef(
@@ -149,9 +152,10 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 15, "g"),
         ),
         steps=(
-            "Tuesta el pan integral y corta el tomate en rodajas finas.",
-            "Unta el aguacate machacado sobre las tostadas y añade el tomate.",
-            "Termina con aceite de oliva virgen extra y semillas de calabaza.",
+            "Tuesta las rebanadas de pan integral hasta que estén crujientes; lava el tomate y córtalo en rodajas finas.",
+            "Abre el aguacate, retira el hueso y machaca la pulpa con un tenedor y una pizca de sal hasta obtener una crema rústica.",
+            "Unta el aguacate sobre las tostadas calientes y coloca las rodajas de tomate encima ligeramente superpuestas.",
+            "Termina con un chorrito de aceite de oliva virgen extra y espolvorea las semillas de calabaza por encima.",
         ),
     ),
     RecipeDef(
@@ -171,9 +175,10 @@ RECIPES: list[RecipeDef] = [
             _ing("mantequilla", 15, "g"),
         ),
         steps=(
-            "Derrite la mantequilla irlandesa en una sartén antiadherente a fuego medio.",
-            "Saltea las espinacas frescas durante 1 minuto hasta que reduzcan su volumen.",
-            "Vierte los huevos batidos y remueve suavemente hasta que cuajen jugosos.",
+            "Lava las espinacas frescas y escúrrelas bien; bate los huevos en un bol con una pizca de sal y pimienta hasta integrarlos.",
+            "Derrite la mantequilla irlandesa en una sartén antiadherente a fuego medio-suave sin dejar que se queme.",
+            "Añade las espinacas y saltea durante 1-2 minutos hasta que reduzcan su volumen y queden tiernas.",
+            "Vierte los huevos batidos, baja el fuego y remueve suavemente con una espátula formando pliegues durante 2-3 minutos hasta que cuajen jugosos sin resecarse.",
         ),
     ),
     RecipeDef(
@@ -194,9 +199,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Lamina los champiñones y saltéalos con aceite de oliva durante 3 minutos.",
-            "Bate los huevos y viértelos sobre los champiñones en la sartén.",
-            "Espolvorea el cheddar rallado, dobla la tortilla y sirve cuando funda el queso.",
+            "Limpia los champiñones con un paño húmedo y córtalos en láminas finas; ralla o pica el queso cheddar irlandés.",
+            "Calienta el aceite de oliva en una sartén antiadherente a fuego medio-alto y saltea los champiñones durante 3-4 minutos con una pizca de sal hasta que suelten el agua y doren.",
+            "Bate los huevos en un bol con sal y pimienta y viértelos sobre los champiñones repartiendo bien por toda la base.",
+            "Cuando los bordes empiecen a cuajar, espolvorea el cheddar por una mitad, dobla la tortilla sobre sí misma y cocina 1 minuto más hasta que el queso funda.",
         ),
     ),
     RecipeDef(
@@ -218,9 +224,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Cocina el salmón a la plancha 3 minutos por lado y desmenúzalo en lascas.",
-            "Prepara un revuelto suave con los huevos y el aceite de oliva.",
-            "Sirve acompañado de aguacate laminado y unas gotas de zumo de limón.",
+            "Calienta la mitad del aceite de oliva en una sartén a fuego medio-alto y cocina el salmón a la plancha 3 minutos por cada lado con una pizca de sal; retíralo y desmenúzalo en lascas.",
+            "Bate los huevos en un bol con sal; en la misma sartén a fuego suave con el aceite restante, prepara un revuelto moviendo suavemente con espátula hasta que quede cremoso.",
+            "Corta el aguacate en láminas finas y sírvelo junto al revuelto y las lascas de salmón.",
+            "Exprime unas gotas de zumo de limón fresco por encima justo antes de servir.",
         ),
     ),
     RecipeDef(
@@ -241,9 +248,10 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 10, "g"),
         ),
         steps=(
-            "Descongela ligeramente los frutos rojos o templa 30 segundos en el microondas.",
-            "Coloca el yogur griego en un bol amplio.",
-            "Decora con los frutos rojos, las semillas de chía y las nueces troceadas.",
+            "Descongela ligeramente los frutos rojos a temperatura ambiente o témplalos 30 segundos en el microondas para que suelten su jugo natural.",
+            "Coloca el yogur griego en un bol amplio y remuévelo suavemente con una cuchara para darle textura cremosa.",
+            "Trocea las nueces con las manos en bocados medianos.",
+            "Reparte los frutos rojos con su jugo por encima del yogur y corona con las semillas de chía y las nueces.",
         ),
     ),
     RecipeDef(
@@ -264,9 +272,10 @@ RECIPES: list[RecipeDef] = [
             _ing("almendras", 15, "g"),
         ),
         steps=(
-            "Mezcla las semillas de chía con la leche de coco y deja reposar al menos 15 minutos (o toda la noche).",
-            "Remueve bien para evitar grumos.",
-            "Corona con arándanos frescos y almendras picadas.",
+            "En un tarro o bol, mezcla las semillas de chía con la leche de coco removiendo enérgicamente durante 30 segundos para que no queden grumos.",
+            "Deja reposar 5 minutos, vuelve a remover y refrigera al menos 15 minutos —o toda la noche— hasta que la chía absorba el líquido y espese.",
+            "Lava los arándanos frescos y pica las almendras naturales en trozos gruesos.",
+            "Sirve el pudín frío coronado con los arándanos y las almendras crujientes.",
         ),
     ),
     RecipeDef(
@@ -287,9 +296,10 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 15, "g"),
         ),
         steps=(
-            "Combina la bebida de avena con las semillas de chía en un tarro o bol.",
-            "Deja hidratar 15 minutos removiendo a mitad de tiempo.",
-            "Añade los frutos rojos y las semillas de calabaza por encima.",
+            "Combina la bebida de avena con las semillas de chía en un tarro o bol, removiendo bien durante 30 segundos para evitar que se formen grumos en el fondo.",
+            "Deja hidratar durante 15 minutos en frío, removiendo a mitad de tiempo para lograr una textura uniforme y gelatinosa.",
+            "Mientras tanto, descongela ligeramente los frutos rojos.",
+            "Añade los frutos rojos y espolvorea las semillas de calabaza por encima antes de servir.",
         ),
     ),
     RecipeDef(
@@ -311,9 +321,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Desmenuza el tofu firme con las manos en trozos pequeños tipo revuelto.",
-            "Sofríe el ajo picado y los champiñones laminados en aceite de oliva 4 minutos.",
-            "Incorpora el tofu y las espinacas y saltea 4 minutos más hasta dorar.",
+            "Seca el tofu firme con papel de cocina y desmenúzalo con las manos en trozos pequeños e irregulares imitando la textura de un revuelto.",
+            "Lamina los champiñones, pica el ajo finamente y lava y escurre las espinacas frescas.",
+            "Calienta el aceite de oliva en una sartén a fuego medio y sofríe el ajo y los champiñones durante 4 minutos hasta que pierdan el agua y empiecen a dorarse.",
+            "Incorpora el tofu desmenuzado y las espinacas, sazona con sal y pimienta al gusto y saltea 4 minutos más hasta que el tofu coja color y las espinacas reduzcan.",
         ),
     ),
     RecipeDef(
@@ -334,9 +345,10 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 10, "g"),
         ),
         steps=(
-            "Tuesta el pan sin gluten hasta que esté dorado.",
-            "Unta generosamente la crema de cacahuete 100%.",
-            "Cubre con rodajas de plátano y espolvorea semillas de chía.",
+            "Tuesta las rebanadas de pan sin gluten hasta que queden firmes y ligeramente doradas por ambos lados.",
+            "Unta generosamente la crema de cacahuete 100% mientras el pan sigue templado para que se ablande ligeramente.",
+            "Pela el plátano, córtalo en rodajas finas y repártelas de forma uniforme sobre las tostadas.",
+            "Espolvorea las semillas de chía por encima y sirve al momento.",
         ),
     ),
     RecipeDef(
@@ -357,9 +369,9 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 15, "g"),
         ),
         steps=(
-            "Sirve el yogur vegetal de soja bien frío en un bol.",
-            "Añade los copos de avena y los arándanos lavados.",
-            "Termina con las nueces partidas en trozos pequeños.",
+            "Sirve el yogur vegetal de soja bien frío en un bol amplio.",
+            "Lava los arándanos frescos y trocea las nueces en mitades o cuartos.",
+            "Reparte los copos de avena y los arándanos sobre el yogur, termina con las nueces por encima y mezcla al gusto.",
         ),
     ),
     RecipeDef(
@@ -381,9 +393,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Tuesta el pan sin gluten y extiende el hummus clásico encima.",
-            "Reparte los tomates cherry cortados por la mitad y las aceitunas en rodajas.",
-            "Rocía con un chorrito de aceite de oliva virgen extra.",
+            "Tuesta el pan sin gluten hasta que quede crujiente y unta por encima una capa generosa de hummus clásico.",
+            "Lava los tomates cherry y córtalos por la mitad; corta las aceitunas en rodajas.",
+            "Reparte los tomates cherry y las aceitunas sobre el hummus, rocía con un chorrito de aceite de oliva virgen extra y añade una pizca de sal si lo deseas.",
         ),
     ),
     RecipeDef(
@@ -404,9 +416,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Tritura el plátano con los huevos y los copos de avena hasta lograr una masa homogénea.",
-            "Engrasa ligeramente una sartén con aceite de oliva y vierte porciones de masa.",
-            "Cocina 2 minutos por cada lado a fuego medio hasta que estén doradas.",
+            "Pela el plátano y tritúralo en la batidora junto con los huevos y los copos de avena durante 30-40 segundos hasta conseguir una masa fina y sin grumos; deja reposar 2 minutos.",
+            "Engrasa ligeramente una sartén antiadherente con aceite de oliva y caliéntala a fuego medio.",
+            "Vierte porciones pequeñas de masa formando tortitas y cocina 2 minutos hasta que salgan burbujas en la superficie; dales la vuelta y dora 1-2 minutos más por el otro lado.",
+            "Sirve las tortitas recién hechas en un plato.",
         ),
     ),
     RecipeDef(
@@ -427,9 +440,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Saltea los tomates cherry partidos con aceite de oliva 3 minutos en una sartén.",
-            "Casca los huevos encima, tapa la sartén y cocina 4 minutos hasta que cuaje la clara.",
-            "Desmenuza el queso feta por encima antes de servir.",
+            "Lava los tomates cherry y córtalos por la mitad; calienta el aceite de oliva en una sartén mediana a fuego medio.",
+            "Saltea los tomates cherry durante 3 minutos con una pizca de sal hasta que se ablanden ligeramente y suelten algo de jugo.",
+            "Haz huecos entre los tomates, casca los huevos encima sin romper las yemas, tapa la sartén y cocina 4-5 minutos a fuego suave hasta que la clara cuaje.",
+            "Retira del fuego, desmenuza el queso feta por encima, añade pimienta negra al gusto y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -450,9 +464,9 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 10, "g"),
         ),
         steps=(
-            "Tuesta el pan sin gluten y reparte el queso cottage por encima.",
-            "Lamina las fresas frescas y colócalas sobre el queso.",
-            "Añade un hilo ligero de miel natural.",
+            "Tuesta las rebanadas de pan sin gluten hasta que queden doradas y crujientes; lava las fresas, retira las hojas y córtalas en láminas.",
+            "Reparte el queso cottage de forma uniforme sobre las tostadas.",
+            "Coloca las fresas laminadas encima y termina con un hilo ligero de miel natural antes de servir.",
         ),
     ),
     RecipeDef(
@@ -473,9 +487,10 @@ RECIPES: list[RecipeDef] = [
             _ing("crema_cacahuete", 20, "g"),
         ),
         steps=(
-            "Trocea la manzana en dados pequeños y cocínala con la avena y la bebida de avena 7 minutos.",
-            "Remueve hasta obtener un porridge cremoso y tierno.",
-            "Sirve en un bol con la crema de cacahuete fundida por encima.",
+            "Lava la manzana, retira el corazón y córtala en dados pequeños para que se cocine rápido y quede tierna.",
+            "Coloca la manzana troceada, los copos de avena y la bebida de avena en un cazo a fuego medio y cocina durante 7 minutos removiendo con frecuencia.",
+            "Cuando el porridge tenga una textura cremosa y la manzana esté blanda, retira del fuego.",
+            "Sirve en un bol caliente y coloca la crema de cacahuete por encima para que se funda suavemente con el calor.",
         ),
     ),
 
@@ -503,9 +518,10 @@ RECIPES: list[RecipeDef] = [
             _ing("espinacas", 50, "g"),
         ),
         steps=(
-            "Cuece el arroz basmati en agua con sal durante 10-12 minutos y escúrrelo.",
-            "Sofríe la cebolla picada en aceite de oliva, añade el pollo en dados y el curry y dora 5 minutos.",
-            "Vierte la leche de coco, cocina 8 minutos a fuego suave y mezcla las espinacas al final. Sirve con el arroz.",
+            "Cuece el arroz basmati en abundante agua hirviendo con una pizca de sal durante 10-12 minutos hasta que quede suelto y al dente; escúrrelo bien y resérvalo tapado.",
+            "Corta la pechuga de pollo en dados medianos y pica la cebolla finamente; lava y escurre las espinacas frescas.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio, sofríe la cebolla 4 minutos hasta ablandar, añade el pollo y las especias de curry y dora durante 5 minutos removiendo bien.",
+            "Vierte la leche de coco con una pizca de sal, cocina 8 minutos a fuego suave hasta que la salsa espese y mezcla las espinacas al final hasta que se ablanden. Sirve caliente sobre el arroz.",
         ),
     ),
     RecipeDef(
@@ -528,9 +544,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Precalienta el horno a 200 °C y trocea las patatas, zanahorias y cebolla en una bandeja.",
-            "Coloca encima los muslos de pollo, rocía con aceite de oliva, ajo picado y sal.",
-            "Hornea 30-35 minutos hasta que el pollo esté dorado y las patatas tiernas.",
+            "Precalienta el horno a 200 °C; pela las patatas, las zanahorias y la cebolla y córtalas en trozos medianos y uniformes; pica el ajo finamente.",
+            "Coloca las verduras en una bandeja de horno, mézclalas con la mitad del aceite de oliva y una pizca de sal y extiéndelas en una sola capa.",
+            "Dispón los muslos de pollo encima, rocía con el resto del aceite de oliva, el ajo picado y sal al gusto.",
+            "Hornea durante 30-35 minutos hasta que el pollo esté bien dorado y cocido por dentro y las patatas queden tiernas al pincharlas.",
         ),
     ),
     RecipeDef(
@@ -552,9 +569,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Corta el boniato en gajos, rocía con aceite y hornea a 200 °C durante 25 minutos.",
-            "A los 12 minutos incorpora el salmón con zumo de limón y termina de hornear.",
-            "Cuece el brócoli al vapor 5 minutos y sirve todo junto.",
+            "Precalienta el horno a 200 °C; pela el boniato, córtalo en gajos uniformes, mézclalo con el aceite de oliva y una pizca de sal y hornea durante 12 minutos.",
+            "Mientras tanto, corta el brócoli en ramilletes pequeños y sazona el lomo de salmón con sal y zumo de limón fresco.",
+            "Pasados los 12 minutos, coloca el salmón en la misma bandeja junto al boniato y hornea otros 12-13 minutos hasta que el pescado quede jugoso y lascado.",
+            "Cuece el brócoli al vapor durante 5 minutos hasta que quede tierno pero firme y sirve todo junto en el plato.",
         ),
     ),
     RecipeDef(
@@ -576,9 +594,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Cuece los ramilletes de brócoli al vapor 5 minutos hasta que queden al dente.",
-            "Cocina el salmón a la plancha 4 minutos por cada lado.",
-            "Funde la mantequilla con el ajo picado y el zumo de limón y báñalo todo al servir.",
+            "Corta el brócoli en ramilletes medianos y cuécelo al vapor durante 5 minutos hasta que quede al dente y de color verde intenso.",
+            "Mientras tanto, salpimenta el lomo de salmón y cocínalo a la plancha a fuego medio-alto durante 4 minutos por cada lado hasta que esté dorado por fuera y jugoso por dentro.",
+            "Pica el ajo finamente; en un cazo o en la misma sartén a fuego muy bajo, funde la mantequilla con el ajo 1 minuto sin que se queme y añade el zumo de limón.",
+            "Sirve el salmón junto al brócoli y baña todo con la mantequilla de ajo y limón.",
         ),
     ),
     RecipeDef(
@@ -601,9 +620,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Salpimenta la pechuga de pollo y cocínala a la plancha 4 minutos por lado.",
-            "Monta una base con mezclum de lechugas, pepino en rodajas y aguacate.",
-            "Corta el pollo en tiras, colócalo encima y aliña con aceite de oliva y limón.",
+            "Salpimenta la pechuga de pollo y cocínala a la plancha a fuego medio-alto durante 4-5 minutos por cada lado hasta que esté bien dorada y hecha por dentro; deja reposar 2 minutos antes de cortar en tiras.",
+            "Lava la lechuga y el pepino; corta el pepino en rodajas finas y el aguacate en láminas o dados.",
+            "Monta una base amplia con el mezclum de lechugas, el pepino y el aguacate en un plato.",
+            "Coloca las tiras de pollo templadas encima y aliña con el aceite de oliva, zumo de limón y una pizca de sal.",
         ),
     ),
     RecipeDef(
@@ -625,9 +645,9 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Pica la coliflor en ramilletes pequeños o estilo arroz de coliflor.",
-            "Dora la carne picada de ternera con ajo en aceite de oliva durante 6 minutos.",
-            "Añade el pimiento en tiras y la coliflor y saltea 8 minutos más a fuego vivo.",
+            "Lava la coliflor y pícala en ramilletes muy pequeños o rállala estilo arroz de coliflor; corta el pimiento rojo en tiras finas y pica el ajo.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y dora la carne picada de ternera con el ajo y una pizca de sal durante 6 minutos, desmenuzándola bien.",
+            "Añade el pimiento y la coliflor a la sartén y saltea a fuego vivo durante 8 minutos más, removiendo con frecuencia, hasta que la coliflor esté tierna pero con un punto crujiente.",
         ),
     ),
     RecipeDef(
@@ -649,9 +669,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Dora los muslos de pollo en una sartén amplia con aceite de oliva 10 minutos por lado.",
-            "Añade las judías verdes, los champiñones laminados y el ajo picado.",
-            "Saltea tapado 8 minutos más hasta que las verduras estén tiernas y jugosas.",
+            "Salpimenta los muslos de pollo; limpia las judías verdes despuntándolas, lamina los champiñones y pica el ajo finamente.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio y dora los muslos de pollo durante 9-10 minutos por cada lado hasta que la piel o superficie quede bien tostada.",
+            "Añade las judías verdes, los champiñones y el ajo picado alrededor del pollo.",
+            "Tapa la sartén y cocina a fuego medio-bajo durante 8 minutos más hasta que las verduras estén tiernas y el pollo completamente hecho y jugoso.",
         ),
     ),
     RecipeDef(
@@ -672,9 +693,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 12, "ml"),
         ),
         steps=(
-            "Corta el calabacín en rodajas y saltéalo en aceite de oliva 6 minutos.",
-            "Cocina los filetes de lomo de cerdo a la plancha 3 minutos por cada lado.",
-            "Cubre el calabacín caliente con queso cheddar rallado para que funda y sirve junto al lomo.",
+            "Lava el calabacín y córtalo en rodajas de medio centímetro; ralla el queso cheddar si viene en bloque.",
+            "Calienta la mitad del aceite de oliva en una sartén a fuego medio y saltea el calabacín durante 6 minutos con una pizca de sal hasta que esté tierno y ligeramente dorado.",
+            "En otra sartén o en la misma plancha con el resto del aceite, cocina los filetes de lomo de cerdo a la plancha 3 minutos por cada lado con sal y pimienta.",
+            "Cubre el calabacín caliente con el queso cheddar rallado y tapa 1 minuto para que funda bien antes de servir junto al lomo.",
         ),
     ),
     RecipeDef(
@@ -697,9 +719,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Hornea el bacalao con un hilo de aceite y limón a 190 °C durante 14 minutos.",
-            "Saltea el ajo laminado, las espinacas frescas y las aceitunas durante 3 minutos.",
-            "Sirve los filetes de bacalao sobre la cama de espinacas.",
+            "Precalienta el horno a 190 °C; coloca el filete de bacalao en una fuente apta, rocía con la mitad del aceite de oliva, zumo de limón y una pizca de sal, y hornea durante 13-14 minutos hasta que se lasque fácilmente.",
+            "Mientras tanto, lamina el ajo y corta las aceitunas en rodajas.",
+            "En los últimos minutos del horneado, calienta el resto del aceite en una sartén y saltea el ajo 1 minuto; añade las espinacas frescas y las aceitunas y cocina 2-3 minutos hasta que reduzcan.",
+            "Sirve el bacalao caliente sobre la cama de espinacas y aceitunas.",
         ),
     ),
     RecipeDef(
@@ -722,9 +745,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la pasta integral según el envase hasta que quede al dente.",
-            "Sofríe la cebolla con aceite de oliva, añade el tomate triturado y cocina 8 minutos.",
-            "Incorpora el atún escurrido, las aceitunas y mezcla con la pasta caliente.",
+            "Cuece la pasta integral en abundante agua hirviendo con sal siguiendo el tiempo del envase hasta que quede al dente; escúrrela bien.",
+            "Mientras tanto, pica la cebolla finamente y sofríela en una sartén con el aceite de oliva durante 4 minutos hasta que esté transparente.",
+            "Vierte el tomate triturado con una pizca de sal y cocina 8 minutos a fuego medio-suave hasta que la salsa reduzca y pierda acidez.",
+            "Escurre el atún en lata, incorpóralo a la salsa junto con las aceitunas y mezcla todo con la pasta caliente antes de servir.",
         ),
     ),
     RecipeDef(
@@ -746,9 +770,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Cuece la pasta integral y reserva dos cucharadas del agua de cocción.",
-            "Saltea la pechuga de pollo en dados con aceite de oliva hasta dorar y añade los tomates cherry.",
-            "Mezcla la pasta con el pesto verde, un poco de agua de cocción y el pollo.",
+            "Cuece la pasta integral en agua hirviendo con sal hasta dejarla al dente; antes de escurrirla, reserva dos cucharadas del agua de cocción.",
+            "Corta la pechuga de pollo en dados medianos y lava y corta por la mitad los tomates cherry.",
+            "Calienta el aceite de oliva en una sartén a fuego medio-alto, saltea el pollo con una pizca de sal durante 5-6 minutos hasta dorar y añade los tomates cherry 2 minutos más.",
+            "Mezcla la pasta escurrida con el pesto verde, el agua de cocción reservada para emulsionar la salsa y el salteado de pollo y tomates.",
         ),
     ),
     RecipeDef(
@@ -771,9 +796,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Sofríe la cebolla y la zanahoria picada fina en aceite de oliva 5 minutos.",
-            "Añade el pavo picado magro, cocina hasta dorar e incorpora el tomate triturado 10 minutos.",
-            "Cuece la pasta sin gluten al dente y sirve cubierta con la boloñesa de pavo.",
+            "Pica la cebolla y la zanahoria muy finamente; calienta el aceite de oliva en una sartén amplia a fuego medio y sofríe ambas durante 5 minutos hasta ablandar.",
+            "Añade el pavo picado magro con una pizca de sal y cocina a fuego medio-alto 5 minutos desmenuzando la carne hasta que pierda el color rosado.",
+            "Vierte el tomate triturado y cocina a fuego suave durante 10 minutos para que la boloñesa espese y coja sabor.",
+            "Mientras tanto, cuece la pasta sin gluten en agua hirviendo con sal hasta dejarla al dente, escúrrela y sírvela cubierta con la salsa boloñesa de pavo.",
         ),
     ),
     RecipeDef(
@@ -796,9 +822,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece el arroz integral unos 20-25 minutos hasta que esté tierno.",
-            "Saltea la ternera picada con el pimiento en tiras en aceite de oliva durante 8 minutos.",
-            "Añade las alubias negras escurridas, calienta 3 minutos y sirve sobre el arroz con tomate fresco picado.",
+            "Cuece el arroz integral en abundante agua hirviendo con sal durante 20-25 minutos hasta que esté tierno; escúrrelo bien.",
+            "Mientras tanto, limpia el pimiento y córtalo en tiras o dados; lava y corta el tomate fresco en dados pequeños y escurre las alubias negras.",
+            "Calienta el aceite de oliva en una sartén a fuego medio-alto y saltea la ternera picada con el pimiento y una pizca de sal durante 8 minutos hasta dorar.",
+            "Incorpora las alubias negras y calienta 3 minutos más removiendo; sirve en un bol sobre el arroz integral y corona con el tomate fresco picado.",
         ),
     ),
     RecipeDef(
@@ -821,9 +848,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Corta las patatas en panadera y la cebolla en juliana y hornea con aceite 18 minutos a 200 °C.",
-            "Coloca los filetes de bacalao encima con ajo picado y zumo de limón.",
-            "Hornea 12 minutos más hasta que el pescado quede jugoso y lascado.",
+            "Precalienta el horno a 200 °C; pela las patatas y córtalas en rodajas finas tipo panadera, y corta la cebolla en juliana.",
+            "Coloca la patata y la cebolla en una bandeja de horno, mezcla con la mitad del aceite de oliva y sal, y hornea 18 minutos hasta que empiecen a ablandarse.",
+            "Dispón los filetes de bacalao encima, añade el ajo picado, el resto del aceite, zumo de limón y una pizca de sal.",
+            "Hornea 12 minutos más hasta que el bacalao quede jugoso y las patatas tiernas y ligeramente doradas.",
         ),
     ),
     RecipeDef(
@@ -845,9 +873,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati y cuece las judías verdes 6 minutos en agua hirviendo.",
-            "Saltea el lomo de cerdo en tiras con aceite de oliva y ajo laminado a fuego alto.",
-            "Añade las judías verdes escurridas, saltea 2 minutos más y sirve con el arroz.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos y escúrrelo; en otro cazo, cuece las judías verdes limpias 6 minutos y escúrrelas.",
+            "Corta el lomo de cerdo en tiras finas y lamina el ajo.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego alto y saltea el lomo con el ajo y una pizca de sal durante 4 minutos hasta dorar.",
+            "Añade las judías verdes escurridas, saltea 2 minutos más para que cojan sabor y sirve caliente acompañado del arroz basmati.",
         ),
     ),
     RecipeDef(
@@ -871,9 +900,10 @@ RECIPES: list[RecipeDef] = [
             _ing("espinacas", 50, "g"),
         ),
         steps=(
-            "Cuece el arroz basmati en agua durante 10-12 minutos.",
-            "Pocha la cebolla con el curry, añade las lentejas lavadas, tomate triturado, leche de coco y 150 ml de agua.",
-            "Cocina a fuego lento 18 minutos hasta espesar, añade las espinacas y sirve con el arroz.",
+            "Cuece el arroz basmati en abundante agua hirviendo con sal durante 10-12 minutos hasta que quede suelto; escúrrelo y resérvalo tapado.",
+            "Pica la cebolla finamente y póchala en una olla a fuego medio con las especias de curry durante 3-4 minutos (puedes añadir un chorrito de agua si hace falta).",
+            "Añade las lentejas rojas lavadas, el tomate triturado, la leche de coco y 150 ml de agua con una pizca de sal.",
+            "Cocina a fuego lento durante 18 minutos removiendo de vez en cuando hasta que las lentejas estén tiernas y el curry espeso; incorpora las espinacas limpias al final y sirve con el arroz.",
         ),
     ),
     RecipeDef(
@@ -897,9 +927,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz integral hasta que esté en su punto.",
-            "Sofríe cebolla y ajo en aceite de oliva, agrega tomate triturado y cocina 6 minutos.",
-            "Incorpora los garbanzos cocidos y las espinacas, guisa 6 minutos más y acompaña con el arroz.",
+            "Cuece el arroz integral en agua hirviendo con sal durante 20 minutos hasta que esté en su punto y escúrrelo.",
+            "Pica la cebolla y el ajo; calienta el aceite de oliva en una olla o sartén honda y sofríe ambos 4 minutos hasta que se ablanden.",
+            "Agrega el tomate triturado con una pizca de sal y cocina 6 minutos a fuego medio.",
+            "Incorpora los garbanzos cocidos escurridos y las espinacas limpias, guisa 6 minutos más removiendo para que las espinacas se integren y sirve acompañado del arroz.",
         ),
     ),
     RecipeDef(
@@ -923,9 +954,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Lava la quinoa y cuécela en el doble de agua durante 14 minutos.",
-            "Saltea ligeramente el pimiento en tiras y calienta las alubias negras escurridas.",
-            "Monta el bol con la quinoa, alubias, pimiento, tomate cherry, aguacate y aliña con limón y aceite.",
+            "Lava bien la quinoa bajo el grifo con un colador fino y cuécela en el doble de su volumen de agua con sal durante 14 minutos hasta que absorba el agua y esté tierna.",
+            "Mientras tanto, corta el pimiento en tiras finas y saltéalo 3-4 minutos; calienta las alubias negras escurridas en la misma sartén 2 minutos.",
+            "Lava los tomates cherry y córtalos por la mitad; corta el aguacate en dados o láminas.",
+            "Monta el bol con la quinoa, las alubias, el pimiento, los tomates cherry y el aguacate, y aliña con zumo de limón, aceite de oliva y sal.",
         ),
     ),
     RecipeDef(
@@ -949,9 +981,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Cuece el arroz basmati y seca bien el tofu antes de cortarlo en cubos.",
-            "Dora el tofu en sartén con aceite de oliva hasta que esté crujiente y retira.",
-            "Saltea brócoli, zanahoria en tiras y ajo 6 minutos, devuelve el tofu con la salsa de soja y sirve sobre el arroz.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos y escúrrelo; seca muy bien el tofu firme con papel de cocina y córtalo en cubos.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y dora los cubos de tofu por todos lados durante 5-6 minutos hasta que queden crujientes; retíralos a un plato.",
+            "En la misma sartén, saltea el brócoli en ramilletes pequeños, la zanahoria en tiras finas y el ajo picado durante 6 minutos (añade una cucharada de agua si quieres que el brócoli se ablande antes).",
+            "Devuelve el tofu a la sartén, vierte la salsa de soja, saltea 1 minuto para que se glasee todo y sirve caliente sobre el arroz.",
         ),
     ),
     RecipeDef(
@@ -974,9 +1007,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Sofríe la cebolla y los champiñones picados en aceite de oliva 5 minutos.",
-            "Añade las lentejas lavadas, tomate triturado y un vaso de agua y cocina 16 minutos.",
-            "Cuece la pasta integral y sirve con la salsa boloñesa vegetal.",
+            "Pica la cebolla finamente y limpia y pica los champiñones en trozos pequeños; calienta el aceite de oliva en un cazo y sofríe ambos 5 minutos.",
+            "Añade las lentejas rojas lavadas, el tomate triturado, un vaso de agua y una pizca de sal; cocina a fuego medio-suave durante 16-18 minutos hasta que las lentejas estén tiernas y la salsa espesa.",
+            "Mientras tanto, cuece la pasta integral en abundante agua hirviendo con sal hasta dejarla al dente y escúrrela.",
+            "Sirve la pasta caliente cubierta con la boloñesa vegetal de lentejas y champiñones.",
         ),
     ),
     RecipeDef(
@@ -999,9 +1033,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Cuece la pasta sin gluten siguiendo los minutos del paquete.",
-            "Saltea el calabacín en dados con ajo y aceite de oliva 5 minutos, añade garbanzos y cherry.",
-            "Saltea 3 minutos más e integra con la pasta recién escurrida.",
+            "Cuece la pasta sin gluten en abundante agua hirviendo con sal siguiendo los minutos indicados en el paquete hasta dejarla al dente; escúrrela.",
+            "Mientras tanto, corta el calabacín en dados pequeños, pica el ajo y lava y parte los tomates cherry por la mitad.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y saltea el calabacín con el ajo y una pizca de sal durante 5 minutos.",
+            "Añade los garbanzos escurridos y los tomates cherry, saltea 3 minutos más e integra todo con la pasta recién escurrida antes de servir.",
         ),
     ),
     RecipeDef(
@@ -1025,9 +1060,10 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 0.5, "ud"),
         ),
         steps=(
-            "Dora los cubos de tofu con aceite de oliva, ajo y curry durante 5 minutos.",
-            "Añade la coliflor en ramilletes pequeños y la leche de coco y cocina tapado 10 minutos.",
-            "Incorpora las espinacas frescas al final y remueve hasta que se integren.",
+            "Seca el tofu firme y córtalo en cubos; separa la coliflor en ramilletes pequeños y pica el ajo.",
+            "Calienta el aceite de oliva en una sartén honda o cazuela y dora el tofu con el ajo y las especias de curry durante 5 minutos hasta que coja color.",
+            "Añade la coliflor, la leche de coco y una pizca de sal; tapa y cocina a fuego medio-suave durante 10-12 minutos hasta que la coliflor esté tierna.",
+            "Incorpora las espinacas frescas limpias al final y remueve durante 1-2 minutos hasta que se ablanden e integren en la salsa.",
         ),
     ),
     RecipeDef(
@@ -1050,9 +1086,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Corta el boniato en dados pequeños y sofríelo con la cebolla y el pimiento 6 minutos.",
-            "Añade las alubias negras, el tomate triturado y medio vaso de agua.",
-            "Cuece a fuego suave 18 minutos hasta que el boniato esté tierno y la salsa densa.",
+            "Pela el boniato y córtalo en dados pequeños; pica la cebolla y corta el pimiento en dados.",
+            "Calienta el aceite de oliva en una olla a fuego medio y sofríe el boniato, la cebolla y el pimiento durante 6-7 minutos.",
+            "Añade las alubias negras escurridas, el tomate triturado, medio vaso de agua y una pizca de sal.",
+            "Cuece tapado a fuego suave durante 18 minutos, removiendo de vez en cuando, hasta que el boniato esté tierno y la salsa densa.",
         ),
     ),
     RecipeDef(
@@ -1076,9 +1113,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Hidrata el cuscús en el mismo volumen de agua caliente tapado 5 minutos y suéltalo con un tenedor.",
-            "Saltea el calabacín en dados con los garbanzos en aceite de oliva 5 minutos.",
-            "Mezcla con el cuscús, los tomates cherry, el queso feta desmenuzado y un toque de limón.",
+            "Coloca el cuscús en un bol con una pizca de sal, añade el mismo volumen de agua hirviendo, tapa y deja hidratar 5 minutos; luego suelta los granos con un tenedor.",
+            "Mientras tanto, corta el calabacín en dados pequeños y saltéalo junto con los garbanzos escurridos en una sartén con el aceite de oliva durante 5-6 minutos.",
+            "Lava los tomates cherry y córtalos por la mitad.",
+            "Mezcla en un bol el cuscús con el salteado de calabacín y garbanzos, los tomates cherry, el queso feta desmenuzado y un toque de zumo de limón.",
         ),
     ),
 
@@ -1106,9 +1144,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 12, "ml"),
         ),
         steps=(
-            "Coloca la lechuga lavada, el pepino en medias lunas y los tomates cherry en un bol grande.",
-            "Añade el atún bien escurrido, las aceitunas y el queso feta en dados.",
-            "Aliña con aceite de oliva virgen extra y mezcla suavemente.",
+            "Lava y escurre bien la lechuga; lava el pepino y córtalo en medias lunas finas; lava y parte los tomates cherry por la mitad.",
+            "Coloca todas las verduras en un bol grande como base.",
+            "Escurre bien el atún en lata y añádelo por encima junto con las aceitunas y el queso feta cortado en dados.",
+            "Aliña con el aceite de oliva virgen extra y una pizca de sal al gusto, mezcla suavemente y sirve fresca.",
         ),
     ),
     RecipeDef(
@@ -1130,9 +1169,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 12, "ml"),
         ),
         steps=(
-            "Pocha el calabacín y la cebolla en láminas finas con aceite de oliva durante 8 minutos.",
-            "Mezcla con los huevos batidos y cuaja la tortilla 2 minutos por lado.",
-            "Sirve acompañada de mezclum de lechugas aliñado.",
+            "Lava el calabacín y córtalo en láminas finas o medias lunas; pica la cebolla en juliana fina.",
+            "Calienta la mayor parte del aceite de oliva en una sartén a fuego medio-bajo y pocha el calabacín y la cebolla con una pizca de sal durante 8-10 minutos hasta que queden tiernos.",
+            "Bate los huevos en un bol con sal, mézclalos con las verduras templadas y cuaja la tortilla a fuego medio 2-3 minutos por cada lado con ayuda de un plato.",
+            "Sirve acompañada del mezclum de lechugas limpio y aliñado con el resto del aceite de oliva.",
         ),
     ),
     RecipeDef(
@@ -1154,9 +1194,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 12, "ml"),
         ),
         steps=(
-            "Saltea el ajo y los champiñones laminados en aceite de oliva 3 minutos.",
-            "Incorpora el pavo picado y cocina a fuego medio-alto 6 minutos.",
-            "Añade el brócoli troceado pequeño con dos cucharadas de agua y tapa 5 minutos hasta que quede tierno.",
+            "Limpia y lamina los champiñones, pica el ajo finamente y corta el brócoli en ramilletes pequeños.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio y saltea el ajo y los champiñones durante 3 minutos hasta que suelten el agua.",
+            "Incorpora el pavo picado con una pizca de sal y pimienta y cocina a fuego medio-alto 6 minutos desmenuzando bien la carne hasta dorar.",
+            "Añade el brócoli con dos cucharadas de agua, tapa la sartén y cocina 5 minutos más hasta que el brócoli quede tierno pero firme.",
         ),
     ),
     RecipeDef(
@@ -1179,9 +1220,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Marca el salmón a la plancha 3-4 minutos por lado y pártelo en trozos.",
-            "Dispón las espinacas frescas, el pepino y el aguacate en un plato hondo.",
-            "Coloca el salmón templado encima y aliña con aceite de oliva y zumo de limón.",
+            "Salpimenta el salmón y cocínalo a la plancha a fuego medio-alto 3-4 minutos por cada lado hasta que esté dorado por fuera y jugoso por dentro; pártelo en trozos o lascas.",
+            "Lava y escurre las espinacas frescas; corta el pepino en rodajas y el aguacate en láminas.",
+            "Dispón las espinacas, el pepino y el aguacate en un plato hondo.",
+            "Coloca el salmón templado encima y aliña con el aceite de oliva, zumo de limón fresco y una pizca de sal.",
         ),
     ),
     RecipeDef(
@@ -1203,9 +1245,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Corta el calabacín en tiras finas o espaguetis vegetales.",
-            "Dora el ajo laminado en aceite de oliva y saltea las gambas 2-3 minutos.",
-            "Añade el calabacín, saltea 3 minutos más y termina con unas gotas de limón.",
+            "Lava el calabacín y córtalo en tiras muy finas o en forma de espaguetis vegetales; lamina el ajo.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio y dora ligeramente el ajo laminado 1 minuto sin que se queme.",
+            "Añade las gambas peladas con una pizca de sal y saltea a fuego medio-alto durante 2-3 minutos hasta que cambien de color.",
+            "Incorpora el calabacín, saltea 3 minutos más hasta que quede tierno pero al dente y termina con unas gotas de zumo de limón.",
         ),
     ),
     RecipeDef(
@@ -1227,9 +1270,10 @@ RECIPES: list[RecipeDef] = [
             _ing("tomate", 70, "g"),
         ),
         steps=(
-            "Cocina la pechuga de pollo en tiras a la plancha hasta dorar.",
-            "Templa ligeramente las tortillas integrales y unta el aguacate en el centro.",
-            "Añade el pollo, la lechuga y el tomate picado y enrolla firmemente.",
+            "Corta la pechuga de pollo en tiras finas, sazona con sal y pimienta y cocínala a la plancha a fuego medio-alto durante 5-6 minutos hasta que esté bien dorada y hecha por dentro.",
+            "Lava la lechuga y pica el tomate en dados pequeños; abre el aguacate y machaca la pulpa ligeramente.",
+            "Templa las tortillas integrales unos segundos en la sartén para que sean flexibles y unta el aguacate en el centro.",
+            "Reparte las tiras de pollo, la lechuga y el tomate picado, enrolla firmemente doblando los bordes y sirve.",
         ),
     ),
     RecipeDef(
@@ -1252,9 +1296,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la quinoa 14 minutos y el huevo en agua hirviendo 10 minutos.",
-            "Pica el tomate, el pepino y el huevo cocido pelado.",
-            "Mezcla todo con la quinoa templada, el atún escurrido y aceite de oliva.",
+            "Lava la quinoa y cuécela en abundante agua hirviendo con sal durante 14 minutos; escúrrela y deja templar. Al mismo tiempo, cuece el huevo en agua hirviendo durante 10 minutos, enfría y pela.",
+            "Lava y pica el tomate y el pepino en dados pequeños; corta el huevo cocido en cuartos o trozos.",
+            "Escurre bien el atún en lata y mézclalo en un bol con la quinoa templada, el tomate, el pepino y el huevo.",
+            "Aliña con el aceite de oliva y una pizca de sal antes de servir.",
         ),
     ),
     RecipeDef(
@@ -1276,9 +1321,10 @@ RECIPES: list[RecipeDef] = [
             _ing("lechuga", 50, "g"),
         ),
         steps=(
-            "Pela y corta las patatas y la cebolla en láminas finas y cocínalas a fuego suave con aceite 15 minutos.",
-            "Mezcla con los huevos batidos con una pizca de sal.",
-            "Cuaja la tortilla 2-3 minutos por cada lado y sirve con ensalada verde.",
+            "Pela las patatas y córtalas en láminas finas e irregulares; corta la cebolla en juliana fina.",
+            "Calienta la mayor parte del aceite de oliva en una sartén a fuego suave y cocina la patata y la cebolla con sal durante 15 minutos, removiendo suavemente, hasta que estén muy tiernas.",
+            "Bate los huevos en un bol amplio con una pizca de sal, mezcla con las patatas y cebolla escurridas y deja reposar 2 minutos.",
+            "Cuaja la tortilla en la sartén a fuego medio 2-3 minutos por cada lado y sirve acompañada de la lechuga limpia y aliñada.",
         ),
     ),
     RecipeDef(
@@ -1300,9 +1346,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Saltea los tomates cherry y las espinacas en aceite de oliva 2 minutos.",
-            "Bate los huevos con el queso cottage y viértelos en la sartén.",
-            "Remueve a fuego medio-bajo hasta conseguir un revuelto muy cremoso.",
+            "Lava los tomates cherry y córtalos por la mitad; lava las espinacas frescas.",
+            "Calienta el aceite de oliva en una sartén antiadherente a fuego medio y saltea los tomates cherry y las espinacas durante 2 minutos hasta que reduzcan.",
+            "Bate los huevos en un bol con el queso cottage y una pizca de sal y pimienta.",
+            "Vierte la mezcla en la sartén y remueve suavemente a fuego medio-bajo durante 3 minutos hasta conseguir un revuelto muy cremoso y jugoso.",
         ),
     ),
     RecipeDef(
@@ -1324,9 +1371,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Corta el boniato en cubos pequeños y saltéalo tapado con la cebolla y aceite 10 minutos.",
-            "Añade el pavo picado y cocina 7 minutos hasta que dore bien.",
-            "Incorpora las espinacas frescas y remueve 2 minutos antes de servir.",
+            "Pela el boniato y córtalo en cubos pequeños de tamaño uniforme; pica la cebolla finamente.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio y saltea el boniato con la cebolla y una pizca de sal tapado durante 10 minutos hasta que esté tierno.",
+            "Añade el pavo picado y cocina a fuego medio-alto 7 minutos desmenuzando la carne hasta que quede bien dorada.",
+            "Incorpora las espinacas frescas limpias y remueve 2 minutos más hasta que se integren antes de servir.",
         ),
     ),
     RecipeDef(
@@ -1349,9 +1397,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Rehoga la cebolla picada en aceite de oliva, añade la patata y el brócoli troceados.",
-            "Cubre con 300 ml de agua y el caldo de verduras y cuece 15 minutos.",
-            "Tritura hasta lograr una crema fina y sirve con queso cheddar rallado por encima.",
+            "Pica la cebolla, pela y trocea la patata en dados y corta el brócoli en ramilletes pequeños.",
+            "Calienta el aceite de oliva en una olla a fuego medio y rehoga la cebolla 3 minutos; añade la patata y el brócoli y rehoga 2 minutos más.",
+            "Cubre con 300 ml de agua y medio cubo de caldo de verduras y cuece durante 15 minutos hasta que la patata esté muy tierna.",
+            "Tritura con la batidora hasta obtener una crema fina y homogénea, ajusta de sal y sirve caliente con el queso cheddar rallado por encima para que funda.",
         ),
     ),
     RecipeDef(
@@ -1374,9 +1423,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cocina la pechuga de pollo a la plancha y córtala en láminas.",
-            "Combina la lechuga, la manzana en dados, el queso feta y las nueces.",
-            "Coloca el pollo templado encima y aliña con aceite de oliva.",
+            "Salpimenta la pechuga de pollo y cocínala a la plancha 4-5 minutos por cada lado hasta que esté dorada y hecha por dentro; déjala templar 2 minutos y córtala en láminas.",
+            "Lava la lechuga y la manzana; corta la manzana en dados medianos y desmenuza el queso feta.",
+            "Combina en un bol la lechuga, la manzana, el queso feta y las nueces troceadas.",
+            "Coloca el pollo templado encima, aliña con el aceite de oliva y una pizca de sal y sirve.",
         ),
     ),
     RecipeDef(
@@ -1399,9 +1449,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati y escalda el edamame congelado 4 minutos.",
-            "Haz los huevos a la plancha con una pizca de aceite de oliva.",
-            "Monta el bowl con el arroz, zanahoria rallada, edamame, aguacate y los huevos encima.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos y escúrrelo; en otro cazo, escalda el edamame congelado durante 4 minutos y escúrrelo.",
+            "Pela y ralla la zanahoria; corta el aguacate en láminas o dados.",
+            "Calienta el aceite de oliva en una sartén antiadherente y haz los huevos a la plancha 3 minutos con una pizca de sal.",
+            "Monta el bowl colocando el arroz basmati de base, reparte la zanahoria rallada, el edamame y el aguacate, y corona con los huevos encima.",
         ),
     ),
     RecipeDef(
@@ -1424,9 +1475,10 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 15, "g"),
         ),
         steps=(
-            "Trocea calabacín, patata y cebolla y rehógalos 4 minutos en aceite de oliva.",
-            "Cubre con 300 ml de agua y medio cubo de caldo de verduras y cuece 15 minutos.",
-            "Tritura fino y sirve con semillas de calabaza crujientes.",
+            "Pela la patata y la cebolla y trocéalas junto con el calabacín limpio en dados medianos.",
+            "Calienta el aceite de oliva en una olla a fuego medio y rehoga todas las verduras durante 4-5 minutos con una pizca de sal.",
+            "Cubre con 300 ml de agua y medio cubo de caldo de verduras y cuece tapado durante 15 minutos hasta que las verduras estén tiernas.",
+            "Tritura fino con la batidora hasta conseguir una crema suave y sirve caliente con las semillas de calabaza crujientes por encima.",
         ),
     ),
     RecipeDef(
@@ -1450,9 +1502,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Cuece el edamame congelado en agua hirviendo 4 minutos y escúrrelo.",
-            "Combina la lechuga, el pepino, los tomates cherry y el aguacate en un bol.",
-            "Añade el edamame templado y aliña con aceite de oliva y zumo de limón.",
+            "Cuece el edamame congelado en agua hirviendo con una pizca de sal durante 4 minutos; escúrrelo bien y deja templar.",
+            "Mientras tanto, lava la lechuga, corta el pepino en rodajas, parte los tomates cherry por la mitad y trocea el aguacate.",
+            "Combina todas las verduras frescas en un bol amplio y añade el edamame templado.",
+            "Aliña con el aceite de oliva, zumo de limón fresco y sal al gusto y mezcla suavemente.",
         ),
     ),
     RecipeDef(
@@ -1475,9 +1528,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Saltea el pimiento en tiras con aceite de oliva 5 minutos hasta ablandar.",
-            "Unta el hummus sobre las tortillas integrales.",
-            "Rellena con espinacas, zanahoria rallada y pimiento salteado y enrolla.",
+            "Corta el pimiento en tiras finas y saltéalo en una sartén con el aceite de oliva durante 5 minutos con una pizca de sal hasta ablandar.",
+            "Pela y ralla la zanahoria; lava y escurre las espinacas frescas.",
+            "Templa ligeramente las tortillas integrales y unta el hummus clásico en el centro de cada una.",
+            "Rellena con las espinacas, la zanahoria rallada y el pimiento salteado, enrolla firme doblando los extremos y sirve.",
         ),
     ),
     RecipeDef(
@@ -1500,9 +1554,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Dora los cubos de tofu firme en aceite de oliva 5 minutos.",
-            "Añade las judías verdes, los champiñones laminados y el ajo picado.",
-            "Saltea 7-8 minutos más y sirve con un toque fresco de zumo de limón.",
+            "Seca el tofu firme con papel de cocina y córtalo en cubos; limpia las judías verdes, lamina los champiñones y pica el ajo.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y dora los cubos de tofu durante 5 minutos hasta que queden crujientes por fuera.",
+            "Añade las judías verdes, los champiñones y el ajo picado con una pizca de sal.",
+            "Saltea durante 7-8 minutos más hasta que las verduras estén tiernas y sirve con un toque fresco de zumo de limón.",
         ),
     ),
     RecipeDef(
@@ -1525,9 +1580,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Sofríe la cebolla y la zanahoria en rodajas en aceite de oliva 4 minutos.",
-            "Añade la patata chascada, 250 ml de agua y medio cubo de caldo y cuece 12 minutos.",
-            "Agrega los guisantes congelados y cocina 5 minutos más antes de servir.",
+            "Pica la cebolla, corta la zanahoria en rodajas y pela y chasca las patatas en trozos medianos.",
+            "Calienta el aceite de oliva en una olla a fuego medio y sofríe la cebolla y la zanahoria durante 4 minutos.",
+            "Añade las patatas, 250 ml de agua y medio cubo de caldo de verduras; cuece a fuego medio durante 12 minutos hasta que la patata empiece a ablandar.",
+            "Agrega los guisantes congelados y cocina 5 minutos más hasta que todo esté tierno y el caldo ligeramente ligado.",
         ),
     ),
     RecipeDef(
@@ -1550,9 +1606,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Mezcla la coliflor en ramilletes y los garbanzos escurridos con aceite y curry.",
-            "Hornea 22 minutos a 200 °C hasta que queden tostados y aromáticos.",
-            "Sirve sobre una base de mezclum de lechugas con unas gotas de limón.",
+            "Precalienta el horno a 200 °C; separa la coliflor en ramilletes medianos y escurre y seca bien los garbanzos cocidos.",
+            "Mezcla la coliflor y los garbanzos en un bol con el aceite de oliva, las especias de curry y una pizca de sal para que se impregnen bien.",
+            "Extiende sobre una bandeja de horno y hornea 22 minutos hasta que queden tostados, crujientes y aromáticos.",
+            "Sirve sobre una base de mezclum de lechugas limpio y termina con unas gotas de zumo de limón.",
         ),
     ),
     RecipeDef(
@@ -1575,9 +1632,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Pocha cebolla y zanahoria troceada en aceite de oliva 4 minutos.",
-            "Añade las lentejas rojas lavadas, la patata en dados, el caldo y 400 ml de agua.",
-            "Cuece 18-20 minutos hasta que las lentejas se deshagan y la sopa quede espesa.",
+            "Pica la cebolla, pela y trocea la zanahoria en rodajas y la patata en dados pequeños.",
+            "Calienta el aceite de oliva en una olla a fuego medio y pocha la cebolla y la zanahoria durante 4-5 minutos.",
+            "Añade las lentejas rojas lavadas, la patata, medio cubo de caldo de verduras y 400 ml de agua con una pizca de sal.",
+            "Cuece a fuego medio-suave durante 18-20 minutos removiendo de vez en cuando hasta que las lentejas se deshagan y la sopa quede espesa y reconfortante.",
         ),
     ),
     RecipeDef(
@@ -1601,9 +1659,10 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Escurre y enjuaga bien las alubias negras.",
-            "Corta en dados el tomate, el pepino y la cebolla fina.",
-            "Mezcla con las aceitunas y aliña con aceite de oliva virgen extra y limón.",
+            "Escurre y enjuaga muy bien las alubias negras bajo el grifo y déjalas escurrir.",
+            "Lava el tomate y el pepino y córtalos en dados medianos; pica la cebolla muy fina.",
+            "Mezcla en un bol las alubias con el tomate, el pepino, la cebolla y las aceitunas.",
+            "Aliña con aceite de oliva virgen extra, zumo de limón fresco y una pizca de sal antes de servir.",
         ),
     ),
 
@@ -1626,8 +1685,8 @@ RECIPES: list[RecipeDef] = [
             _ing("crema_cacahuete", 20, "g"),
         ),
         steps=(
-            "Lava la manzana y córtala en gajos limpios.",
-            "Sirve acompañada de la crema de cacahuete para untar.",
+            "Lava bien la manzana, córtala en cuartos, retira el corazón con las semillas y filetéala en gajos limpios.",
+            "Coloca la crema de cacahuete 100% en un cuenco pequeño y sirve los gajos de manzana alrededor para untar al gusto.",
         ),
     ),
     RecipeDef(
@@ -1647,8 +1706,8 @@ RECIPES: list[RecipeDef] = [
             _ing("hummus", 55, "g"),
         ),
         steps=(
-            "Pela la zanahoria y córtala junto con el pepino en bastones finos.",
-            "Sirve con el hummus clásico en un cuenco pequeño.",
+            "Lava y pela la zanahoria y lava el pepino; corta ambos en bastones finos y alargados de tamaño similar.",
+            "Coloca el hummus clásico en un cuenco pequeño y sirve con los bastones de verdura frescos para mojar.",
         ),
     ),
     RecipeDef(
@@ -1668,8 +1727,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 10, "g"),
         ),
         steps=(
-            "Lava y trocea las fresas en cuartos.",
-            "Mézclalas con el yogur de soja y espolvorea las semillas de chía.",
+            "Lava las fresas, retira las hojas verdes y córtalas en cuartos o láminas.",
+            "Sirve el yogur vegetal de soja bien frío en un cuenco, mezcla con las fresas y espolvorea las semillas de chía por encima.",
         ),
     ),
     RecipeDef(
@@ -1688,7 +1747,8 @@ RECIPES: list[RecipeDef] = [
             _ing("arandanos", 60, "g"),
         ),
         steps=(
-            "Lava los arándanos y sírvelos junto a las almendras naturales.",
+            "Lava los arándanos frescos bajo el grifo y sécalos suavemente con papel de cocina.",
+            "Sírvelos en un cuenco pequeño acompañados de las almendras naturales para un tentempié crujiente.",
         ),
     ),
     RecipeDef(
@@ -1708,8 +1768,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 3, "ml"),
         ),
         steps=(
-            "Cuece el edamame congelado en agua hirviendo 4 minutos y escúrrelo.",
-            "Aliña con unas gotas de zumo de limón, aceite de oliva y una pizca de sal.",
+            "Cuece el edamame congelado en agua hirviendo durante 4 minutos hasta que esté tierno y escúrrelo bien.",
+            "Pásalo a un bol y aliña en caliente con unas gotas de zumo de limón, el aceite de oliva y una pizca de sal.",
         ),
     ),
     RecipeDef(
@@ -1728,7 +1788,8 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 20, "g"),
         ),
         steps=(
-            "Pela el plátano y acompáñalo con las nueces peladas.",
+            "Pela el plátano maduro y córtalo en rodajas o consúmelo entero.",
+            "Acompáñalo con las nueces peladas troceadas ligeramente para combinar textura suave y crujiente.",
         ),
     ),
     RecipeDef(
@@ -1747,7 +1808,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceitunas", 45, "g"),
         ),
         steps=(
-            "Escurre las aceitunas y sírvelas junto con las semillas de calabaza.",
+            "Escurre bien las aceitunas de su líquido de conserva.",
+            "Sírvelas en un cuenco pequeño mezcladas o acompañadas de las semillas de calabaza crujientes.",
         ),
     ),
     RecipeDef(
@@ -1767,8 +1829,8 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 10, "g"),
         ),
         steps=(
-            "Sirve el yogur griego natural en un bol.",
-            "Añade los arándanos lavados y un hilo de miel.",
+            "Sirve el yogur griego natural bien frío en un bol pequeño.",
+            "Lava los arándanos frescos, repártelos por encima y termina con un hilo de miel natural antes de comer.",
         ),
     ),
     RecipeDef(
@@ -1787,7 +1849,8 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 20, "g"),
         ),
         steps=(
-            "Coloca el yogur griego en un cuenco y añade las nueces troceadas.",
+            "Coloca el yogur griego en un cuenco y remuévelo ligeramente para que quede más cremoso.",
+            "Trocea las nueces peladas con las manos y repártelas por encima para aportar un toque crujiente.",
         ),
     ),
     RecipeDef(
@@ -1806,7 +1869,8 @@ RECIPES: list[RecipeDef] = [
             _ing("almendras", 20, "g"),
         ),
         steps=(
-            "Corta el queso cheddar irlandés en dados y acompáñalo con las almendras.",
+            "Corta el queso cheddar irlandés en dados regulares de tamaño bocado.",
+            "Sírvelos en un plato pequeño acompañados de las almendras naturales.",
         ),
     ),
     RecipeDef(
@@ -1826,8 +1890,8 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Cuece los huevos en agua hirviendo durante 10 minutos, enfría y pela.",
-            "Sirve partidos por la mitad junto al aguacate laminado y unas gotas de limón.",
+            "Cuece los huevos en agua hirviendo durante 10 minutos; pásalos a agua fría 2 minutos para pelarlos con facilidad.",
+            "Pártelos por la mitad, sazona con una pizca de sal y sirve junto al aguacate laminado y unas gotas de zumo de limón.",
         ),
     ),
     RecipeDef(
@@ -1847,8 +1911,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 12, "g"),
         ),
         steps=(
-            "Coloca el queso cottage en un bol y añade las fresas troceadas.",
-            "Espolvorea semillas de calabaza por encima.",
+            "Lava las fresas, retira el tallo verde y córtalas en dados o cuartos.",
+            "Coloca el queso cottage en un bol, reparte las fresas por encima y espolvorea las semillas de calabaza.",
         ),
     ),
     RecipeDef(
@@ -1868,8 +1932,8 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 15, "g"),
         ),
         steps=(
-            "Trocea la manzana en dados pequeños y mézclala con el queso cottage.",
-            "Añade las nueces picadas para dar un toque crujiente.",
+            "Lava la manzana, retira el corazón y córtala en dados pequeños y crujientes.",
+            "Mézclala en un bol con el queso cottage y termina añadiendo las nueces picadas por encima.",
         ),
     ),
     RecipeDef(
@@ -1890,8 +1954,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 3, "ml"),
         ),
         steps=(
-            "Tuesta la rebanada de pan integral y reparte el tomate picado encima.",
-            "Añade el atún escurrido y un hilo mínimo de aceite de oliva.",
+            "Tuesta la rebanada de pan integral hasta que quede dorada y crujiente; pica el tomate en dados pequeños.",
+            "Reparte el tomate sobre la tostada, añade el atún bien escurrido y termina con un hilo mínimo de aceite de oliva y una pizca de sal.",
         ),
     ),
     RecipeDef(
@@ -1912,8 +1976,8 @@ RECIPES: list[RecipeDef] = [
             _ing("crema_cacahuete", 15, "g"),
         ),
         steps=(
-            "Introduce todos los ingredientes en la batidora.",
-            "Tritura 30 segundos hasta obtener un batido suave y sirve frío.",
+            "Pela el plátano y trocéalo; introduce en el vaso de la batidora la leche, el plátano, los copos de avena y la crema de cacahuete.",
+            "Tritura a máxima potencia durante 30-40 segundos hasta obtener un batido suave y sin grumos y sirve bien frío.",
         ),
     ),
     RecipeDef(
@@ -1933,8 +1997,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceitunas", 25, "g"),
         ),
         steps=(
-            "Cuece los huevos 10 minutos, pélalos y córtalos en cuartos.",
-            "Acompaña con tomates cherry lavados y aceitunas.",
+            "Cuece los huevos en agua hirviendo durante 10 minutos, enfríalos bajo el grifo, pélalos y córtalos en cuartos.",
+            "Lava los tomates cherry y sírvelos junto a los huevos con una pizca de sal y las aceitunas.",
         ),
     ),
     # =========================================================================
@@ -1959,8 +2023,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Tuesta el pan integral y unta una capa generosa de hummus.",
-            "Coloca encima rodajas de tomate y pepino con un hilo de aceite de oliva.",
+            "Tuesta las rebanadas de pan integral hasta que estén crujientes; corta el tomate y el pepino en rodajas finas.",
+            "Unta una capa generosa de hummus sobre las tostadas, coloca el tomate y el pepino encima y termina con un hilo de aceite de oliva.",
         ),
     ),
     RecipeDef(
@@ -1982,8 +2046,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Saltea los champiñones laminados y las espinacas con aceite de oliva.",
-            "Añade los huevos batidos, remueve hasta cuajar y sirve con pan integral tostado.",
+            "Limpia y lamina los champiñones; lava y escurre las espinacas frescas.",
+            "Calienta el aceite de oliva en una sartén a fuego medio y saltea los champiñones 3 minutos hasta dorar; añade las espinacas 1 minuto hasta que reduzcan.",
+            "Vierte los huevos batidos con una pizca de sal, remueve suavemente hasta que cuajen jugosos y sirve acompañado del pan integral recién tostado.",
         ),
     ),
     RecipeDef(
@@ -2004,8 +2069,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 12, "g"),
         ),
         steps=(
-            "Sirve el yogur de soja en un bol y mezcla con la avena y la chía.",
-            "Decora con las fresas troceadas por encima.",
+            "Sirve el yogur de soja en un bol y mezcla bien con los copos de avena y las semillas de chía; deja reposar 3 minutos para que hidraten ligeramente.",
+            "Lava las fresas, córtalas en láminas o trozos y repártelas por encima para decorar.",
         ),
     ),
     RecipeDef(
@@ -2026,8 +2091,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Saltea las espinacas brevemente en la sartén con aceite de oliva.",
-            "Vierte los huevos batidos con el queso feta desmenuzado y cuaja la tortilla.",
+            "Lava y escurre las espinacas frescas; calienta el aceite de oliva en una sartén antiadherente a fuego medio y saltéalas 1-2 minutos hasta que reduzcan su volumen.",
+            "Bate los huevos en un bol con una pizca de sal y pimienta y añade el queso feta desmenuzado.",
+            "Vierte la mezcla sobre las espinacas en la sartén y cuaja la tortilla a fuego medio-suave 2-3 minutos por cada lado antes de servir.",
         ),
     ),
     RecipeDef(
@@ -2048,8 +2114,9 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 15, "g"),
         ),
         steps=(
-            "Ralla la zanahoria fina y cuécela con la avena y la bebida de avena 6 minutos.",
-            "Sirve caliente con las nueces troceadas por encima.",
+            "Pela la zanahoria y rállala muy fina para que se cocine rápido y se integre bien.",
+            "Coloca la zanahoria rallada, los copos de avena y la bebida de avena en un cazo a fuego medio y cocina 6-7 minutos removiendo hasta lograr una textura cremosa.",
+            "Sirve caliente en un bol con las nueces troceadas por encima.",
         ),
     ),
     RecipeDef(
@@ -2070,8 +2137,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 12, "g"),
         ),
         steps=(
-            "Tuesta el pan sin gluten y reparte el queso cottage encima.",
-            "Añade las fresas laminadas y las semillas de calabaza.",
+            "Tuesta las rebanadas de pan sin gluten hasta que queden firmes y doradas; lava y lamina las fresas.",
+            "Reparte el queso cottage sobre las tostadas, coloca las fresas laminadas encima y espolvorea las semillas de calabaza.",
         ),
     ),
     RecipeDef(
@@ -2094,8 +2161,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz integral según indicaciones del envase.",
-            "Sofríe la cebolla picada, añade los garbanzos, el curry y las espinacas, y mezcla con el arroz.",
+            "Cuece el arroz integral en abundante agua hirviendo con una pizca de sal siguiendo el tiempo del envase (unos 20 minutos) hasta que quede tierno y escúrrelo bien.",
+            "Mientras tanto, pica la cebolla finamente, escurre los garbanzos cocidos y lava y escurre las espinacas frescas.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio, sofríe la cebolla 4 minutos hasta que esté transparente, añade los garbanzos y las especias de curry y saltea 3 minutos.",
+            "Incorpora las espinacas y el arroz integral cocido, mezcla bien durante 2 minutos hasta que las espinacas se integren y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -2117,8 +2186,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la pasta integral al dente.",
-            "Dora la pechuga de pollo en dados con el pimiento, añade el tomate triturado y mezcla con la pasta.",
+            "Cuece la pasta integral en abundante agua hirviendo con sal hasta dejarla al dente; escúrrela reservando un par de cucharadas del agua de cocción.",
+            "Corta la pechuga de pollo en dados medianos y el pimiento en tiras o dados.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y dora el pollo con una pizca de sal durante 4-5 minutos; añade el pimiento y saltea 3 minutos más.",
+            "Vierte el tomate triturado, cocina 4 minutos a fuego suave e integra la pasta con un chorrito del agua de cocción antes de servir.",
         ),
     ),
     RecipeDef(
@@ -2140,8 +2211,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la quinoa y el brócoli al vapor.",
-            "Saltea el tofu en dados con aceite de oliva y salsa de soja, y sirve sobre la quinoa y el brócoli.",
+            "Lava bien la quinoa bajo el grifo y cuécela en el doble de agua con sal durante 13-14 minutos; en los últimos 5 minutos, cuece el brócoli en ramilletes al vapor.",
+            "Seca el tofu firme con papel de cocina y córtalo en dados medianos.",
+            "Calienta el aceite de oliva en una sartén a fuego medio-alto y dora los dados de tofu durante 5 minutos hasta que queden crujientes; añade la salsa de soja al final para que se glaseen.",
+            "Sirve la quinoa y el brócoli en un bol y coloca el tofu salteado por encima.",
         ),
     ),
     RecipeDef(
@@ -2164,8 +2237,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Dora el lomo en dados con la cebolla y añade el tomate triturado.",
-            "Incorpora las patatas chascadas y las judías verdes, cubre con agua y cocina 18 minutos.",
+            "Corta el lomo de cerdo en dados medianos, pica la cebolla, pela y chasca las patatas y despunta y trocea las judías verdes.",
+            "Calienta el aceite de oliva en una olla a fuego medio-alto y dora el lomo de cerdo con una pizca de sal durante 4 minutos; añade la cebolla y sofríe 3 minutos más.",
+            "Incorpora el tomate triturado, remueve 2 minutos y añade las patatas y las judías verdes.",
+            "Cubre justo a ras con agua, tapa y cocina a fuego medio-suave durante 18-20 minutos hasta que las patatas estén tiernas y el caldo haya espesado ligeramente.",
         ),
     ),
     RecipeDef(
@@ -2188,8 +2263,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 12, "ml"),
         ),
         steps=(
-            "Cocina el muslo de pollo troceado a la plancha hasta dorar.",
-            "Sirve sobre lechuga, pepino, aguacate y queso feta aliñados con aceite de oliva.",
+            "Salpimenta los muslos de pollo troceados y cocínalos a la plancha a fuego medio-alto durante 6-7 minutos hasta que estén bien dorados por fuera y jugosos por dentro.",
+            "Lava la lechuga y el pepino; corta el pepino en medias lunas, el aguacate en láminas y el queso feta en dados.",
+            "Monta una base fresca en un bol amplio con la lechuga, el pepino, el aguacate y el queso feta.",
+            "Coloca el pollo templado encima, aliña con el aceite de oliva y una pizca de sal y sirve.",
         ),
     ),
     RecipeDef(
@@ -2211,8 +2288,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Hidrata el cuscús con agua caliente 5 minutos.",
-            "Saltea el calabacín en dados, mezcla con las lentejas cocidas, el cuscús y zumo de limón.",
+            "Coloca el cuscús en un bol con una pizca de sal, añade el mismo volumen de agua hirviendo, tapa y deja hidratar 5 minutos; suelta los granos con un tenedor.",
+            "Corta el calabacín en dados pequeños y saltéalo en una sartén con el aceite de oliva durante 6 minutos hasta que quede tierno y dorado.",
+            "Escurre las lentejas cocidas y mézclalas en el bol con el cuscús, el calabacín, el zumo de limón fresco y sal al gusto.",
         ),
     ),
     RecipeDef(
@@ -2234,8 +2312,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Saltea el tofu en cubos con aceite de oliva hasta que quede dorado.",
-            "Añade el calabacín y los champiñones, cocina 6 minutos y termina con salsa de soja.",
+            "Seca el tofu firme con papel de cocina y córtalo en cubos; corta el calabacín en medias lunas y limpia y lamina los champiñones.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y dora el tofu durante 5 minutos hasta que quede crujiente.",
+            "Añade el calabacín y los champiñones y saltea 6 minutos más removiendo hasta que suelten el agua y se doren.",
+            "Vierte la salsa de soja al final, saltea 1 minuto para que se impregnen bien y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -2257,8 +2337,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Escurre los garbanzos y el atún y mézclalos en un bol.",
-            "Añade el pimiento y la cebolla picados finos con aceite de oliva.",
+            "Escurre y enjuaga bien los garbanzos cocidos y escurre el atún en lata; pica el pimiento y la cebolla muy finos.",
+            "Coloca los garbanzos y el atún en un bol amplio.",
+            "Añade el pimiento y la cebolla picados, aliña con el aceite de oliva virgen extra y una pizca de sal y mezcla suavemente.",
         ),
     ),
     RecipeDef(
@@ -2281,8 +2362,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece el boniato y la zanahoria troceados en caldo de verduras 15 minutos.",
-            "Añade las lentejas, tritura hasta obtener una crema suave y sirve con semillas de calabaza.",
+            "Pela el boniato y la zanahoria y córtalos en trozos medianos.",
+            "Calienta el aceite de oliva en una olla a fuego medio, rehoga el boniato y la zanahoria 3 minutos, cubre con agua y medio cubo de caldo de verduras y cuece 15 minutos hasta que estén tiernos.",
+            "Añade las lentejas cocidas (o rojas lavadas cocidas 10 minutos más) y tritura con la batidora hasta obtener una crema suave y homogénea.",
+            "Ajusta de sal y sirve caliente con las semillas de calabaza por encima.",
         ),
     ),
     RecipeDef(
@@ -2304,8 +2387,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 12, "ml"),
         ),
         steps=(
-            "Saltea los ramilletes de coliflor con ajo picado y aceite de oliva hasta que estén tiernos.",
-            "Cocina el bacalao a la plancha 3 minutos por lado y rocía con zumo de limón.",
+            "Separa la coliflor en ramilletes pequeños y lamina el ajo.",
+            "Calienta la mitad del aceite de oliva en una sartén amplia y saltea la coliflor con el ajo y una pizca de sal durante 7-8 minutos (tapando 2 minutos si hace falta) hasta que esté tierna y tostada.",
+            "En otra sartén o en la misma plancha con el resto del aceite, cocina el filete de bacalao a la plancha 3-4 minutos por cada lado con sal.",
+            "Sirve el bacalao caliente sobre la coliflor y rocía todo con el zumo de limón fresco.",
         ),
     ),
     RecipeDef(
@@ -2327,8 +2412,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Saltea la patata en dados pequeños junto con la cebolla y las judías verdes.",
-            "Incorpora los huevos batidos y remueve suavemente hasta cuajar.",
+            "Pela la patata y córtala en dados muy pequeños; pica la cebolla y trocea las judías verdes limpias.",
+            "Calienta el aceite de oliva en una sartén a fuego medio y saltea la patata con la cebolla y las judías verdes tapadas durante 10 minutos con una pizca de sal hasta que la patata esté tierna.",
+            "Bate los huevos en un bol con sal, viértelos sobre las verduras y remueve suavemente a fuego bajo durante 2-3 minutos hasta que cuajen jugosos.",
         ),
     ),
     RecipeDef(
@@ -2350,8 +2436,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Dora el pavo picado con el pimiento en tiras y las espinacas.",
-            "Añade el queso cheddar rallado por encima y deja fundir 1 minuto.",
+            "Corta el pimiento en tiras finas y lava las espinacas frescas.",
+            "Calienta el aceite de oliva en una sartén a fuego medio-alto y dora el pavo picado con el pimiento y una pizca de sal durante 6 minutos.",
+            "Incorpora las espinacas 1 minuto hasta que reduzcan su volumen.",
+            "Espolvorea el queso cheddar rallado por encima, tapa la sartén 1 minuto para que funda bien y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -2371,8 +2459,8 @@ RECIPES: list[RecipeDef] = [
             _ing("salsa_soja", 5, "ml"),
         ),
         steps=(
-            "Cuece el edamame al vapor o en agua hirviendo 4 minutos.",
-            "Escurre y aliña con unas gotas de limón y salsa de soja.",
+            "Cuece el edamame congelado al vapor o en agua hirviendo durante 4 minutos hasta que esté tierno; escúrrelo bien.",
+            "Pásalo a un cuenco y aliña en caliente con unas gotas de zumo de limón y la salsa de soja.",
         ),
     ),
     RecipeDef(
@@ -2392,8 +2480,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 10, "g"),
         ),
         steps=(
-            "Sirve el yogur de soja en un cuenco y mezcla las semillas de chía.",
-            "Corona con los arándanos frescos.",
+            "Sirve el yogur de soja en un cuenco y mezcla bien con las semillas de chía; deja reposar 2-3 minutos.",
+            "Lava los arándanos frescos y repártelos por encima justo antes de comer.",
         ),
     ),
     RecipeDef(
@@ -2413,8 +2501,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 10, "g"),
         ),
         steps=(
-            "Corta la zanahoria en bastones finos.",
-            "Sirve con el hummus espolvoreado con semillas de calabaza.",
+            "Lava, pela y corta la zanahoria en bastones finos y crujientes.",
+            "Sirve el hummus en un cuenco pequeño espolvoreado con las semillas de calabaza por encima.",
         ),
     ),
     RecipeDef(
@@ -2433,8 +2521,8 @@ RECIPES: list[RecipeDef] = [
             _ing("almendras", 20, "g"),
         ),
         steps=(
-            "Lava las fresas y córtalas por la mitad.",
-            "Acompaña con un puñado de almendras naturales.",
+            "Lava bien las fresas, retira las hojas verdes y córtalas por la mitad o en cuartos.",
+            "Sírvelas en un plato o cuenco acompañadas de las almendras naturales.",
         ),
     ),
     RecipeDef(
@@ -2454,7 +2542,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceitunas", 25, "g"),
         ),
         steps=(
-            "Trocea el pepino en medias lunas y mezcla con el queso feta en dados y las aceitunas.",
+            "Lava el pepino y córtalo en medias lunas finas; corta el queso feta en dados pequeños.",
+            "Mezcla en un cuenco con las aceitunas escurridas y sirve fresco.",
         ),
     ),
     RecipeDef(
@@ -2474,8 +2563,8 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 10, "g"),
         ),
         steps=(
-            "Coloca el yogur griego en un bol con los frutos rojos.",
-            "Añade un hilo de miel por encima y mezcla ligeramente.",
+            "Coloca el yogur griego natural en un bol y añade los frutos rojos ligeramente descongelados.",
+            "Termina con un hilo de miel natural por encima y mezcla suavemente al gusto.",
         ),
     ),
     # =========================================================================
@@ -2499,8 +2588,9 @@ RECIPES: list[RecipeDef] = [
             _ing("fresas", 80, "g"),
         ),
         steps=(
-            "Tritura la avena con el yogur griego y la leche hasta obtener una masa homogénea.",
-            "Cocina en waflera o sartén antiadherente 3 minutos por lado y sirve con fresas frescas.",
+            "Coloca los copos de avena, el yogur griego y la leche en la batidora y tritura 30 segundos hasta lograr una masa homogénea y ligeramente espesa.",
+            "Calienta una waflera o sartén antiadherente a fuego medio y cocina porciones de masa durante 3 minutos por cada lado hasta que queden doradas.",
+            "Lava y lamina las fresas frescas y sírvelas por encima de los waffles templados.",
         ),
     ),
     RecipeDef(
@@ -2521,8 +2611,9 @@ RECIPES: list[RecipeDef] = [
             _ing("almendras", 15, "g"),
         ),
         steps=(
-            "Cuece la avena con la leche y la manzana troceada en dados pequeños durante 5 minutos.",
-            "Sirve caliente con las almendras picadas por encima.",
+            "Lava la manzana, retira el corazón y córtala en dados pequeños.",
+            "Cuece los copos de avena con la leche y la manzana en un cazo a fuego medio durante 5-6 minutos removiendo con frecuencia hasta que espese y quede cremoso.",
+            "Sirve caliente en un bol y espolvorea las almendras picadas por encima.",
         ),
     ),
     RecipeDef(
@@ -2544,8 +2635,9 @@ RECIPES: list[RecipeDef] = [
             _ing("queso_cheddar", 25, "g"),
         ),
         steps=(
-            "Mezcla la zanahoria rallada fina con la avena y los huevos batidos y cuaja la base en la sartén.",
-            "Cubre con tomate triturado y queso cheddar, tapa 2 minutos para que funda y sirve.",
+            "Pela y ralla la zanahoria muy fina; mézclala en un bol con los copos de avena, los huevos batidos y una pizca de sal hasta obtener una masa ligada.",
+            "Vierte la mezcla en una sartén antiadherente a fuego medio-bajo extendiéndola como una base redonda y cocina 4 minutos hasta que cuaje; dale la vuelta con cuidado.",
+            "Cubre con el tomate triturado y el queso cheddar rallado, tapa la sartén 2-3 minutos hasta que el queso funda por completo y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -2569,8 +2661,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati y resérvalo.",
-            "Saltea a fuego vivo la cebolla, el pimiento y el tomate en tiras, añade el bacalao en dados y la salsa de soja, y sirve con el arroz.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos hasta que quede suelto; escúrrelo y resérvalo tapado.",
+            "Corta la cebolla en juliana, el pimiento en tiras, el tomate en gajos finos y el bacalao en dados medianos.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego vivo y saltea la cebolla, el pimiento y el tomate durante 4 minutos; añade el bacalao y la salsa de soja y saltea 4 minutos más sin deshacer el pescado.",
+            "Sirve caliente acompañado del arroz basmati.",
         ),
     ),
     RecipeDef(
@@ -2593,8 +2687,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la quinoa y el brócoli al vapor.",
-            "Prepara un sofrito rápido de cebolla y tomate triturado, cocina el bacalao 5 minutos en la salsa y sirve sobre la quinoa.",
+            "Lava la quinoa y cuécela en abundante agua hirviendo con sal durante 13-14 minutos; en los últimos 5 minutos, cuece el brócoli en ramilletes al vapor.",
+            "Pica la cebolla finamente y sofríela en una sartén con el aceite de oliva durante 4 minutos; añade el tomate triturado con una pizca de sal y cocina 5 minutos.",
+            "Coloca el bacalao limpio sobre la salsa de tomate, tapa y cocina 5 minutos a fuego suave hasta que quede jugoso.",
+            "Sirve el bacalao con su salsa sobre la quinoa y acompaña con el brócoli.",
         ),
     ),
     RecipeDef(
@@ -2617,8 +2713,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Mezcla la avena, la zanahoria rallada, el atún escurrido y el huevo hasta formar tortitas.",
-            "Dóralas en la sartén con aceite de oliva 3 minutos por lado y acompaña con lechuga fresca.",
+            "Pela y ralla la zanahoria muy fina; escurre muy bien el atún en lata.",
+            "Mezcla en un bol los copos de avena, la zanahoria rallada, el atún, el huevo batido y una pizca de sal hasta conseguir una masa moldeable; deja reposar 3 minutos.",
+            "Forma tortitas compactas y dóralas en una sartén con el aceite de oliva a fuego medio durante 3 minutos por cada lado.",
+            "Sirve calientes acompañadas de la lechuga fresca limpia.",
         ),
     ),
     RecipeDef(
@@ -2642,8 +2740,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati.",
-            "Saltea la pechuga en tiras con brócoli, champiñones, pimiento y salsa de soja a fuego medio-alto y sirve junto al arroz.",
+            "Cuece el arroz basmati en abundante agua hirviendo con sal durante 10-12 minutos hasta que esté suelto; escúrrelo y resérvalo.",
+            "Corta la pechuga de pollo en tiras, separa el brócoli en ramilletes pequeños, lamina los champiñones y corta el pimiento en tiras.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y dora el pollo 4 minutos; añade las verduras y saltea 5-6 minutos más hasta que queden al dente.",
+            "Vierte la salsa de soja, mezcla 1 minuto a fuego vivo y sirve caliente junto al arroz.",
         ),
     ),
     RecipeDef(
@@ -2666,8 +2766,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Saltea la cebolla y el brócoli en ramilletes pequeños, añade el tomate triturado y la avena.",
-            "Cocina 6 minutos hasta espesar, cubre con queso cheddar y tapa 2 minutos para fundir.",
+            "Pica la cebolla finamente y corta el brócoli en ramilletes muy pequeños.",
+            "Calienta el aceite de oliva en una sartén a fuego medio y saltea la cebolla y el brócoli durante 5 minutos; añade el tomate triturado, los copos de avena y una pizca de sal.",
+            "Cocina a fuego suave durante 6 minutos removiendo hasta que la avena absorba el líquido y espese.",
+            "Cubre con el queso cheddar rallado, tapa 2 minutos para que funda bien y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -2690,8 +2792,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la patata, aplástala y mézclala con el atún escurrido y el huevo para formar bolitas.",
-            "Dóralas en sartén con aceite de oliva y sirve con ensalada de lechuga y tomate.",
+            "Pela la patata, córtala en trozos y cuécela en agua hirviendo con sal durante 12 minutos hasta que esté tierna; escúrrela y aplástala con un tenedor.",
+            "Mezcla el puré de patata templado con el atún bien escurrido, el huevo batido y una pizca de sal, y forma bolitas compactas con las manos.",
+            "Dóralas en una sartén con el aceite de oliva a fuego medio durante 4-5 minutos girándolas para que queden crujientes por todos lados.",
+            "Sirve acompañadas de una ensalada fresca de lechuga limpia y tomate troceado.",
         ),
     ),
     RecipeDef(
@@ -2714,8 +2818,9 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Dispón la lechuga, los tomates cherry partidos y el aguacate en dados en un bol.",
-            "Añade el atún escurrido y aliña con aceite de oliva y zumo de limón.",
+            "Lava y escurre bien la lechuga; lava y corta los tomates cherry por la mitad y trocea el aguacate en dados medianos.",
+            "Dispón todo en un bol amplio y añade el atún bien escurrido por encima.",
+            "Aliña con el aceite de oliva, zumo de limón fresco y una pizca de sal, mezcla suavemente y sirve.",
         ),
     ),
     RecipeDef(
@@ -2735,8 +2840,9 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 10, "g"),
         ),
         steps=(
-            "Tritura la mitad de las fresas con el yogur griego hasta lograr una crema rosada.",
-            "Sirve con el resto de las fresas picadas y las semillas de chía.",
+            "Lava bien las fresas y retira las hojas verdes; reserva la mitad picadas en trozos pequeños.",
+            "Tritura la otra mitad de las fresas con el yogur griego hasta lograr una crema rosada y homogénea.",
+            "Sirve en un cuenco coronado con las fresas picadas y las semillas de chía.",
         ),
     ),
     RecipeDef(
@@ -2757,8 +2863,8 @@ RECIPES: list[RecipeDef] = [
             _ing("limon", 0.25, "ud"),
         ),
         steps=(
-            "Mezcla el atún escurrido con cebolla muy picada y zumo de limón.",
-            "Rellena el hueco del medio aguacate y sirve al momento.",
+            "Escurre muy bien el atún en lata y mézclalo en un cuenco con la cebolla picada muy fina, el zumo de limón y una pizca de sal.",
+            "Abre el aguacate, retira el hueso y rellena el hueco central con la mezcla de atún antes de servir.",
         ),
     ),
     # =========================================================================
@@ -2782,8 +2888,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aguacate", 0.35, "ud"),
         ),
         steps=(
-            "Tuesta el pan integral y reparte el queso cottage por encima.",
-            "Añade rodajas de tomate y aguacate antes de servir.",
+            "Tuesta las rebanadas de pan integral hasta que queden crujientes; lava y corta el tomate y el aguacate en rodajas finas.",
+            "Reparte el queso cottage de forma uniforme sobre las tostadas.",
+            "Coloca encima las rodajas de tomate y aguacate con una pizca de sal y pimienta al gusto.",
         ),
     ),
     RecipeDef(
@@ -2805,8 +2912,8 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 15, "g"),
         ),
         steps=(
-            "Mezcla la avena con el yogur griego y la leche en un vaso o bol.",
-            "Corona con los arándanos y las nueces troceadas.",
+            "Mezcla los copos de avena con el yogur griego y la leche en un vaso amplio o bol hasta que quede cremoso; deja reposar 5 minutos.",
+            "Lava los arándanos frescos, trocea las nueces y corona el vaso por encima antes de servir.",
         ),
     ),
     RecipeDef(
@@ -2828,8 +2935,9 @@ RECIPES: list[RecipeDef] = [
             _ing("almendras", 15, "g"),
         ),
         steps=(
-            "Tritura el plátano con las espinacas y la bebida de avena hasta lograr una crema verde.",
-            "Sirve en un bol con semillas de chía y almendras laminadas.",
+            "Pela el plátano y trocéalo; coloca en la batidora el plátano, las espinacas limpias y la bebida de avena.",
+            "Tritura a máxima potencia durante 40 segundos hasta obtener una crema verde suave y sin trozos.",
+            "Vierte en un bol y decora por encima con las semillas de chía y las almendras laminadas.",
         ),
     ),
     RecipeDef(
@@ -2852,8 +2960,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati.",
-            "Saltea la cebolla y el calabacín con el pavo picado y el curry durante 8 minutos, y sirve con el arroz.",
+            "Cuece el arroz basmati en abundante agua hirviendo con sal durante 10-12 minutos hasta que quede suelto; escúrrelo y resérvalo.",
+            "Pica la cebolla finamente y corta el calabacín en dados medianos.",
+            "Calienta el aceite de oliva en una sartén amplia a fuego medio-alto y saltea la cebolla y el calabacín 3 minutos; añade el pavo picado, las especias de curry y sal y cocina 6-8 minutos hasta dorar.",
+            "Sirve el salteado caliente acompañado del arroz basmati.",
         ),
     ),
     RecipeDef(
@@ -2876,8 +2986,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece o asa las patatas partidas por la mitad hasta que estén tiernas.",
-            "Rellena con el atún escurrido, tomate picado, queso feta y sirve sobre lechuga con aceite de oliva.",
+            "Lava las patatas, pártelas por la mitad y cuécelas o ásalas durante 20 minutos hasta que estén tiernas al pincharlas.",
+            "Escurre el atún en lata y pica el tomate en dados pequeños; lava y escurre la lechuga.",
+            "Ahueca ligeramente el centro de cada patata y rellena con el atún, el tomate picado y el queso feta desmenuzado.",
+            "Sirve sobre una cama de lechuga fresca aliñada con el aceite de oliva y una pizca de sal.",
         ),
     ),
     RecipeDef(
@@ -2899,8 +3011,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz integral y asa o saltea el boniato en dados hasta dorar.",
-            "Mezcla en un bol con las alubias negras, las espinacas frescas y aceite de oliva.",
+            "Cuece el arroz integral en agua hirviendo con sal durante 20 minutos hasta que esté tierno y escúrrelo.",
+            "Mientras tanto, pela el boniato, córtalo en dados pequeños y ásalo o saltéalo en una sartén con el aceite de oliva durante 12 minutos hasta que quede dorado y tierno.",
+            "Escurre y enjuaga las alubias negras y lava las espinacas frescas.",
+            "Monta el bol con el arroz integral, el boniato, las alubias y las espinacas, y termina con una pizca de sal y un hilo de aceite de oliva si lo deseas.",
         ),
     ),
     RecipeDef(
@@ -2923,8 +3037,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece la coliflor, la patata y la cebolla en caldo de verduras 15 minutos.",
-            "Tritura con el aceite de oliva hasta obtener una crema fina y sirve con semillas de calabaza.",
+            "Separa la coliflor en ramilletes, pela y trocea la patata y pica la cebolla.",
+            "Cuece la coliflor, la patata y la cebolla en 350 ml de agua con medio cubo de caldo de verduras durante 15-16 minutos hasta que estén muy tiernas.",
+            "Añade el aceite de oliva y tritura con la batidora hasta obtener una crema fina y sedosa; ajusta de sal.",
+            "Sirve bien caliente con las semillas de calabaza por encima.",
         ),
     ),
     RecipeDef(
@@ -2946,8 +3062,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece o saltea el boniato en dados y las judías verdes con ajo picado.",
-            "Cocina la pechuga de pollo a la plancha y sirve junto a la guarnición.",
+            "Pela el boniato y córtalo en dados pequeños; despunta las judías verdes y pica el ajo.",
+            "Cuece o saltea el boniato y las judías verdes en una sartén con la mitad del aceite de oliva, el ajo picado y una pizca de sal durante 12 minutos hasta que queden tiernos.",
+            "Mientras tanto, salpimenta la pechuga de pollo y cocínala a la plancha con el resto del aceite durante 4-5 minutos por lado hasta dorar.",
+            "Sirve el pollo caliente junto a la guarnición de boniato y judías verdes.",
         ),
     ),
     RecipeDef(
@@ -2970,8 +3088,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece la quinoa y déjala templar.",
-            "Mezcla con los garbanzos, pepino, tomate picado, queso feta y aceite de oliva.",
+            "Lava la quinoa y cuécela en agua hirviendo con sal durante 14 minutos; escúrrela y deja templar.",
+            "Escurre y enjuaga los garbanzos cocidos; corta el pepino y el tomate en dados medianos y desmenuza el queso feta.",
+            "Mezcla todos los ingredientes en un bol amplio, aliña con el aceite de oliva y una pizca de sal y sirve.",
         ),
     ),
     RecipeDef(
@@ -2991,7 +3110,8 @@ RECIPES: list[RecipeDef] = [
             _ing("nueces", 15, "g"),
         ),
         steps=(
-            "Corta la manzana en gajos y sírvela junto al queso cottage y las nueces.",
+            "Lava la manzana, retira el corazón y córtala en gajos limpios.",
+            "Sirve en un plato acompañada del queso cottage en un cuenco y las nueces troceadas por encima.",
         ),
     ),
     RecipeDef(
@@ -3011,7 +3131,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aguacate", 0.3, "ud"),
         ),
         steps=(
-            "Tuesta el pan integral, unta el hummus y coloca láminas de aguacate encima.",
+            "Tuesta la rebanada de pan integral hasta que quede crujiente y unta el hummus clásico por encima.",
+            "Corta el aguacate en láminas finas, colócalas sobre el hummus y añade una pizca de sal si lo deseas.",
         ),
     ),
     RecipeDef(
@@ -3031,7 +3152,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_calabaza", 12, "g"),
         ),
         steps=(
-            "Coloca el yogur griego en un bol con los arándanos y las semillas de calabaza.",
+            "Coloca el yogur griego natural en un bol.",
+            "Lava los arándanos frescos y repártelos por encima junto con las semillas de calabaza crujientes.",
         ),
     ),
     # =========================================================================
@@ -3056,8 +3178,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Corta el tomate, la mozzarella fresca y el aguacate en láminas.",
-            "Intercala con las lonchas de pavo y aliña con aceite de oliva.",
+            "Lava el tomate y córtalo en rodajas; corta la mozzarella fresca y el aguacate en láminas de grosor similar.",
+            "Dispón en un plato amplio intercalando las rodajas de tomate, mozzarella, aguacate y las lonchas de pavo.",
+            "Aliña con el aceite de oliva virgen extra y una pizca de sal y pimienta al gusto.",
         ),
     ),
     RecipeDef(
@@ -3079,8 +3202,8 @@ RECIPES: list[RecipeDef] = [
             _ing("espinacas", 40, "g"),
         ),
         steps=(
-            "Unta el hummus sobre las tortitas de maíz.",
-            "Coloca las espinacas frescas, el pavo en lonchas y los tomates cherry partidos.",
+            "Extiende una capa uniforme de hummus clásico sobre las tortitas de maíz crujientes.",
+            "Lava las espinacas y los tomates cherry; coloca unas hojas de espinaca, las lonchas de pavo dobladas y los tomates cherry partidos por encima.",
         ),
     ),
     RecipeDef(
@@ -3103,8 +3226,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati y resérvalo.",
-            "Saltea el pimiento picado con el tomate triturado, las alubias rojas y el pavo troceado, y mezcla con el arroz.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos hasta que quede suelto; escúrrelo y resérvalo.",
+            "Pica el pimiento en dados pequeños y trocea las lonchas de pavo; escurre y enjuaga las alubias rojas.",
+            "Calienta el aceite de oliva en una sartén a fuego medio y saltea el pimiento 4 minutos; añade el tomate triturado, las alubias rojas y el pavo y cocina 4 minutos más.",
+            "Mezcla con el arroz basmati caliente, ajusta de sal y sirve.",
         ),
     ),
     RecipeDef(
@@ -3127,8 +3252,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Escurre las alubias rojas y el atún y mézclalos en un bol.",
-            "Añade la mozzarella en dados, tomate picado, aceitunas y aceite de oliva.",
+            "Escurre y enjuaga bien las alubias rojas y escurre el atún en lata; coloca ambos en un bol amplio.",
+            "Corta la mozzarella fresca en dados y pica el tomate en trozos medianos.",
+            "Añade la mozzarella, el tomate y las aceitunas al bol, aliña con el aceite de oliva y una pizca de sal y mezcla suavemente.",
         ),
     ),
     RecipeDef(
@@ -3150,8 +3276,9 @@ RECIPES: list[RecipeDef] = [
             _ing("pesto", 15, "g"),
         ),
         steps=(
-            "Cuece el arroz integral y mézclalo en caliente con los garbanzos y el pesto.",
-            "Sirve con bolitas o dados de mozzarella fresca y tomates cherry partidos.",
+            "Cuece el arroz integral en agua hirviendo con sal durante 20 minutos hasta que esté tierno y escúrrelo.",
+            "Escurre los garbanzos cocidos y mézclalos en caliente con el arroz integral y el pesto verde para que se reparta bien el aroma.",
+            "Corta la mozzarella fresca en dados y parte los tomates cherry por la mitad; sirve el bowl con la mozzarella y los cherry por encima.",
         ),
     ),
     RecipeDef(
@@ -3174,8 +3301,10 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece el arroz integral.",
-            "Sofríe la cebolla y el pimiento, añade el tomate triturado y las alubias rojas, cocina 8 minutos y sirve sobre el arroz.",
+            "Cuece el arroz integral en abundante agua hirviendo con sal durante 20 minutos hasta que quede tierno; escúrrelo bien.",
+            "Pica la cebolla y el pimiento en dados pequeños y sofríelos en una olla con el aceite de oliva durante 4 minutos.",
+            "Añade el tomate triturado, las alubias rojas escurridas y una pizca de sal, y cocina a fuego suave durante 8 minutos hasta que espese.",
+            "Sirve el chili caliente sobre una base de arroz integral.",
         ),
     ),
     RecipeDef(
@@ -3195,7 +3324,8 @@ RECIPES: list[RecipeDef] = [
             _ing("mozzarella", 35, "g"),
         ),
         steps=(
-            "Coloca las lonchas de pavo y láminas de mozzarella sobre las tortitas de maíz.",
+            "Corta la mozzarella fresca en láminas finas.",
+            "Coloca las lonchas de pavo y la mozzarella sobre las tortitas de maíz crujientes justo antes de comer para que no se ablanden.",
         ),
     ),
     RecipeDef(
@@ -3215,7 +3345,8 @@ RECIPES: list[RecipeDef] = [
             _ing("platano", 70, "g"),
         ),
         steps=(
-            "Unta la crema de cacahuete sobre las tortitas de maíz y añade rodajas de plátano.",
+            "Unta la crema de cacahuete de forma uniforme sobre las tortitas de maíz crujientes.",
+            "Pela el plátano, córtalo en rodajas finas y colócalas por encima antes de servir.",
         ),
     ),
     RecipeDef(
@@ -3237,8 +3368,10 @@ RECIPES: list[RecipeDef] = [
             _ing("tomate", 60, "g"),
         ),
         steps=(
-            "Coloca una tortilla de trigo en la sartén a fuego medio, reparte mozzarella, pavo en lonchas, espinacas y tomate picado.",
-            "Cubre con la otra tortilla, dora 2 minutos por cada lado hasta que funda el queso y corta en triángulos.",
+            "Lava las espinacas frescas y pica el tomate en dados pequeños; corta la mozzarella en láminas finas.",
+            "Coloca una tortilla de trigo en una sartén antiadherente a fuego medio y reparte encima la mitad de la mozzarella, las lonchas de pavo, las espinacas, el tomate y el resto del queso.",
+            "Cubre con la otra tortilla, presiona suavemente y dora 2-3 minutos por cada lado hasta que el queso funda y la tortilla quede crujiente.",
+            "Retira de la sartén, corta en triángulos y sirve caliente.",
         ),
     ),
     RecipeDef(
@@ -3260,8 +3393,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aguacate", 0.35, "ud"),
         ),
         steps=(
-            "Saltea el pavo picado con el pimiento en tiras durante 5 minutos.",
-            "Rellena las tortillas con el pavo, mozzarella y aguacate, dóblalas y dora 2 minutos por lado en la sartén.",
+            "Corta el pimiento en tiras finas y saltéalo junto con el pavo picado y una pizca de sal en una sartén durante 5-6 minutos hasta que la carne esté hecha.",
+            "Corta la mozzarella en láminas y el aguacate en tiras finas.",
+            "Rellena las tortillas de trigo con el salteado de pavo, la mozzarella y el aguacate, dóblalas por la mitad y dóralas en la sartén 2 minutos por cada lado hasta que funda el queso.",
         ),
     ),
     RecipeDef(
@@ -3284,8 +3418,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Corta el calabacín, el pimiento y el brócoli en dados, mezcla con aceite de oliva, sal y pimienta en la cesta de la airfryer.",
-            "Coloca el salmón encima con zumo de limón y cocina en la airfryer a 180 °C durante 12-14 minutos.",
+            "Lava y corta el calabacín y el pimiento en dados medianos y separa el brócoli en ramilletes pequeños.",
+            "Mezcla las verduras en un bol con el aceite de oliva, sal y pimienta y colócalas en la base de la cesta de la airfryer.",
+            "Sazona el lomo de salmón con sal y zumo de limón fresco, colócalo encima de las verduras y cocina en la airfryer a 180 °C durante 12-14 minutos hasta que el salmón esté jugoso y las verduras tiernas.",
         ),
     ),
     RecipeDef(
@@ -3307,8 +3442,9 @@ RECIPES: list[RecipeDef] = [
             _ing("especias_curry", 3, "g"),
         ),
         steps=(
-            "Escurre los garbanzos y sécalos bien; mezcla en un bol con el pimiento en tiras, aceite de oliva y especias.",
-            "Añade la pechuga de pollo en tiras sazonada y cocina en la airfryer a 190 °C durante 13-15 minutos agitando a mitad de cocción.",
+            "Escurre los garbanzos y sécalos muy bien con papel de cocina; corta el pimiento y la pechuga de pollo en tiras uniformes.",
+            "Mezcla los garbanzos y el pimiento en un bol con el aceite de oliva, las especias de curry y una pizca de sal.",
+            "Añade las tiras de pollo sazonadas, mezcla bien y cocina en la airfryer a 190 °C durante 13-15 minutos, agitando a mitad de cocción, hasta que el pollo esté dorado y los garbanzos crujientes.",
         ),
     ),
     RecipeDef(
@@ -3331,8 +3467,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Escurre y seca los garbanzos; mezcla con calabacín en dados, cebolla en tiras, aceite de oliva y curry.",
-            "Cocina en la airfryer a 180 °C durante 15-18 minutos agitando a mitad de cocción y añade los tomates cherry los últimos 4 minutos.",
+            "Escurre y seca bien los garbanzos con papel de cocina; corta el calabacín en dados medianos y la cebolla en tiras.",
+            "Mezcla todo en un bol con el aceite de oliva, las especias de curry y una pizca de sal.",
+            "Cocina en la airfryer a 180 °C durante 15-18 minutos agitando a mitad de cocción; añade los tomates cherry lavados en los últimos 4 minutos para que queden asados y jugosos.",
         ),
     ),
     RecipeDef(
@@ -3354,8 +3491,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Corta el boniato y el tofu en dados; mezcla con aceite de oliva y salsa de soja.",
-            "Cocina en la airfryer a 190 °C durante 15 minutos, añade el brócoli en ramilletes a mitad de cocción.",
+            "Pela el boniato y córtalo en dados pequeños; seca el tofu firme y córtalo en cubos del mismo tamaño; separa el brócoli en ramilletes.",
+            "Mezcla el boniato y el tofu en un bol con el aceite de oliva y la salsa de soja.",
+            "Cocina en la airfryer a 190 °C durante 15 minutos, incorporando el brócoli a mitad de cocción y agitando bien para que todo se ase de manera uniforme.",
         ),
     ),
     RecipeDef(
@@ -3377,8 +3515,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Corta las patatas en gajos, mezcla con ajo picado, aceite de oliva, sal y los muslos de pollo.",
-            "Cocina en la airfryer a 190 °C durante 20 minutos, incorporando las judías verdes los últimos 7 minutos.",
+            "Lava o pela las patatas y córtalas en gajos medianos; pica el ajo finamente y despunta las judías verdes.",
+            "Mezcla las patatas y los muslos de pollo en un bol con el aceite de oliva, el ajo picado y una pizca de sal.",
+            "Cocina en la airfryer a 190 °C durante 20 minutos, dando la vuelta a los muslos a mitad de cocción e incorporando las judías verdes los últimos 7 minutos.",
         ),
     ),
     RecipeDef(
@@ -3401,8 +3540,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Coloca el pimiento y la cebolla en tiras con los tomates cherry y aceite de oliva en la cesta de la airfryer 5 minutos a 180 °C.",
-            "Añade el bacalao sazonado con zumo de limón encima y cocina en la airfryer a 180 °C otros 8-10 minutos.",
+            "Corta el pimiento y la cebolla en tiras finas; colócalos junto con los tomates cherry, el aceite de oliva y una pizca de sal en la cesta de la airfryer y cocina 5 minutos a 180 °C.",
+            "Sazona el lomo de bacalao con sal y zumo de limón fresco.",
+            "Coloca el bacalao encima de las verduras y cocina en la airfryer a 180 °C otros 8-10 minutos hasta que el pescado quede jugoso y se lasque fácilmente.",
         ),
     ),
     RecipeDef(
@@ -3423,8 +3563,9 @@ RECIPES: list[RecipeDef] = [
             _ing("tomate", 70, "g"),
         ),
         steps=(
-            "Aplasta ligeramente el centro del pan integral, casca los huevos encima con sal y pimienta.",
-            "Cocina en la airfryer a 160 °C durante 8-10 minutos hasta cuajar y sirve con aguacate y tomate en dados.",
+            "Presiona ligeramente con una cuchara el centro de las rebanadas de pan integral para crear un hueco poco profundo.",
+            "Casca los huevos encima con cuidado, sazona con sal y pimienta y cocina en la airfryer a 160 °C durante 8-10 minutos hasta que la clara cuaje a tu gusto.",
+            "Mientras tanto, corta el aguacate y el tomate en dados pequeños y sírvelos por encima o al lado del pan tostado.",
         ),
     ),
     RecipeDef(
@@ -3445,8 +3586,9 @@ RECIPES: list[RecipeDef] = [
             _ing("pimiento", 45, "g"),
         ),
         steps=(
-            "Bate los huevos con el queso cottage, añade las espinacas picadas y el pimiento en dados pequeños.",
-            "Vierte en un molde apto y cocina en la airfryer a 160 °C durante 12-14 minutos hasta que cuaje.",
+            "Pica las espinacas frescas limpias y corta el pimiento en dados muy pequeños.",
+            "Bate los huevos en un bol con el queso cottage y una pizca de sal y pimienta, e incorpora las espinacas y el pimiento.",
+            "Vierte la mezcla en un molde apto para airfryer y cocina a 160 °C durante 12-14 minutos hasta que cuaje en el centro y quede dorada por arriba.",
         ),
     ),
     RecipeDef(
@@ -3468,8 +3610,9 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 8, "g"),
         ),
         steps=(
-            "Aplasta el plátano en un molde apto y mezcla con los copos de avena, la leche y la miel.",
-            "Reparte los arándanos por encima y cocina en la airfryer a 180 °C durante 12 minutos.",
+            "Pela el plátano y aplástalo con un tenedor en un molde individual apto para airfryer hasta obtener un puré.",
+            "Añade los copos de avena, la leche y la miel y mezcla bien hasta integrar.",
+            "Reparte los arándanos frescos por encima y cocina en la airfryer a 180 °C durante 12-13 minutos hasta que la superficie quede dorada y firme.",
         ),
     ),
     RecipeDef(
@@ -3491,8 +3634,9 @@ RECIPES: list[RecipeDef] = [
             _ing("lechuga", 60, "g"),
         ),
         steps=(
-            "Corta la patata en bastones finos, sécala bien y mezcla con la mitad del aceite de oliva; cocina en la airfryer a 190 °C 10 minutos.",
-            "Sazona la pechuga de pollo con zumo de limón y el resto del aceite, añádela junto a las patatas y cocina en la airfryer otros 10 minutos.",
+            "Pela las patatas, córtalas en bastones finos, sécalas bien con papel de cocina y mézclalas con la mitad del aceite de oliva y sal; cocina en la airfryer a 190 °C durante 10 minutos.",
+            "Mientras tanto, sazona la pechuga de pollo con sal, zumo de limón y el resto del aceite de oliva.",
+            "Añade la pechuga junto a las patatas y cocina en la airfryer a 190 °C otros 10-12 minutos hasta que el pollo esté hecho por dentro y las patatas crujientes; sirve con la lechuga fresca.",
         ),
     ),
     RecipeDef(
@@ -3515,8 +3659,9 @@ RECIPES: list[RecipeDef] = [
             _ing("crema_cacahuete", 16, "g"),
         ),
         steps=(
-            "Corta el tofu en dados, mezcla con salsa de soja y cocina en la airfryer a 200 °C durante 11-12 minutos agitando a mitad.",
-            "Rellena la tortilla de trigo con lechuga, zanahoria rallada, tofu crujiente y crema de cacahuete diluida con unas gotas de agua.",
+            "Seca el tofu firme con papel de cocina, córtalo en dados medianos, mézclalo con la salsa de soja y cocina en la airfryer a 200 °C durante 11-12 minutos agitando a mitad hasta que quede crujiente.",
+            "Diluye la crema de cacahuete en un cuenco con unas gotas de agua tibia hasta obtener una salsa cremosa; ralla la zanahoria y lava la lechuga.",
+            "Templa la tortilla de trigo unos segundos, rellénala con la lechuga, la zanahoria, el tofu crujiente y la salsa de cacahuete, y enrolla firme.",
         ),
     ),
     RecipeDef(
@@ -3538,8 +3683,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 6, "ml"),
         ),
         steps=(
-            "Parte los pimientos por la mitad y rellénalos con los garbanzos escurridos mezclados con tomate triturado, aceite de oliva y la mitad del queso feta.",
-            "Corona con el resto del queso feta y cocina en la airfryer a 180 °C durante 13-15 minutos hasta que queden tiernos.",
+            "Lava los pimientos, córtalos por la mitad a lo largo y retira las semillas y las venas blancas.",
+            "Escurre los garbanzos y mézclalos en un bol con el tomate triturado, el aceite de oliva, la mitad del queso feta desmenuzado y una pizca de sal.",
+            "Rellena las mitades de pimiento con la mezcla, corona con el resto del queso feta y cocina en la airfryer a 180 °C durante 13-15 minutos hasta que el pimiento esté tierno.",
         ),
     ),
     RecipeDef(
@@ -3562,8 +3708,9 @@ RECIPES: list[RecipeDef] = [
             _ing("leche", 40, "ml"),
         ),
         steps=(
-            "Bate los huevos con la leche, añade calabacín rallado, champiñones laminados, cebolla picada y mozzarella.",
-            "Vierte en un molde apto y cocina en la airfryer a 180 °C durante 12-15 minutos hasta que cuaje y quede dorado.",
+            "Ralla el calabacín, lamina los champiñones, pica la cebolla muy fina y ralla o trocea la mozzarella.",
+            "Bate los huevos en un bol con la leche y una pizca de sal y pimienta; añade todas las verduras y la mozzarella y mezcla bien.",
+            "Vierte en un molde apto para airfryer y cocina a 180 °C durante 12-15 minutos hasta que cuaje por completo y quede dorado por encima.",
         ),
     ),
     RecipeDef(
@@ -3583,8 +3730,9 @@ RECIPES: list[RecipeDef] = [
             _ing("especias_curry", 3, "g"),
         ),
         steps=(
-            "Escurre los garbanzos y sécalos muy bien con papel de cocina.",
-            "Mezcla con aceite de oliva, curry y sal y cocina en la airfryer a 190 °C durante 12-14 minutos agitando a mitad hasta que queden crujientes.",
+            "Escurre los garbanzos cocidos y sécalos muy bien con papel de cocina retirando las pieles sueltas para que queden más crujientes.",
+            "Mézclalos en un bol con el aceite de oliva, las especias de curry y una pizca de sal.",
+            "Cocina en la airfryer a 190 °C durante 12-14 minutos, agitando la cesta a mitad de cocción, hasta que queden bien tostados y crujientes.",
         ),
     ),
     RecipeDef(
@@ -3605,8 +3753,8 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 6, "g"),
         ),
         steps=(
-            "Corta la manzana en gajos o por la mitad y cocina en la airfryer a 180 °C durante 10-12 minutos hasta que quede tierna.",
-            "Sirve templada con yogur griego, nueces picadas y un hilo de miel.",
+            "Lava la manzana, córtala por la mitad o en gajos gruesos retirando el corazón, y cocina en la airfryer a 180 °C durante 10-12 minutos hasta que esté tierna.",
+            "Sirve la manzana templada en un bol acompañada del yogur griego, las nueces picadas y un hilo de miel por encima.",
         ),
     ),
     RecipeDef(
@@ -3628,8 +3776,9 @@ RECIPES: list[RecipeDef] = [
             _ing("miel", 8, "g"),
         ),
         steps=(
-            "Bate el huevo con la leche y empapa las rebanadas de pan integral por ambos lados.",
-            "Coloca en la cesta de la airfryer con rodajas de plátano y cocina a 180 °C durante 8-10 minutos girando a mitad; sirve con miel.",
+            "Bate el huevo con la leche en un plato hondo y empapa bien las rebanadas de pan integral por ambos lados durante unos segundos; corta el plátano en rodajas.",
+            "Coloca el pan junto con las rodajas de plátano en la cesta de la airfryer y cocina a 180 °C durante 8-10 minutos girando el pan a mitad de cocción hasta dorar.",
+            "Sirve caliente con el plátano asado y un hilo de miel por encima.",
         ),
     ),
     RecipeDef(
@@ -3651,8 +3800,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 6, "ml"),
         ),
         steps=(
-            "Coloca las espinacas y los tomates cherry partidos en un molde apto para airfryer con aceite de oliva.",
-            "Añade los huevos y el queso cottage por encima y cocina en la airfryer a 170 °C durante 10-12 minutos hasta cuajar.",
+            "Lava las espinacas frescas y parte los tomates cherry por la mitad; colócalos en un molde apto para airfryer con el aceite de oliva.",
+            "Casca los huevos encima, reparte el queso cottage alrededor y sazona con una pizca de sal y pimienta.",
+            "Cocina en la airfryer a 170 °C durante 10-12 minutos hasta que las claras cuajen y el queso quede cremoso.",
         ),
     ),
     RecipeDef(
@@ -3674,8 +3824,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Mezcla la avena con las almendras picadas, la manzana en dados y el aceite de oliva en un molde apto.",
-            "Cocina en la airfryer a 175 °C durante 10-11 minutos removiendo a mitad y sirve con bebida de avena tibia o fría.",
+            "Lava la manzana y córtala en dados pequeños; pica las almendras en trozos gruesos.",
+            "Mezcla los copos de avena con las almendras, la manzana y el aceite de oliva en un molde apto para airfryer.",
+            "Cocina en la airfryer a 175 °C durante 10-11 minutos, removiendo a mitad de cocción, hasta que la avena quede crujiente y dorada; sirve con la bebida de avena tibia o fría.",
         ),
     ),
     RecipeDef(
@@ -3696,8 +3847,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Corta la patata y la cebolla en láminas finas, mezcla con aceite de oliva y cocina en la airfryer a 190 °C durante 10 minutos.",
-            "Bate los huevos con sal, mezcla con la patata en un molde apto y cuaja en la airfryer a 170 °C durante 7-8 minutos.",
+            "Pela la patata y córtala en láminas finas; pica la cebolla en juliana fina y mezcla ambas con el aceite de oliva y una pizca de sal.",
+            "Cocina en la airfryer a 190 °C durante 10-12 minutos, agitando a mitad de tiempo, hasta que la patata esté tierna.",
+            "Bate los huevos en un bol con sal, mezcla con la patata templada en un molde apto para airfryer y cuaja a 170 °C durante 7-8 minutos hasta dorar.",
         ),
     ),
     RecipeDef(
@@ -3719,8 +3871,9 @@ RECIPES: list[RecipeDef] = [
             _ing("ajo", 1, "ud"),
         ),
         steps=(
-            "Corta el boniato en dados y cocina en la airfryer con aceite de oliva y ajo a 190 °C durante 8 minutos.",
-            "Añade el lomo de cerdo sazonado y las judías verdes y cocina en la airfryer a 190 °C otros 10 minutos.",
+            "Pela el boniato y córtalo en dados medianos; pica el ajo finamente y despunta las judías verdes.",
+            "Mezcla el boniato con la mitad del aceite de oliva, el ajo y sal y cocina en la airfryer a 190 °C durante 8 minutos.",
+            "Añade el lomo de cerdo sazonado con el resto del aceite y las judías verdes, y cocina en la airfryer a 190 °C otros 10 minutos hasta que el lomo esté hecho y jugoso.",
         ),
     ),
     RecipeDef(
@@ -3743,8 +3896,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati en agua con sal mientras cortas el calabacín en medias lunas.",
-            "Mezcla las gambas, el calabacín, el ajo picado, el aceite de oliva y el limón y cocina en la airfryer a 190 °C durante 8-9 minutos.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos y escúrrelo; mientras tanto, corta el calabacín en medias lunas y pica el ajo.",
+            "Mezcla las gambas peladas con el calabacín, el ajo picado, el aceite de oliva, el zumo de limón y una pizca de sal.",
+            "Cocina en la airfryer a 190 °C durante 8-9 minutos agitando una vez a mitad hasta que las gambas queden rosadas y el calabacín tierno; sirve con el arroz.",
         ),
     ),
     RecipeDef(
@@ -3766,8 +3920,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Cuece el arroz integral y forma albóndigas con el pavo picado, ajo picado y sal.",
-            "Coloca las albóndigas y el pimiento en tiras con aceite de oliva en la cesta de la airfryer y cocina a 190 °C durante 12-14 minutos.",
+            "Cuece el arroz integral en agua hirviendo con sal durante 20 minutos y escúrrelo; pica el ajo finamente y corta el pimiento en tiras.",
+            "Mezcla el pavo picado con el ajo picado y una pizca de sal y forma albóndigas medianas del mismo tamaño.",
+            "Coloca las albóndigas y el pimiento en la cesta de la airfryer con el aceite de oliva y cocina a 190 °C durante 12-14 minutos agitando a mitad hasta dorar; sirve con el arroz.",
         ),
     ),
     RecipeDef(
@@ -3789,8 +3944,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Mezcla los ramilletes de coliflor y los garbanzos escurridos con aceite de oliva y curry.",
-            "Cocina en la airfryer a 190 °C durante 15-16 minutos agitando a mitad y sirve con yogur de soja por encima.",
+            "Separa la coliflor en ramilletes pequeños y escurre y seca bien los garbanzos cocidos.",
+            "Mezcla ambos en un bol con el aceite de oliva, las especias de curry y una pizca de sal.",
+            "Cocina en la airfryer a 190 °C durante 15-16 minutos, agitando a mitad de cocción, hasta que queden tostados y crujientes; sirve con el yogur de soja por encima.",
         ),
     ),
     RecipeDef(
@@ -3812,8 +3968,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece el arroz basmati y mezcla el brócoli con la ternera, salsa de soja y aceite de oliva.",
-            "Cocina en la airfryer a 190 °C durante 10-12 minutos removiendo a mitad y sirve sobre el arroz.",
+            "Cuece el arroz basmati en agua hirviendo con sal durante 10-12 minutos hasta que quede suelto y escúrrelo.",
+            "Corta el brócoli en ramilletes pequeños y mézclalo en un bol con la ternera picada, la salsa de soja y el aceite de oliva.",
+            "Cocina en la airfryer a 190 °C durante 10-12 minutos, removiendo a mitad de cocción para desmenuzar la carne, y sirve caliente sobre el arroz.",
         ),
     ),
     RecipeDef(
@@ -3835,8 +3992,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Corta la pechuga de pollo y el calabacín en dados, mezcla con aceite de oliva y cocina en la airfryer a 190 °C durante 12 minutos.",
-            "Añade los tomates cherry y el queso feta desmenuzado los últimos 3 minutos.",
+            "Corta la pechuga de pollo y el calabacín en dados medianos; mézclalos en un bol con el aceite de oliva y una pizca de sal.",
+            "Cocina en la airfryer a 190 °C durante 12 minutos agitando a mitad de cocción.",
+            "Añade los tomates cherry lavados y el queso feta desmenuzado por encima y cocina 3 minutos más hasta que los cherry se ablanden.",
         ),
     ),
     RecipeDef(
@@ -3858,8 +4016,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Corta el boniato en dados pequeños y cocina en la airfryer con aceite de oliva a 190 °C durante 8 minutos.",
-            "Coloca el salmón con limón encima y cocina otros 9-10 minutos; sirve sobre espinacas frescas.",
+            "Pela el boniato y córtalo en dados pequeños; mézclalo con la mitad del aceite de oliva y una pizca de sal y cocina en la airfryer a 190 °C durante 8 minutos.",
+            "Sazona el lomo de salmón con sal, el resto del aceite y zumo de limón fresco.",
+            "Coloca el salmón encima del boniato y cocina en la airfryer a 190 °C otros 9-10 minutos hasta que quede jugoso y ligeramente crujiente; sirve sobre las espinacas frescas.",
         ),
     ),
     RecipeDef(
@@ -3882,8 +4041,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Cuece la quinoa mientras cortas el tofu, el pimiento y el calabacín en dados.",
-            "Mezcla con salsa de soja y aceite de oliva y cocina en la airfryer a 190 °C durante 12-14 minutos agitando a mitad.",
+            "Lava la quinoa y cuécela en agua hirviendo con sal durante 13-14 minutos; escúrrela y resérvala.",
+            "Seca el tofu firme y córtalo en dados junto con el pimiento y el calabacín.",
+            "Mezcla todo con la salsa de soja y el aceite de oliva y cocina en la airfryer a 190 °C durante 12-14 minutos, agitando a mitad de cocción, antes de servir sobre la quinoa.",
         ),
     ),
     RecipeDef(
@@ -3905,8 +4065,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 10, "ml"),
         ),
         steps=(
-            "Corta la patata en rodajas finas y el pimiento en tiras; cocina con aceite y ajo en la airfryer a 190 °C durante 10 minutos.",
-            "Añade el lomo de bacalao encima y cocina en la airfryer a 180 °C otros 8 minutos.",
+            "Pela la patata y córtala en rodajas finas; corta el pimiento en tiras y pica el ajo.",
+            "Mezcla la patata y el pimiento con el aceite de oliva, el ajo picado y una pizca de sal y cocina en la airfryer a 190 °C durante 10 minutos.",
+            "Coloca el lomo de bacalao sazonado encima y cocina en la airfryer a 180 °C otros 8 minutos hasta que el pescado se lasque con facilidad.",
         ),
     ),
     RecipeDef(
@@ -3928,8 +4089,9 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 8, "ml"),
         ),
         steps=(
-            "Escurre el atún, mezcla con el huevo batido y forma dos medallones compactos.",
-            "Cocina en la airfryer a 185 °C durante 9-10 minutos hasta dorar y sirve con ensalada de lechuga y tomate.",
+            "Escurre muy bien el atún en lata y mézclalo en un bol con el huevo batido y una pizca de sal hasta poder formar dos medallones compactos.",
+            "Pincela o rocía ligeramente con el aceite de oliva y cocina en la airfryer a 185 °C durante 9-10 minutos hasta que queden dorados.",
+            "Sirve calientes acompañados de una ensalada fresca de lechuga limpia y tomate troceado.",
         ),
     ),
     RecipeDef(
@@ -3948,8 +4110,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 5, "ml"),
         ),
         steps=(
-            "Corta el boniato en láminas o bastones finos y mezcla con aceite de oliva y una pizca de sal.",
-            "Cocina en la airfryer a 190 °C durante 11-13 minutos agitando a mitad hasta que queden crujientes.",
+            "Pela el boniato y córtalo en láminas o bastones muy finos y uniformes; sécalos con papel de cocina.",
+            "Mezcla en un bol con el aceite de oliva y una pizca de sal y cocina en la airfryer a 190 °C durante 11-13 minutos, agitando a mitad de cocción, hasta que queden crujientes.",
         ),
     ),
     RecipeDef(
@@ -3969,8 +4131,8 @@ RECIPES: list[RecipeDef] = [
             _ing("aceite_oliva", 4, "ml"),
         ),
         steps=(
-            "Mezcla el edamame escurrido con aceite de oliva y salsa de soja.",
-            "Cocina en la airfryer a 190 °C durante 9-10 minutos agitando a mitad hasta que quede ligeramente tostado.",
+            "Escurre y seca ligeramente el edamame; mézclalo en un bol con el aceite de oliva y la salsa de soja.",
+            "Cocina en la airfryer a 190 °C durante 9-10 minutos, agitando la cesta a mitad de cocción, hasta que quede ligeramente tostado y crujiente.",
         ),
     ),
     RecipeDef(
@@ -3990,8 +4152,8 @@ RECIPES: list[RecipeDef] = [
             _ing("semillas_chia", 6, "g"),
         ),
         steps=(
-            "Abre el plátano por la mitad a lo largo y cocina en la airfryer a 180 °C durante 7-8 minutos.",
-            "Sirve caliente con crema de cacahuete y semillas de chía por encima.",
+            "Pela el plátano o ábrelo por la mitad a lo largo y colócalo en la cesta de la airfryer.",
+            "Cocina a 180 °C durante 7-8 minutos hasta que quede tierno y ligeramente caramelizado; sirve caliente con la crema de cacahuete y las semillas de chía por encima.",
         ),
     ),
 ]
