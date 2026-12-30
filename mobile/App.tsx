@@ -685,15 +685,18 @@ function createStyles(colors: ThemeColors) {
   },
   splashCopy: {
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
+    paddingHorizontal: 24,
   },
   splashTitle: {
     ...typography.titleLarge,
     color: colors.onSurface,
+    textAlign: 'center',
   },
   splashText: {
     ...typography.bodyMedium,
     color: colors.onSurfaceVariant,
+    textAlign: 'center',
   },
   shoppingFab: {
     position: 'absolute',

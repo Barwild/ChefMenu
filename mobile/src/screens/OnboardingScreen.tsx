@@ -199,7 +199,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   }, [previousPlan]);
 
   const [pantryItems, setPantryItems] = useState<string[]>(() => {
-    const base = initialRequest?.pantry_items ?? ['aceite_oliva', 'ajo'];
+    const base = initialRequest?.pantry_items ?? [];
     const leftoverIds = previousPlan?.shopping_list?.aisles
       ? previousPlan.shopping_list.aisles
           .flatMap((a) => a.items)

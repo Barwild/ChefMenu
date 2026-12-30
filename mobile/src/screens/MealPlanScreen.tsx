@@ -1739,9 +1739,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
   },
   topActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 8,
+    gap: 6,
   },
   newWeekTopBtn: {
     flexDirection: 'row',
@@ -1750,8 +1751,8 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    paddingHorizontal: 11,
-    height: 36,
+    paddingHorizontal: 10,
+    height: 34,
     borderRadius: radius.full,
   },
   newWeekTopBtnText: {
@@ -1762,10 +1763,10 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
   editBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.secondaryContainer,
-    paddingHorizontal: 14,
-    height: 36,
+    paddingHorizontal: 12,
+    height: 34,
     borderRadius: radius.full,
   },
   editBtnText: {
@@ -2340,8 +2341,8 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 11,
-    height: 36,
+    paddingHorizontal: 10,
+    height: 34,
     borderRadius: radius.full,
     backgroundColor: colors.primaryContainer,
   },

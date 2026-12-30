@@ -101,8 +101,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     opacity: 0.8,
   },
   indicatorPill: {
-    width: 64,
-    height: 32,
+    width: 56,
+    height: 30,
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -131,10 +131,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.onError,
   },
   label: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     color: colors.onSurfaceVariant,
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   labelActive: {
     color: colors.onSurface,
