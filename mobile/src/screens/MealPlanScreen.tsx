@@ -1083,7 +1083,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                  <View style={styles.mealFooterActions}>
                     <Pressable
                       onPress={(e) => {
                         e.stopPropagation();
@@ -2265,11 +2265,20 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
   },
   mealFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  mealFooterActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
   },
   recipeLink: {
     flexDirection: 'row',

@@ -656,7 +656,7 @@ _CLUSTERED_RECIPES: list[RecipeDef] = [
     ),
     RecipeDef(
         recipe_id="overnight_oats_manzana_chia_yogur",
-        title="Overnight oats cremosos de manzana, yogur griego y semillas de chía",
+        title="Avena nocturna cremosa de manzana, yogur griego y semillas de chía",
         slot="desayuno",
         prep_minutes=6,
         kcal_per_serving=410,
@@ -680,7 +680,7 @@ _CLUSTERED_RECIPES: list[RecipeDef] = [
     ),
     RecipeDef(
         recipe_id="overnight_oats_tiramisu_soja_platano",
-        title="Overnight oats vegetales de bebida de avena, yogur de soja, plátano y chía",
+        title="Avena nocturna vegetal de bebida de avena, yogur de soja, plátano y chía",
         slot="desayuno",
         prep_minutes=6,
         kcal_per_serving=395,

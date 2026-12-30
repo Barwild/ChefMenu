@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Linking,
-  Modal,
   NativeModules,
   Platform,
   Pressable,
@@ -172,6 +172,23 @@ function AppInner() {
   const [consumedKeys, setConsumedKeys] = useState<string[]>([]);
   const [comparatorModalOpen, setComparatorModalOpen] = useState(false);
   const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    if (!comparatorModalOpen && !shoppingModalOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (shoppingModalOpen) {
+        setShoppingModalOpen(false);
+        return true;
+      }
+      if (comparatorModalOpen) {
+        setComparatorModalOpen(false);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [comparatorModalOpen, shoppingModalOpen]);
 
   useEffect(() => {
     let active = true;
@@ -586,20 +603,13 @@ function AppInner() {
           ) : null}
         </Pressable>
 
-        <Modal
-          visible={comparatorModalOpen}
-          animationType="slide"
-          onRequestClose={() => setComparatorModalOpen(false)}
-        >
-          <SafeAreaView
-            style={{
-              flex: 1,
-              minHeight: 0,
-              backgroundColor: colors.background,
-              ...(Platform.OS === 'web' ? { height: '100%', overflow: 'hidden' as const } : {}),
-            }}
-            edges={['top', 'bottom']}
-          >
+        <BottomTabBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+        />
+
+        {comparatorModalOpen ? (
+          <View style={styles.fullScreenOverlay}>
             <View style={styles.modalTopBar}>
               <Text style={styles.modalTopTitle}>{tx('Comparar supermercados', 'Compare supermarkets')}</Text>
               <Pressable onPress={() => setComparatorModalOpen(false)} style={styles.modalCloseBtn}>
@@ -616,23 +626,11 @@ function AppInner() {
                 }}
               />
             </View>
-          </SafeAreaView>
-        </Modal>
+          </View>
+        ) : null}
 
-        <Modal
-          visible={shoppingModalOpen}
-          animationType="slide"
-          onRequestClose={() => setShoppingModalOpen(false)}
-        >
-          <SafeAreaView
-            style={{
-              flex: 1,
-              minHeight: 0,
-              backgroundColor: colors.background,
-              ...(Platform.OS === 'web' ? { height: '100%', overflow: 'hidden' as const } : {}),
-            }}
-            edges={['top', 'bottom']}
-          >
+        {shoppingModalOpen ? (
+          <View style={styles.fullScreenOverlay}>
             <View style={styles.modalTopBar}>
               <Text style={styles.modalTopTitle}>{tx('Lista de la compra', 'Shopping List')}</Text>
               <Pressable onPress={() => setShoppingModalOpen(false)} style={styles.modalCloseBtn}>
@@ -654,13 +652,8 @@ function AppInner() {
                 }}
               />
             </View>
-          </SafeAreaView>
-        </Modal>
-
-        <BottomTabBar
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-        />
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -799,9 +792,16 @@ function createStyles(colors: ThemeColors) {
   },
   mainLayout: {
     flex: 1,
+    minHeight: 0,
+  },
+  fullScreenOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.background,
+    zIndex: 50,
   },
   screenArea: {
     flex: 1,
+    minHeight: 0,
     position: 'relative',
   },
   retryButton: {
