@@ -174,6 +174,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   // Step 3
   const [catalog, setCatalog] = useState<IngredientMeta[]>([]);
   const [dislikeSearch, setDislikeSearch] = useState('');
+  const [pantrySearch, setPantrySearch] = useState('');
   const [disliked, setDisliked] = useState<string[]>(
     initialRequest?.disliked_ingredients ?? []
   );
@@ -328,8 +329,19 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         }
       }
     }
+    for (const id of pantryItems) {
+      if (!seen.has(id)) {
+        const found = catalog.find((c) => c.ingredient_id === id);
+        merged.push({
+          id,
+          label: found ? found.name_es : id,
+          labelEn: found ? found.name_en : id,
+        });
+        seen.add(id);
+      }
+    }
     return merged;
-  }, [catalog, previousLeftoverItems, tx]);
+  }, [catalog, previousLeftoverItems, pantryItems, tx]);
 
   const budgetPresets = useMemo(() => {
     const base = Math.round(activeCountry.default_weekly_budget || 75);
@@ -373,6 +385,35 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
       }
       return [...prev, id];
     });
+  };
+
+  const pantrySearchMatches = useMemo(() => {
+    const q = pantrySearch.trim().toLowerCase();
+    if (!q) return [];
+    return catalog
+      .filter(
+        (item) =>
+          item.name_es.toLowerCase().includes(q) ||
+          item.name_en.toLowerCase().includes(q) ||
+          item.ingredient_id.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [catalog, pantrySearch]);
+
+  const addCustomPantry = () => {
+    const raw = pantrySearch.trim();
+    if (!raw) return;
+    const exact = catalog.find(
+      (i) =>
+        i.name_es.toLowerCase() === raw.toLowerCase() ||
+        i.name_en.toLowerCase() === raw.toLowerCase() ||
+        i.ingredient_id.toLowerCase() === raw.toLowerCase()
+    );
+    const id = exact ? exact.ingredient_id : raw;
+    if (!pantryItems.includes(id)) {
+      setPantryItems([...pantryItems, id]);
+    }
+    setPantrySearch('');
   };
 
   const addCustomDislike = () => {
@@ -1421,7 +1462,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.cardTitle}>
-                  {tx('¿Qué utensilios de cocina usas?', 'Which kitchen appliances do you use?')}
+                  {tx('Método de cocinar y utensilios', 'Cooking method & appliances')}
                 </Text>
                 {kitchenUtensils.length > 0 ? (
                   <View style={styles.countBadge}>
@@ -1433,8 +1474,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               </View>
               <Text style={styles.cardSubtitle}>
                 {tx(
-                  'Selecciona los que tienes (airfryer, horno, sartén…) para adaptar las recetas y sus pasos.',
-                  'Pick what you have (airfryer, oven, skillet…) to adapt recipes and cooking steps.'
+                  'Elige cómo quieres cocinar (airfryer, horno, plancha, sartén, olla…) para priorizar y adaptar las recetas.',
+                  'Pick how you want to cook (airfryer, oven, grill, skillet, pot…) to prioritize and adapt recipes.'
                 )}
               </Text>
               <View style={styles.chipsWrap}>
@@ -1655,6 +1696,45 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                       'We will exclude them from your basket total to save from day one.'
                     )}
               </Text>
+              <View style={styles.searchBar}>
+                <Ionicons name="search" size={18} color={colors.onSurfaceVariant} />
+                <TextInput
+                  style={styles.searchInput}
+                  value={pantrySearch}
+                  onChangeText={setPantrySearch}
+                  placeholder={tx(
+                    'Añadir más a despensa (ej. salmón, leche, pollo...)',
+                    'Add more to pantry (e.g. salmon, milk, chicken...)'
+                  )}
+                  placeholderTextColor={colors.textMuted}
+                  onSubmitEditing={addCustomPantry}
+                  returnKeyType="done"
+                />
+                {pantrySearch.trim().length > 0 ? (
+                  <Pressable onPress={addCustomPantry} style={styles.addBtn}>
+                    <Text style={styles.addBtnText}>{tx('Añadir', 'Add')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {pantrySearchMatches.length > 0 ? (
+                <View style={styles.suggestionsBox}>
+                  {pantrySearchMatches.map((item) => (
+                    <Pressable
+                      key={item.ingredient_id}
+                      onPress={() => {
+                        if (!pantryItems.includes(item.ingredient_id)) {
+                          setPantryItems([...pantryItems, item.ingredient_id]);
+                        }
+                        setPantrySearch('');
+                      }}
+                      style={styles.suggestionRow}
+                    >
+                      <Text style={styles.suggestionName}>{item.name_es}</Text>
+                      <Text style={styles.suggestionEn}>{item.name_en}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               <View style={styles.chipsWrap}>
                 {pantryOptions.map((item) => {
                   const selected = pantryItems.includes(item.id);

@@ -511,3 +511,80 @@ export async function loadPantryOverrides(planId: string): Promise<string[]> {
 export function formatEur(amount: number, symbol: string = '€'): string {
   return `${symbol}${amount.toFixed(2)}`;
 }
+
+export interface SavedDietEntry {
+  id: string;
+  name: string;
+  savedAt: string;
+  plan: PlanResponse;
+}
+
+const SAVED_DIETS_KEY = '@chefmenu:saved_diets';
+const CONSUMED_MEALS_KEY = '@chefmenu:consumed_meals';
+
+export async function loadSavedDiets(): Promise<SavedDietEntry[]> {
+  try {
+    const raw = await AsyncStorage.getItem(SAVED_DIETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedDietEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveDietToLibrary(
+  plan: PlanResponse,
+  customName?: string
+): Promise<SavedDietEntry[]> {
+  const existing = await loadSavedDiets();
+  const cleanName = (customName ?? '').trim();
+  const fallbackName = `${plan.request?.diet_type ?? 'Dieta'} · ${plan.period_days}d · ${plan.nutrition_summary.avg_kcal_per_person_day} kcal`;
+  const entry: SavedDietEntry = {
+    id: `${plan.plan_id}:${Date.now()}`,
+    name: cleanName || fallbackName,
+    savedAt: new Date().toISOString(),
+    plan,
+  };
+  const deduped = existing.filter((d) => d.plan?.plan_id !== plan.plan_id || d.name !== entry.name);
+  const next = [entry, ...deduped].slice(0, 20);
+  try {
+    await AsyncStorage.setItem(SAVED_DIETS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage error
+  }
+  return next;
+}
+
+export async function deleteSavedDiet(id: string): Promise<SavedDietEntry[]> {
+  const existing = await loadSavedDiets();
+  const next = existing.filter((d) => d.id !== id);
+  try {
+    await AsyncStorage.setItem(SAVED_DIETS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage error
+  }
+  return next;
+}
+
+export async function loadConsumedMeals(planId: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(`${CONSUMED_MEALS_KEY}:${planId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveConsumedMeals(
+  planId: string,
+  keys: string[]
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(`${CONSUMED_MEALS_KEY}:${planId}`, JSON.stringify(keys));
+  } catch {
+    // Ignore storage error
+  }
+}

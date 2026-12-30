@@ -9,13 +9,24 @@ import {
   Share,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { MealSlot, PlannedMeal, PlanResponse } from '../types/api';
-import { api, ApiError, formatEur } from '../services/api';
+import {
+  api,
+  ApiError,
+  deleteSavedDiet,
+  formatEur,
+  loadConsumedMeals,
+  loadSavedDiets,
+  saveConsumedMeals,
+  SavedDietEntry,
+  saveDietToLibrary,
+} from '../services/api';
 import { DIET_EXTRA_OPTIONS, DIET_OPTIONS, getCookingMethodBadges, getCountryByCode } from '../constants/onboardingData';
 import { useLanguage } from '../i18n';
 import {
@@ -123,6 +134,11 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const [swappingKey, setSwappingKey] = useState<string | null>(null);
   const [newWeekModalOpen, setNewWeekModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [savedModalOpen, setSavedModalOpen] = useState(false);
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [savedDiets, setSavedDiets] = useState<SavedDietEntry[]>([]);
+  const [saveDietName, setSaveDietName] = useState('');
+  const [consumedKeys, setConsumedKeys] = useState<string[]>([]);
   const [exportScope, setExportScope] = useState<'full' | 'day'>('full');
   const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -136,6 +152,93 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const countryName = plan.country_name || activeCountry.name;
   const currencySymbol =
     plan.currency_symbol || activeCountry.currency_symbol || '€';
+
+  useEffect(() => {
+    let active = true;
+    loadSavedDiets().then((list) => {
+      if (active) setSavedDiets(list);
+    });
+    loadConsumedMeals(plan.plan_id).then((keys) => {
+      if (active) setConsumedKeys(keys);
+    });
+    return () => {
+      active = false;
+    };
+  }, [plan.plan_id]);
+
+  const toggleConsumedMeal = (dayNumber: number, slot: MealSlot) => {
+    const key = `${dayNumber}:${slot}`;
+    const next = consumedKeys.includes(key)
+      ? consumedKeys.filter((k) => k !== key)
+      : [...consumedKeys, key];
+    setConsumedKeys(next);
+    saveConsumedMeals(plan.plan_id, next);
+  };
+
+  const macroStats = useMemo(() => {
+    let planKcal = 0;
+    let planP = 0;
+    let planC = 0;
+    let planF = 0;
+    let consumedKcal = 0;
+    let consumedP = 0;
+    let consumedC = 0;
+    let consumedF = 0;
+    let totalMeals = 0;
+    let consumedCount = 0;
+    const consumedSet = new Set(consumedKeys);
+    for (const day of plan.days) {
+      for (const meal of day.meals) {
+        totalMeals += 1;
+        planKcal += meal.kcal_per_serving;
+        planP += meal.protein_g;
+        planC += meal.carbs_g;
+        planF += meal.fat_g;
+        if (consumedSet.has(`${day.day_number}:${meal.slot}`)) {
+          consumedCount += 1;
+          consumedKcal += meal.kcal_per_serving;
+          consumedP += meal.protein_g;
+          consumedC += meal.carbs_g;
+          consumedF += meal.fat_g;
+        }
+      }
+    }
+    const planMacroKcal = Math.max(1, 4 * planP + 4 * planC + 9 * planF);
+    const consumedMacroKcal = Math.max(1, 4 * consumedP + 4 * consumedC + 9 * consumedF);
+    return {
+      planKcal,
+      planP,
+      planC,
+      planF,
+      planPctP: Math.round((400 * planP) / planMacroKcal),
+      planPctC: Math.round((400 * planC) / planMacroKcal),
+      planPctF: Math.round((900 * planF) / planMacroKcal),
+      consumedKcal,
+      consumedP,
+      consumedC,
+      consumedF,
+      consumedPctP: consumedCount ? Math.round((400 * consumedP) / consumedMacroKcal) : 0,
+      consumedPctC: consumedCount ? Math.round((400 * consumedC) / consumedMacroKcal) : 0,
+      consumedPctF: consumedCount ? Math.round((900 * consumedF) / consumedMacroKcal) : 0,
+      totalMeals,
+      consumedCount,
+      completionPct: totalMeals ? Math.round((consumedCount * 100) / totalMeals) : 0,
+    };
+  }, [plan.days, consumedKeys]);
+
+  const handleSaveCurrentDiet = async () => {
+    const next = await saveDietToLibrary(plan, saveDietName);
+    setSavedDiets(next);
+    setSaveDietName('');
+    const msg = tx('¡Dieta guardada en tu biblioteca!', 'Diet saved to your library!');
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage((prev) => (prev === msg ? null : prev)), 4000);
+  };
+
+  const handleDeleteSavedDiet = async (id: string) => {
+    const next = await deleteSavedDiet(id);
+    setSavedDiets(next);
+  };
 
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -564,6 +667,14 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         </View>
         <View style={styles.topActions}>
           <Pressable
+            onPress={() => setSavedModalOpen(true)}
+            style={({ pressed }) => [styles.exportTopBtn, pressed && { opacity: 0.8 }]}
+            accessibilityLabel={tx('Guardar o cargar dieta', 'Save or load diet')}
+          >
+            <Ionicons name="bookmark-outline" size={16} color={colors.primary} />
+            <Text style={styles.newWeekTopBtnText}>{tx('Guardar', 'Save')}</Text>
+          </Pressable>
+          <Pressable
             onPress={() => {
               setExportScope('full');
               setExportModalOpen(true);
@@ -634,6 +745,13 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               />
               <FreshnessBadge source={plan.shopping_list.price_freshness} />
             </View>
+            <Pressable
+              onPress={() => setStatsModalOpen(true)}
+              style={({ pressed }) => [styles.compareChip, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="stats-chart-outline" size={13} color={colors.onPrimaryContainer} />
+              <Text style={styles.compareChipText}>{tx('Macros', 'Stats')}</Text>
+            </Pressable>
             <Pressable
               onPress={onGoToComparator}
               style={({ pressed }) => [styles.compareChip, pressed && { opacity: 0.8 }]}
@@ -937,18 +1055,57 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     </Text>
                   </View>
 
-                  {/* M3 Filled Tonal Pill Button */}
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      handleSwapMeal(activeDay.day_number, meal.slot);
-                    }}
-                    disabled={isSwapping}
-                    style={({ pressed }) => [
-                      styles.swapBtn,
-                      pressed && { opacity: 0.8 },
-                    ]}
-                  >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        toggleConsumedMeal(activeDay.day_number, meal.slot);
+                      }}
+                      style={({ pressed }) => [
+                        styles.consumedBtn,
+                        consumedKeys.includes(`${activeDay.day_number}:${meal.slot}`) &&
+                          styles.consumedBtnActive,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={
+                          consumedKeys.includes(`${activeDay.day_number}:${meal.slot}`)
+                            ? 'checkmark-circle'
+                            : 'checkmark-circle-outline'
+                        }
+                        size={14}
+                        color={
+                          consumedKeys.includes(`${activeDay.day_number}:${meal.slot}`)
+                            ? colors.onPrimary
+                            : colors.onSecondaryContainer
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.consumedBtnText,
+                          consumedKeys.includes(`${activeDay.day_number}:${meal.slot}`) &&
+                            styles.consumedBtnTextActive,
+                        ]}
+                      >
+                        {consumedKeys.includes(`${activeDay.day_number}:${meal.slot}`)
+                          ? tx('Comido', 'Eaten')
+                          : tx('Consumido', 'Mark eaten')}
+                      </Text>
+                    </Pressable>
+
+                    {/* M3 Filled Tonal Pill Button */}
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        handleSwapMeal(activeDay.day_number, meal.slot);
+                      }}
+                      disabled={isSwapping}
+                      style={({ pressed }) => [
+                        styles.swapBtn,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
                     {isSwapping ? (
                       <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
                     ) : (
@@ -962,6 +1119,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                       {isSwapping ? tx('Cambiando...', 'Swapping...') : tx('Cambiar', 'Swap')}
                     </Text>
                   </Pressable>
+                  </View>
                 </View>
               </Pressable>
             );
@@ -1302,6 +1460,142 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} />
               </Pressable>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={savedModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSavedModalOpen(false)}
+      >
+        <View style={styles.modalRoot}>
+          <View style={[styles.modalSheet, { maxHeight: sheetMaxHeight }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {tx('Dietas guardadas', 'Saved diets')}
+              </Text>
+              <Pressable onPress={() => setSavedModalOpen(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+            <View style={styles.saveInputRow}>
+              <TextInput
+                style={styles.saveInput}
+                value={saveDietName}
+                onChangeText={setSaveDietName}
+                placeholder={tx('Nombre para esta dieta (opcional)...', 'Name for this diet (optional)...')}
+                placeholderTextColor={colors.textMuted}
+              />
+              <Pressable onPress={handleSaveCurrentDiet} style={styles.saveActionBtn}>
+                <Ionicons name="bookmark" size={16} color={colors.onPrimary} />
+                <Text style={styles.saveActionBtnText}>{tx('Guardar', 'Save')}</Text>
+              </Pressable>
+            </View>
+            <ScrollView style={{ marginTop: spacing.md }} contentContainerStyle={{ gap: 8 }}>
+              {savedDiets.length === 0 ? (
+                <Text style={styles.modalSubtitle}>
+                  {tx(
+                    'Aún no tienes dietas guardadas. Guarda la actual para recuperarla cuando quieras.',
+                    'No saved diets yet. Save the current one to restore it anytime.'
+                  )}
+                </Text>
+              ) : (
+                savedDiets.map((entry) => (
+                  <View key={entry.id} style={styles.savedItemRow}>
+                    <Pressable
+                      onPress={() => {
+                        onPlanUpdated(entry.plan);
+                        setSavedModalOpen(false);
+                        setSelectedWeek(1);
+                        setSelectedDayNumber(entry.plan.days[0]?.day_number ?? 1);
+                      }}
+                      style={{ flex: 1 }}
+                    >
+                      <Text style={styles.sheetOptionTitle}>{entry.name}</Text>
+                      <Text style={styles.sheetOptionDesc}>
+                        {entry.plan.selected_store_name} · {formatEur(entry.plan.estimated_total_eur, entry.plan.currency_symbol ?? '€')} · {entry.savedAt.slice(0, 10)}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleDeleteSavedDiet(entry.id)}
+                      style={styles.deleteSavedBtn}
+                    >
+                      <Ionicons name="trash-outline" size={17} color={colors.tertiary} />
+                    </Pressable>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={statsModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setStatsModalOpen(false)}
+      >
+        <View style={styles.modalRoot}>
+          <View style={[styles.modalSheet, { maxHeight: sheetMaxHeight }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {tx('Estadística de Macros', 'Macro Statistics')}
+              </Text>
+              <Pressable onPress={() => setStatsModalOpen(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+            <ScrollView style={{ marginTop: spacing.sm }} contentContainerStyle={{ gap: 12 }}>
+              <View style={styles.statsCardBox}>
+                <Text style={styles.statsSectionTitle}>
+                  {tx('Dieta actual (promedio/día y total)', 'Current diet (daily avg & total)')}
+                </Text>
+                <Text style={styles.statsLine}>
+                  {tx('Promedio diario:', 'Daily avg:')} {plan.nutrition_summary.avg_kcal_per_person_day} kcal · P {plan.nutrition_summary.avg_protein_g}g ({macroStats.planPctP}%) · C {plan.nutrition_summary.avg_carbs_g}g ({macroStats.planPctC}%) · G {plan.nutrition_summary.avg_fat_g}g ({macroStats.planPctF}%)
+                </Text>
+                <Text style={styles.statsLineMuted}>
+                  {tx('Total del plan:', 'Plan total:')} {macroStats.planKcal} kcal · P {macroStats.planP}g · C {macroStats.planC}g · G {macroStats.planF}g
+                </Text>
+                <Text style={styles.statsLineMuted}>
+                  {tx('Referencia OMS: 10-15% proteína · 45-65% hidratos · ≤30% grasas', 'WHO reference: 10-15% protein · 45-65% carbs · ≤30% fat')}
+                </Text>
+              </View>
+
+              <View style={styles.statsCardBox}>
+                <Text style={styles.statsSectionTitle}>
+                  {tx(`Consumido (${macroStats.consumedCount}/${macroStats.totalMeals} comidas · ${macroStats.completionPct}%)`, `Consumed (${macroStats.consumedCount}/${macroStats.totalMeals} meals · ${macroStats.completionPct}%)`)}
+                </Text>
+                <ProgressBar
+                  progress={macroStats.completionPct}
+                  color={colors.primary}
+                  trackColor={colors.surfaceContainer}
+                  height={8}
+                />
+                <Text style={styles.statsLine}>
+                  {macroStats.consumedKcal} / {macroStats.planKcal} kcal · P {macroStats.consumedP}g ({macroStats.consumedPctP}%) · C {macroStats.consumedC}g ({macroStats.consumedPctC}%) · G {macroStats.consumedF}g ({macroStats.consumedPctF}%)
+                </Text>
+                {macroStats.consumedCount > 0 ? (
+                  <Pressable
+                    onPress={() => {
+                      setConsumedKeys([]);
+                      saveConsumedMeals(plan.plan_id, []);
+                    }}
+                    style={styles.resetConsumedBtn}
+                  >
+                    <Text style={styles.resetConsumedBtnText}>
+                      {tx('Reiniciar comidas consumidas', 'Reset consumed meals')}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text style={styles.statsLineMuted}>
+                    {tx('Marca "Consumido" en cada comida para ver tu progreso real.', 'Tap "Mark eaten" on meals to track your real intake.')}
+                  </Text>
+                )}
+              </View>
             </ScrollView>
           </View>
         </View>
@@ -2056,5 +2350,102 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
   },
   exportDayChipTextActive: {
     color: colors.onPrimary,
+  },
+  consumedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    height: 32,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceContainer,
+  },
+  consumedBtnActive: {
+    backgroundColor: colors.primary,
+  },
+  consumedBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.onSecondaryContainer,
+  },
+  consumedBtnTextActive: {
+    color: colors.onPrimary,
+  },
+  saveInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: spacing.md,
+  },
+  saveInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    paddingHorizontal: 12,
+    color: colors.onSurface,
+    backgroundColor: colors.surfaceContainerLowest,
+    fontSize: 13,
+  },
+  saveActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+  },
+  saveActionBtnText: {
+    color: colors.onPrimary,
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  savedItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainer,
+  },
+  deleteSavedBtn: {
+    padding: 6,
+  },
+  statsCardBox: {
+    padding: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainer,
+    gap: 6,
+  },
+  statsSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  statsLine: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.onSurface,
+    lineHeight: 19,
+  },
+  statsLineMuted: {
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+    lineHeight: 17,
+  },
+  resetConsumedBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.tertiaryContainer,
+  },
+  resetConsumedBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onTertiaryContainer,
   },
 });

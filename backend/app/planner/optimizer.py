@@ -2722,7 +2722,30 @@ class DietPlannerService:
                 "variation_seed": (existing.request.variation_seed or 0) + 1,
             }
         )
-        return self.generate_plan(new_req)
+        next_plan = self.generate_plan(new_req)
+        if leftover_ids:
+            names_es = [
+                INGREDIENTS_BY_ID[iid].name_es
+                for iid in leftover_ids
+                if iid in INGREDIENTS_BY_ID
+            ][:5]
+            names_en = [
+                INGREDIENTS_BY_ID[iid].name_en
+                for iid in leftover_ids
+                if iid in INGREDIENTS_BY_ID
+            ][:5]
+            suffix_es = f" (+{len(leftover_ids) - 5} más)" if len(leftover_ids) > 5 else ""
+            suffix_en = f" (+{len(leftover_ids) - 5} more)" if len(leftover_ids) > 5 else ""
+            tip_es = f"Sobras aprovechadas de la semana anterior ({len(leftover_ids)}): {', '.join(names_es)}{suffix_es}."
+            tip_en = f"Leftovers reused from previous week ({len(leftover_ids)}): {', '.join(names_en)}{suffix_en}."
+            next_plan = next_plan.model_copy(
+                update={
+                    "tips": [tip_es] + list(next_plan.tips),
+                    "tips_en": [tip_en] + list(next_plan.tips_en),
+                }
+            )
+            self.store.save_plan(next_plan)
+        return next_plan
 
     def get_ingredient_substitutes(
         self, plan_id: str, ingredient_id: str
