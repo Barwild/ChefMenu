@@ -349,6 +349,18 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  swapBetweenDays: (
+    planId: string,
+    body: { day_a: number; slot_a: string; day_b: number; slot_b: string }
+  ): Promise<PlanResponse> =>
+    fetchJson<PlanResponse>(
+      `/api/v1/plans/${encodeURIComponent(planId)}/swap-between-days`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    ),
+
   newWeek: (planId: string, pantryItems?: string[]): Promise<PlanResponse> =>
     fetchJson<PlanResponse>(
       `/api/v1/plans/${encodeURIComponent(planId)}/new-week`,

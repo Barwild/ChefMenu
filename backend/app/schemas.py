@@ -265,6 +265,13 @@ class SwapMealRequest(BaseModel):
     slot: MealSlot
 
 
+class SwapBetweenDaysRequest(BaseModel):
+    day_a: int = Field(ge=1, le=28)
+    slot_a: MealSlot
+    day_b: int = Field(ge=1, le=28)
+    slot_b: MealSlot
+
+
 class SubstituteOption(BaseModel):
     ingredient_id: str
     name: str

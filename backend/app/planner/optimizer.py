@@ -2697,6 +2697,94 @@ class DietPlannerService:
         self.store.save_plan(updated)
         return updated
 
+    def swap_meals_between_days(
+        self,
+        plan_id: str,
+        day_a: int,
+        slot_a: MealSlot,
+        day_b: int,
+        slot_b: MealSlot,
+    ) -> PlanResponse:
+        """Swap two meals between two days of an existing plan and recompute totals."""
+        existing = self.store.get_plan(plan_id)
+        if existing is None:
+            raise KeyError(f"Plan '{plan_id}' no encontrado")
+
+        day_map = {d.day_number: d for d in existing.days}
+        if day_a not in day_map or day_b not in day_map:
+            raise ValueError("Día no encontrado en el plan")
+
+        da = day_map[day_a]
+        db = day_map[day_b]
+        idx_a = next((i for i, m in enumerate(da.meals) if m.slot == slot_a), None)
+        idx_b = next((i for i, m in enumerate(db.meals) if m.slot == slot_b), None)
+        if idx_a is None or idx_b is None:
+            raise ValueError("Turno de comida no encontrado")
+
+        meal_a = da.meals[idx_a]
+        meal_b = db.meals[idx_b]
+
+        new_days: list[PlannedDay] = []
+        for d in existing.days:
+            if d.day_number == day_a and d.day_number == day_b:
+                meals_copy = list(d.meals)
+                meals_copy[idx_a] = meal_b.model_copy(
+                    update={"slot": slot_a, "slot_label": SLOT_LABELS[slot_a]}
+                )
+                meals_copy[idx_b] = meal_a.model_copy(
+                    update={"slot": slot_b, "slot_label": SLOT_LABELS[slot_b]}
+                )
+                new_days.append(
+                    d.model_copy(
+                        update={
+                            "meals": meals_copy,
+                            "kcal_per_person": sum(m.kcal_per_serving for m in meals_copy),
+                            "total_cost_eur": round(sum(m.estimated_cost_eur for m in meals_copy), 2),
+                        }
+                    )
+                )
+            elif d.day_number == day_a:
+                meals_copy = list(d.meals)
+                meals_copy[idx_a] = meal_b.model_copy(
+                    update={"slot": slot_a, "slot_label": SLOT_LABELS[slot_a]}
+                )
+                new_days.append(
+                    d.model_copy(
+                        update={
+                            "meals": meals_copy,
+                            "kcal_per_person": sum(m.kcal_per_serving for m in meals_copy),
+                            "total_cost_eur": round(sum(m.estimated_cost_eur for m in meals_copy), 2),
+                        }
+                    )
+                )
+            elif d.day_number == day_b:
+                meals_copy = list(d.meals)
+                meals_copy[idx_b] = meal_a.model_copy(
+                    update={"slot": slot_b, "slot_label": SLOT_LABELS[slot_b]}
+                )
+                new_days.append(
+                    d.model_copy(
+                        update={
+                            "meals": meals_copy,
+                            "kcal_per_person": sum(m.kcal_per_serving for m in meals_copy),
+                            "total_cost_eur": round(sum(m.estimated_cost_eur for m in meals_copy), 2),
+                        }
+                    )
+                )
+            else:
+                new_days.append(d)
+
+        updated = self._assemble_plan_response(
+            plan_id=existing.plan_id,
+            created_at=existing.created_at,
+            request=existing.request,
+            days=new_days,
+            forced_store=existing.selected_store,
+            ai_enhanced=existing.ai_enhanced,
+        )
+        self.store.save_plan(updated)
+        return updated
+
     def generate_new_week(
         self, plan_id: str, pantry_items: list[str] | None = None
     ) -> PlanResponse:

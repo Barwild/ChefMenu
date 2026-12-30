@@ -33,6 +33,7 @@ from app.schemas import (
     StoreProductPrice,
     SubstituteIngredientRequest,
     SubstituteOption,
+    SwapBetweenDaysRequest,
     SwapMealRequest,
     SwitchStoreRequest,
     UpdateAiSettingsRequest,
@@ -354,6 +355,29 @@ def swap_plan_meal(
             plan_id=plan_id,
             day_number=payload.day_number,
             slot=payload.slot,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=_localize_error_detail(str(exc), en)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=_localize_error_detail(str(exc), en)) from exc
+
+
+@router.post("/plans/{plan_id}/swap-between-days", response_model=PlanResponse)
+def swap_meals_between_days(
+    plan_id: str,
+    payload: SwapBetweenDaysRequest,
+    accept_language: Optional[str] = Header(default=None, alias="Accept-Language"),
+) -> PlanResponse:
+    en = _is_english(accept_language)
+    plan_id = _validate_plan_id(plan_id, en=en)
+    planner = _planner()
+    try:
+        return planner.swap_meals_between_days(
+            plan_id=plan_id,
+            day_a=payload.day_a,
+            slot_a=payload.slot_a,
+            day_b=payload.day_b,
+            slot_b=payload.slot_b,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=_localize_error_detail(str(exc), en)) from exc

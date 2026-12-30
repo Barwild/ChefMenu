@@ -140,6 +140,12 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [savedModalOpen, setSavedModalOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [tipsModalOpen, setTipsModalOpen] = useState(false);
+  const [moveModalMeal, setMoveModalMeal] = useState<{
+    dayNumber: number;
+    meal: PlannedMeal;
+  } | null>(null);
+  const [movingMeal, setMovingMeal] = useState(false);
   const { isEn, tx, tCountry, tDayName, tSlotLabel } = useLanguage();
   const [savedDiets, setSavedDiets] = useState<SavedDietEntry[]>([]);
   const [saveDietName, setSaveDietName] = useState('');
@@ -268,6 +274,36 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const handleDeleteSavedDiet = async (id: string) => {
     const next = await deleteSavedDiet(id);
     setSavedDiets(next);
+  };
+
+  const handleMoveMealToDay = async (targetDayNumber: number) => {
+    if (!moveModalMeal) return;
+    setMovingMeal(true);
+    setError(null);
+    try {
+      const updated = await api.swapBetweenDays(plan.plan_id, {
+        day_a: moveModalMeal.dayNumber,
+        slot_a: moveModalMeal.meal.slot,
+        day_b: targetDayNumber,
+        slot_b: moveModalMeal.meal.slot,
+      });
+      onPlanUpdated(updated);
+      setMoveModalMeal(null);
+      const msg = tx(
+        `Comida intercambiada con el día ${targetDayNumber}.`,
+        `Meal swapped with day ${targetDayNumber}.`
+      );
+      setStatusMessage(msg);
+      setTimeout(() => setStatusMessage((prev) => (prev === msg ? null : prev)), 3500);
+    } catch (err: unknown) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : tx('No se pudo mover la comida.', 'Could not move meal.')
+      );
+    } finally {
+      setMovingMeal(false);
+    }
   };
 
   const scrollToTop = () => {
@@ -689,13 +725,17 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Text style={styles.pageTitle} numberOfLines={1}>
                 {tx('Tu Plan', 'Your Plan')} · [{activeCountry.country_code}] {tCountry(countryName)}
               </Text>
-              <Text style={styles.pageSubtitle} numberOfLines={1}>
-                {plan.request.people}{' '}
-                {plan.request.people === 1 ? tx('persona', 'person') : tx('personas', 'people')} · {plan.period_days}{' '}
-                {tx('días', 'days')} · {dietTypesList.join(' + ')}
-              </Text>
             </View>
           </View>
+          {plan.tips.length > 0 ? (
+            <Pressable
+              onPress={() => setTipsModalOpen(true)}
+              style={({ pressed }) => [styles.tipsCircleBtn, pressed && { opacity: 0.85 }]}
+              accessibilityLabel={tx('Ver consejos', 'View tips')}
+            >
+              <Text style={styles.tipsCircleText}>i</Text>
+            </Pressable>
+          ) : null}
         </View>
         <View style={styles.topActions}>
           <Pressable
@@ -749,22 +789,6 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
         ) : null}
 
         {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
-
-        {dietTypesList.length > 1 || dietOptionsList.length > 0 ? (
-          <View style={styles.dietSummaryRow}>
-            {dietTypesList.map((label) => (
-              <View key={`diet-${label}`} style={styles.dietSummaryChip}>
-                <Ionicons name="leaf-outline" size={12} color={colors.onSecondaryContainer} />
-                <Text style={styles.dietSummaryChipText}>{label}</Text>
-              </View>
-            ))}
-            {dietOptionsList.map((label) => (
-              <View key={`opt-${label}`} style={styles.dietOptionChip}>
-                <Text style={styles.dietOptionChipText}>{label}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
 
         {/* Expressive M3 Tonal Budget Hero Card (primaryContainer) */}
         <View style={styles.heroCard}>
@@ -859,23 +883,6 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </View>
         </View>
 
-        {/* M3 Tertiary Container Tips Card */}
-        {plan.tips.length > 0 ? (
-          <View style={styles.tipsBanner}>
-            <View style={styles.tipsHeader}>
-              <Ionicons name="bulb-outline" size={17} color={colors.tertiary} />
-              <Text style={styles.tipsTitle}>
-                {tx(`Consejos de ahorro en ${countryName}`, `Saving tips in ${tCountry(countryName)}`)}
-              </Text>
-            </View>
-            {plan.tips.slice(0, 3).map((tip, idx) => (
-              <Text key={idx} style={styles.tipItem}>
-                • {isEn ? (plan.tips_en?.[idx] ?? translateTipFallbackEn(tip)) : tip}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-
         {/* M3 Filter Chip Week Switcher (Monthly plans) */}
         {totalWeeks > 1 ? (
           <ScrollView
@@ -909,12 +916,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
           </ScrollView>
         ) : null}
 
-        {/* M3 Day Selector Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dayRow}
-        >
+        {/* M3 Day Selector Chips (2-row grid so all days are visible at once) */}
+        <View style={styles.dayGrid}>
           {weekDays.map((day) => {
             const active = activeDay?.day_number === day.day_number;
             const shortDay = tDayName(day.day_name).slice(0, 3);
@@ -922,7 +925,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               <Pressable
                 key={day.day_number}
                 onPress={() => setSelectedDayNumber(day.day_number)}
-                style={[styles.dayChip, active && styles.dayChipActive]}
+                style={[styles.dayChip, styles.dayChipGrid, active && styles.dayChipActive]}
               >
                 <Text style={[styles.dayChipName, active && styles.dayChipNameActive]}>
                   {shortDay}
@@ -936,7 +939,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
         {/* Active Day Header */}
         {activeDay ? (
@@ -1080,7 +1083,27 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setMoveModalMeal({ dayNumber: activeDay.day_number, meal });
+                      }}
+                      style={({ pressed }) => [
+                        styles.consumedBtn,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="swap-horizontal-outline"
+                        size={14}
+                        color={colors.onSecondaryContainer}
+                      />
+                      <Text style={styles.consumedBtnText}>
+                        {tx('Mover', 'Move')}
+                      </Text>
+                    </Pressable>
+
                     <Pressable
                       onPress={(e) => {
                         e.stopPropagation();
@@ -1664,6 +1687,103 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                   </Text>
                 )}
               </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={tipsModalOpen}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setTipsModalOpen(false)}
+      >
+        <View style={styles.modalRoot}>
+          <View style={[styles.modalSheet, { maxHeight: sheetMaxHeight }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.tipsCircleBtn}>
+                  <Text style={styles.tipsCircleText}>i</Text>
+                </View>
+                <Text style={styles.modalTitle}>
+                  {tx(`Consejos en ${countryName}`, `Tips in ${tCountry(countryName)}`)}
+                </Text>
+              </View>
+              <Pressable onPress={() => setTipsModalOpen(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+            <ScrollView style={{ marginTop: spacing.sm }} contentContainerStyle={{ gap: 10 }}>
+              {plan.tips.map((tip, idx) => (
+                <View key={idx} style={styles.statsCardBox}>
+                  <Text style={styles.tipItem}>
+                    • {isEn ? (plan.tips_en?.[idx] ?? translateTipFallbackEn(tip)) : tip}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={moveModalMeal !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={() => !movingMeal && setMoveModalMeal(null)}
+      >
+        <View style={styles.modalRoot}>
+          <View style={[styles.modalSheet, { maxHeight: sheetMaxHeight }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {tx('Cambiar comida de día', 'Swap meal with another day')}
+              </Text>
+              <Pressable
+                onPress={() => !movingMeal && setMoveModalMeal(null)}
+                style={styles.modalCloseBtn}
+              >
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </Pressable>
+            </View>
+            {moveModalMeal ? (
+              <Text style={styles.modalSubtitle}>
+                {tx(
+                  `Elige con qué día quieres intercambiar "${moveModalMeal.meal.title}":`,
+                  `Choose which day to swap "${moveModalMeal.meal.title_en || moveModalMeal.meal.title}" with:`
+                )}
+              </Text>
+            ) : null}
+            <ScrollView style={{ marginTop: spacing.sm }} contentContainerStyle={{ gap: 8 }}>
+              {moveModalMeal
+                ? plan.days
+                    .filter((d) => d.day_number !== moveModalMeal.dayNumber)
+                    .map((d) => {
+                      const targetMeal = d.meals.find((m) => m.slot === moveModalMeal.meal.slot);
+                      if (!targetMeal) return null;
+                      return (
+                        <Pressable
+                          key={d.day_number}
+                          onPress={() => handleMoveMealToDay(d.day_number)}
+                          disabled={movingMeal}
+                          style={styles.savedItemRow}
+                        >
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={styles.sheetOptionTitle}>
+                              {tDayName(d.day_name)} · {tx(`Día ${d.day_number}`, `Day ${d.day_number}`)}
+                            </Text>
+                            <Text style={styles.sheetOptionDesc} numberOfLines={2}>
+                              {isEn && targetMeal.title_en ? targetMeal.title_en : targetMeal.title}
+                            </Text>
+                          </View>
+                          {movingMeal ? (
+                            <ActivityIndicator size="small" color={colors.primary} />
+                          ) : (
+                            <Ionicons name="swap-horizontal" size={18} color={colors.primary} />
+                          )}
+                        </Pressable>
+                      );
+                    })
+                : null}
             </ScrollView>
           </View>
         </View>
@@ -2516,5 +2636,29 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
     fontSize: 12,
     fontWeight: '700',
     color: colors.onTertiaryContainer,
+  },
+  tipsCircleBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F97316',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tipsCircleText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 16,
+    lineHeight: 18,
+  },
+  dayGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  dayChipGrid: {
+    flexBasis: '23%',
+    flexGrow: 1,
+    minWidth: 72,
   },
 });
