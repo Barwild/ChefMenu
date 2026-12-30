@@ -536,7 +536,8 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+        nestedScrollEnabled={true}
       >
         {/* M3 Tonal Header Card */}
         <View style={styles.headerCard}>
@@ -1286,6 +1287,7 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: colors.background,
   },
   topAppBar: {
@@ -1326,6 +1328,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   scroll: {
     flex: 1,
+    minHeight: 0,
   },
   content: {
     padding: spacing.lg,

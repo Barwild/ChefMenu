@@ -271,7 +271,8 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+        nestedScrollEnabled={true}
       >
         {/* Expressive M3 Tonal Savings Summary Card */}
         <View style={styles.summaryCard}>
@@ -597,6 +598,7 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
 const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   root: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: colors.background,
   },
   topAppBar: {
@@ -626,6 +628,7 @@ const createStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create
   },
   scroll: {
     flex: 1,
+    minHeight: 0,
   },
   content: {
     padding: spacing.lg,

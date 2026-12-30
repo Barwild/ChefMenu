@@ -580,21 +580,31 @@ function AppInner() {
           animationType="slide"
           onRequestClose={() => setComparatorModalOpen(false)}
         >
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+          <SafeAreaView
+            style={{
+              flex: 1,
+              minHeight: 0,
+              backgroundColor: colors.background,
+              ...(Platform.OS === 'web' ? { height: '100%', overflow: 'hidden' as const } : {}),
+            }}
+            edges={['top', 'bottom']}
+          >
             <View style={styles.modalTopBar}>
               <Text style={styles.modalTopTitle}>{tx('Comparar supermercados', 'Compare supermarkets')}</Text>
               <Pressable onPress={() => setComparatorModalOpen(false)} style={styles.modalCloseBtn}>
                 <Ionicons name="close" size={22} color={colors.onSurface} />
               </Pressable>
             </View>
-            <ComparatorScreen
-              plan={plan}
-              onPlanUpdated={handlePlanUpdated}
-              onGoToShopping={() => {
-                setComparatorModalOpen(false);
-                setShoppingModalOpen(true);
-              }}
-            />
+            <View style={{ flex: 1, minHeight: 0 }}>
+              <ComparatorScreen
+                plan={plan}
+                onPlanUpdated={handlePlanUpdated}
+                onGoToShopping={() => {
+                  setComparatorModalOpen(false);
+                  setShoppingModalOpen(true);
+                }}
+              />
+            </View>
           </SafeAreaView>
         </Modal>
 
@@ -603,26 +613,36 @@ function AppInner() {
           animationType="slide"
           onRequestClose={() => setShoppingModalOpen(false)}
         >
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+          <SafeAreaView
+            style={{
+              flex: 1,
+              minHeight: 0,
+              backgroundColor: colors.background,
+              ...(Platform.OS === 'web' ? { height: '100%', overflow: 'hidden' as const } : {}),
+            }}
+            edges={['top', 'bottom']}
+          >
             <View style={styles.modalTopBar}>
               <Text style={styles.modalTopTitle}>{tx('Lista de la compra', 'Shopping List')}</Text>
               <Pressable onPress={() => setShoppingModalOpen(false)} style={styles.modalCloseBtn}>
                 <Ionicons name="close" size={22} color={colors.onSurface} />
               </Pressable>
             </View>
-            <ShoppingListScreen
-              plan={plan}
-              checkedIds={checkedIds}
-              pantryOverrideIds={pantryOverrideIds}
-              onToggleChecked={handleToggleChecked}
-              onClearChecked={handleClearChecked}
-              onTogglePantry={handleTogglePantry}
-              onPlanUpdated={handlePlanUpdated}
-              onNewWeek={async () => {
-                setShoppingModalOpen(false);
-                await handleNewWeek();
-              }}
-            />
+            <View style={{ flex: 1, minHeight: 0 }}>
+              <ShoppingListScreen
+                plan={plan}
+                checkedIds={checkedIds}
+                pantryOverrideIds={pantryOverrideIds}
+                onToggleChecked={handleToggleChecked}
+                onClearChecked={handleClearChecked}
+                onTogglePantry={handleTogglePantry}
+                onPlanUpdated={handlePlanUpdated}
+                onNewWeek={async () => {
+                  setShoppingModalOpen(false);
+                  await handleNewWeek();
+                }}
+              />
+            </View>
           </SafeAreaView>
         </Modal>
 
