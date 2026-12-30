@@ -10,6 +10,7 @@ import {
   CountryInfo,
   HealthResponse,
   IngredientMeta,
+  LlmProvider,
   PlanRequest,
   PlanResponse,
   RefreshReport,
@@ -393,6 +394,15 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  updateAiSettings: (body: {
+    llm_provider?: LlmProvider;
+    llm_api_key?: string | null;
+  }): Promise<RuntimeSettings> =>
+    fetchJson<RuntimeSettings>('/api/v1/settings/ai', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
   verifyAppAccess: (
     body: AppAccessVerifyRequest
   ): Promise<AppAccessVerifyResponse> =>
@@ -587,6 +597,20 @@ export async function saveConsumedMeals(
 ): Promise<void> {
   try {
     await AsyncStorage.setItem(`${CONSUMED_MEALS_KEY}:${planId}`, JSON.stringify(keys));
+  } catch {
+    // Ignore storage error
+  }
+}
+
+export async function clearAllAppCache(): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const toRemove = keys.filter(
+      (k) => k.startsWith('@chefmenu:') && k !== STORAGE_KEYS.API_URL
+    );
+    if (toRemove.length > 0) {
+      await AsyncStorage.multiRemove(toRemove);
+    }
   } catch {
     // Ignore storage error
   }

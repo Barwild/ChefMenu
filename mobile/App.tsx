@@ -18,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppTab, MealSlot, PlanResponse } from './src/types/api';
 import {
   api,
+  clearAllAppCache,
   getApiLanguage,
   getOrCreateDeviceId,
   loadApiBaseUrl,
@@ -555,6 +556,16 @@ function AppInner() {
               onNewQuestionnaire={() => setShowOnboarding(true)}
               initialCountry={plan.country ?? plan.request.country ?? 'IE'}
               lockedSection="settings"
+              onResetApp={async () => {
+                await clearAllAppCache();
+                setPlan(null);
+                setCheckedIds([]);
+                setPantryOverrideIds([]);
+                setConsumedKeys([]);
+                setShowOnboarding(false);
+                setActiveTab('plan');
+                setLanguageChosen(false);
+              }}
             />
           ) : null}
         </View>

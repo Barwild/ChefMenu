@@ -27,6 +27,7 @@ import {
   api,
   ApiError,
   clearAdminKey,
+  clearAllAppCache,
   formatEur,
   getApiBaseUrl,
   loadAdminKey,
@@ -57,6 +58,7 @@ interface PricesSettingsScreenProps {
   onNewQuestionnaire: () => void;
   initialCountry?: CountryCode;
   lockedSection?: 'prices' | 'settings';
+  onResetApp?: () => Promise<void> | void;
 }
 
 const AISLE_IDS: string[] = ['all', ...Object.keys(AISLE_LABELS)];
@@ -202,6 +204,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   onNewQuestionnaire,
   initialCountry = 'IE',
   lockedSection,
+  onResetApp,
 }) => {
   const { isEn, tx, tCountry, tAisleName, tPriceSource, tUnitPrice } = useLanguage();
   const { colors, isDark, toggleMode } = useTheme();
@@ -328,6 +331,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   const [llmProvider, setLlmProvider] = useState<LlmProvider>('none');
   const [llmKey, setLlmKey] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
+  const [savingAi, setSavingAi] = useState(false);
+  const [resettingCache, setResettingCache] = useState(false);
   const [testingHealth, setTestingHealth] = useState(false);
 
   // Admin mode state (server price refresh & server config are admin-only)
@@ -519,6 +524,54 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       );
     } finally {
       setTestingHealth(false);
+    }
+  };
+
+  const handleSaveAiSettings = async () => {
+    setSavingAi(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.updateAiSettings({
+        llm_provider: llmProvider,
+        llm_api_key: llmKey.trim() || null,
+      });
+      setSettings(updated);
+      setLlmKey('');
+      setNotice(
+        tx(
+          'Asistente IA actualizado correctamente.',
+          'AI assistant settings saved.'
+        )
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : tx('No se pudo guardar la configuración de IA.', 'Could not save AI settings.')
+      );
+    } finally {
+      setSavingAi(false);
+    }
+  };
+
+  const handleResetAppCache = async () => {
+    setResettingCache(true);
+    setError(null);
+    try {
+      if (onResetApp) {
+        await onResetApp();
+      } else {
+        await clearAllAppCache();
+        setNotice(
+          tx(
+            'Caché borrada correctamente.',
+            'App cache cleared.'
+          )
+        );
+      }
+    } finally {
+      setResettingCache(false);
     }
   };
 
@@ -1170,6 +1223,132 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
               ) : null}
             </View>
 
+            {/* Optional AI Recipe Assistant (No Admin Key Needed) */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                {tx('Asistente IA de recetas (opcional)', 'AI Recipe Assistant (optional)')}
+              </Text>
+              <Text style={styles.cardSub}>
+                {tx(
+                  'El planificador funciona al 100% sin IA. Activa Gemini u OpenAI solo para sugerencias adicionales.',
+                  'The meal planner works 100% without AI. Enable Gemini or OpenAI only for extra suggestions.'
+                )}
+              </Text>
+
+              <View style={styles.segmentedContainer}>
+                {llmProviders.map((p, idx) => {
+                  const active = llmProvider === p.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => setLlmProvider(p.id)}
+                      style={[
+                        styles.segmentedBtn,
+                        idx < llmProviders.length - 1 && styles.segmentedDivider,
+                        active && styles.segmentedBtnActive,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      {active ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={14}
+                          color={colors.onSecondaryContainer}
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.segmentedBtnText,
+                          styles.providerSegText,
+                          active && styles.segmentedBtnTextActive,
+                        ]}
+                      >
+                        {p.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {llmProvider !== 'none' ? (
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>
+                    {tx(
+                      `API Key de ${llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'}`,
+                      `${llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'} API Key`
+                    )}
+                    {settings?.llm_key_configured
+                      ? tx(' · Configurada ✓', ' · Configured ✓')
+                      : ''}
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={llmKey}
+                    onChangeText={setLlmKey}
+                    placeholder={tx('Introduce tu API key...', 'Enter your API key...')}
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="none"
+                    secureTextEntry
+                  />
+                </View>
+              ) : null}
+
+              <Pressable
+                onPress={handleSaveAiSettings}
+                disabled={savingAi}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && { opacity: 0.88 },
+                ]}
+                accessibilityRole="button"
+              >
+                {savingAi ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Ionicons name="sparkles-outline" size={16} color={colors.onPrimary} />
+                )}
+                <Text style={styles.primaryBtnText}>
+                  {savingAi
+                    ? tx('Guardando IA...', 'Saving AI...')
+                    : tx('Guardar configuración IA', 'Save AI settings')}
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Clear Cache & Reset App (No Admin Key Needed) */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                {tx('Borrar caché y reiniciar app', 'Clear cache & reset app')}
+              </Text>
+              <Text style={styles.cardSub}>
+                {tx(
+                  'Limpia dieta actual, dietas guardadas, comidas consumidas, idioma y datos locales para empezar o enseñarla desde cero.',
+                  'Clears current plan, saved diets, consumed meals, language, and local data to start or demo from scratch.'
+                )}
+              </Text>
+              <Pressable
+                onPress={handleResetAppCache}
+                disabled={resettingCache}
+                style={({ pressed }) => [
+                  styles.dangerOutlineBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+                accessibilityRole="button"
+              >
+                {resettingCache ? (
+                  <ActivityIndicator size="small" color={colors.tertiary} />
+                ) : (
+                  <Ionicons name="trash-outline" size={16} color={colors.tertiary} />
+                )}
+                <Text style={styles.dangerOutlineBtnText}>
+                  {resettingCache
+                    ? tx('Borrando...', 'Clearing...')
+                    : tx('Borrar caché y empezar de cero', 'Clear cache & start fresh')}
+                </Text>
+              </Pressable>
+            </View>
+
             {!adminUnlocked ? (
               <View style={styles.card}>
                 <Pressable
@@ -1498,75 +1677,8 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
 
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>
-                    {tx('Asistente IA de recetas (opcional)', 'AI Recipe Assistant (optional)')}
+                    {tx('Guardar ajustes de precios', 'Save price engine settings')}
                   </Text>
-                  <Text style={styles.cardSub}>
-                    {tx(
-                      'El planificador funciona al 100% sin IA. Activa Gemini u OpenAI solo para sugerencias adicionales.',
-                      'The meal planner works 100% without AI. Enable Gemini or OpenAI only for extra suggestions.'
-                    )}
-                  </Text>
-
-                  {/* M3 Segmented Button for LLM Provider */}
-                  <View style={styles.segmentedContainer}>
-                    {llmProviders.map((p, idx) => {
-                      const active = llmProvider === p.id;
-                      return (
-                        <Pressable
-                          key={p.id}
-                          onPress={() => setLlmProvider(p.id)}
-                          style={[
-                            styles.segmentedBtn,
-                            idx < llmProviders.length - 1 && styles.segmentedDivider,
-                            active && styles.segmentedBtnActive,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                        >
-                          {active ? (
-                            <Ionicons
-                              name="checkmark"
-                              size={14}
-                              color={colors.onSecondaryContainer}
-                            />
-                          ) : null}
-                          <Text
-                            style={[
-                              styles.segmentedBtnText,
-                              styles.providerSegText,
-                              active && styles.segmentedBtnTextActive,
-                            ]}
-                          >
-                            {p.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-
-                  {llmProvider !== 'none' ? (
-                    <View style={styles.fieldGroup}>
-                      <Text style={styles.fieldLabel}>
-                        {tx(
-                          `API Key de ${llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'}`,
-                          `${llmProvider === 'gemini' ? 'Gemini' : 'OpenAI'} API Key`
-                        )}
-                        {settings?.llm_key_configured
-                          ? tx(' · Configurada ✓', ' · Configured ✓')
-                          : ''}
-                      </Text>
-                      <TextInput
-                        style={styles.input}
-                        value={llmKey}
-                        onChangeText={setLlmKey}
-                        placeholder={tx('Introduce tu API key...', 'Enter your API key...')}
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="none"
-                        secureTextEntry
-                      />
-                    </View>
-                  ) : null}
-
                   <Pressable
                     onPress={handleSaveServerSettings}
                     disabled={savingSettings}
@@ -1584,7 +1696,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                     <Text style={styles.primaryBtnText}>
                       {savingSettings
                         ? tx('Guardando...', 'Saving...')
-                        : tx('Guardar todos los ajustes', 'Save all settings')}
+                        : tx('Guardar ajustes del servidor', 'Save server settings')}
                     </Text>
                   </Pressable>
                 </View>
@@ -2452,5 +2564,22 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
       fontWeight: '700',
       color: colors.onSecondaryContainer,
+    },
+    dangerOutlineBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderColor: colors.tertiary,
+      borderRadius: radius.full,
+      minHeight: 46,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: colors.tertiaryContainer,
+    },
+    dangerOutlineBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onTertiaryContainer,
     },
   });

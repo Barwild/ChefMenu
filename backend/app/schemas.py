@@ -281,6 +281,11 @@ class NewWeekRequest(BaseModel):
     pantry_items: Optional[list[str]] = None
 
 
+class UpdateAiSettingsRequest(BaseModel):
+    llm_provider: Optional[Literal["none", "gemini", "openai"]] = None
+    llm_api_key: Optional[str] = None
+
+
 class ChecklistState(BaseModel):
     checked_ids: list[str] = Field(default_factory=list, max_length=500)
     pantry_override_ids: list[str] = Field(default_factory=list, max_length=500)

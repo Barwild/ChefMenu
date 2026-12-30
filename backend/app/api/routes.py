@@ -35,6 +35,7 @@ from app.schemas import (
     SubstituteOption,
     SwapMealRequest,
     SwitchStoreRequest,
+    UpdateAiSettingsRequest,
     UpdateSettingsRequest,
 )
 
@@ -435,6 +436,16 @@ def get_settings() -> RuntimeSettings:
         llm_provider=provider,  # type: ignore[arg-type]
         llm_key_configured=bool(llm["llm_api_key"]),
     )
+
+
+@router.put("/settings/ai", response_model=RuntimeSettings)
+def update_ai_settings(payload: UpdateAiSettingsRequest) -> RuntimeSettings:
+    """Update optional AI recipe assistant settings without requiring an admin key."""
+    _planner().store.update_llm_settings(
+        llm_provider=payload.llm_provider,
+        llm_api_key=payload.llm_api_key,
+    )
+    return get_settings()
 
 
 @router.put("/settings", response_model=RuntimeSettings)
