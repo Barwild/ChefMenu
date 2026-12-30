@@ -2698,15 +2698,27 @@ class DietPlannerService:
         return updated
 
     def generate_new_week(self, plan_id: str) -> PlanResponse:
-        """Generate a fresh week plan avoiding recipes from the existing plan."""
+        """Generate a fresh week plan avoiding recipes from the existing plan and reusing leftovers."""
         existing = self.store.get_plan(plan_id)
         if existing is None:
             raise KeyError(f"Plan '{plan_id}' no encontrado")
 
         prev_recipes = list({m.recipe_id for d in existing.days for m in d.meals})
+        leftover_ids = [
+            item.ingredient_id
+            for aisle in existing.shopping_list.aisles
+            for item in aisle.items
+            if not item.in_pantry
+            and item.leftover_note
+            and "sobra" in item.leftover_note.lower()
+        ]
+        merged_pantry = list(
+            dict.fromkeys(list(existing.request.pantry_items) + leftover_ids)
+        )
         new_req = existing.request.model_copy(
             update={
                 "exclude_recipe_ids": prev_recipes,
+                "pantry_items": merged_pantry,
                 "variation_seed": (existing.request.variation_seed or 0) + 1,
             }
         )

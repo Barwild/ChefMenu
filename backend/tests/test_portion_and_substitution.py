@@ -667,6 +667,32 @@ def test_who_macro_balance_and_realistic_egg_cap(isolated_services):
                     assert meal.protein_g <= 45, f"{meal.recipe_id} had unrealistic {meal.protein_g}g protein"
 
 
+def test_new_week_carries_over_leftovers_to_pantry(isolated_services):
+    _, planner = isolated_services
+    plan1 = planner.generate_plan(
+        PlanRequest(
+            country="ES",
+            people=1,
+            diet_type="mediterranea",
+            goal="equilibrada",
+            budget_eur=70.0,
+            budget_period="weekly",
+            meals_per_day=3,
+            include_snacks=False,
+        )
+    )
+    expected_leftovers = {
+        item.ingredient_id
+        for aisle in plan1.shopping_list.aisles
+        for item in aisle.items
+        if not item.in_pantry and item.leftover_note and "sobra" in item.leftover_note.lower()
+    }
+    assert len(expected_leftovers) >= 1
+    plan2 = planner.generate_new_week(plan1.plan_id)
+    assert expected_leftovers.issubset(set(plan2.request.pantry_items))
+
+
+
 
 
 

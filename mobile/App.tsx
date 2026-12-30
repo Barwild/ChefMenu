@@ -431,6 +431,7 @@ function AppInner() {
           onCancel={plan ? () => setShowOnboarding(false) : undefined}
           hasExistingPlan={Boolean(plan)}
           initialRequest={plan?.request ?? null}
+          previousPlan={plan}
         />
       );
     }

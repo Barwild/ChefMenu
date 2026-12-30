@@ -54,6 +54,7 @@ interface OnboardingScreenProps {
   onCancel?: () => void;
   hasExistingPlan: boolean;
   initialRequest?: PlanRequest | null;
+  previousPlan?: PlanResponse | null;
 }
 
 const TOTAL_STEPS = 4;
@@ -66,6 +67,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   onCancel,
   hasExistingPlan,
   initialRequest,
+  previousPlan,
 }) => {
   const { isEn, tx, tCountry, appName } = useLanguage();
   const { colors } = useTheme();
@@ -176,9 +178,35 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     initialRequest?.disliked_ingredients ?? []
   );
   const [allergies, setAllergies] = useState<string[]>(initialRequest?.allergies ?? []);
-  const [pantryItems, setPantryItems] = useState<string[]>(
-    initialRequest?.pantry_items ?? ['aceite_oliva', 'ajo']
-  );
+  const previousLeftoverItems = useMemo(() => {
+    if (!previousPlan?.shopping_list?.aisles) return [];
+    const seen = new Set<string>();
+    const out: { id: string; label: string; labelEn: string }[] = [];
+    for (const aisle of previousPlan.shopping_list.aisles) {
+      for (const item of aisle.items) {
+        if (!item.in_pantry && item.leftover_note && item.leftover_note.toLowerCase().includes('sobra') && !seen.has(item.ingredient_id)) {
+          seen.add(item.ingredient_id);
+          out.push({
+            id: item.ingredient_id,
+            label: item.name,
+            labelEn: item.name_en || item.name,
+          });
+        }
+      }
+    }
+    return out;
+  }, [previousPlan]);
+
+  const [pantryItems, setPantryItems] = useState<string[]>(() => {
+    const base = initialRequest?.pantry_items ?? ['aceite_oliva', 'ajo'];
+    const leftoverIds = previousPlan?.shopping_list?.aisles
+      ? previousPlan.shopping_list.aisles
+          .flatMap((a) => a.items)
+          .filter((i) => !i.in_pantry && Boolean(i.leftover_note && i.leftover_note.toLowerCase().includes('sobra')))
+          .map((i) => i.ingredient_id)
+      : [];
+    return Array.from(new Set([...base, ...leftoverIds]));
+  });
 
   // Step 4
   const [budgetPeriod, setBudgetPeriod] = useState<BudgetPeriod>(
@@ -270,18 +298,38 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   }, [catalog, dislikeSearch]);
 
   const pantryOptions = useMemo(() => {
-    if (catalog.length === 0) return DEFAULT_PANTRY_OPTIONS;
-    const staples = catalog.filter((i) => i.pantry_staple);
-    const merged = [...DEFAULT_PANTRY_OPTIONS];
+    const leftoverIds = new Set(previousLeftoverItems.map((l) => l.id));
+    const merged = DEFAULT_PANTRY_OPTIONS.map((opt) =>
+      leftoverIds.has(opt.id)
+        ? {
+            ...opt,
+            label: `${opt.label} (${tx('sobra', 'leftover')})`,
+            labelEn: `${opt.labelEn || opt.label} (leftover)`,
+          }
+        : opt
+    );
     const seen = new Set(merged.map((m) => m.id));
-    for (const s of staples) {
-      if (!seen.has(s.ingredient_id)) {
-        merged.push({ id: s.ingredient_id, label: s.name_es });
-        seen.add(s.ingredient_id);
+    for (const l of previousLeftoverItems) {
+      if (!seen.has(l.id)) {
+        merged.unshift({
+          id: l.id,
+          label: `${l.label} (${tx('sobra anterior', 'prev. leftover')})`,
+          labelEn: `${l.labelEn} (prev. leftover)`,
+        });
+        seen.add(l.id);
+      }
+    }
+    if (catalog.length > 0) {
+      const staples = catalog.filter((i) => i.pantry_staple);
+      for (const s of staples) {
+        if (!seen.has(s.ingredient_id)) {
+          merged.push({ id: s.ingredient_id, label: s.name_es, labelEn: s.name_en });
+          seen.add(s.ingredient_id);
+        }
       }
     }
     return merged;
-  }, [catalog]);
+  }, [catalog, previousLeftoverItems, tx]);
 
   const budgetPresets = useMemo(() => {
     const base = Math.round(activeCountry.default_weekly_budget || 75);
@@ -1597,10 +1645,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 )}
               </Text>
               <Text style={styles.cardSubtitle}>
-                {tx(
-                  'No los cobraremos en tu cesta para ahorrar desde el primer día.',
-                  'We will exclude them from your basket total to save from day one.'
-                )}
+                {previousLeftoverItems.length > 0
+                  ? tx(
+                      `Hemos incluido automáticamente ${previousLeftoverItems.length} sobras del menú anterior. No las cobraremos en tu cesta.`,
+                      `We automatically included ${previousLeftoverItems.length} leftovers from your previous plan. We won't charge them again.`
+                    )
+                  : tx(
+                      'No los cobraremos en tu cesta para ahorrar desde el primer día.',
+                      'We will exclude them from your basket total to save from day one.'
+                    )}
               </Text>
               <View style={styles.chipsWrap}>
                 {pantryOptions.map((item) => {
