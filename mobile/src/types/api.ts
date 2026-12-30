@@ -343,4 +343,4 @@ export interface AppAccessAdminUpdate {
   unlock_passcode?: string;
 }
 
-export type AppTab = 'plan' | 'comparator' | 'shopping' | 'prices';
+export type AppTab = 'plan' | 'stats' | 'prices' | 'settings';

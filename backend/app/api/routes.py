@@ -22,6 +22,7 @@ from app.schemas import (
     CountryInfo,
     HealthResponse,
     IngredientMeta,
+    NewWeekRequest,
     PlanRequest,
     PlanResponse,
     RefreshReport,
@@ -362,13 +363,17 @@ def swap_plan_meal(
 @router.post("/plans/{plan_id}/new-week", response_model=PlanResponse)
 def generate_new_week(
     plan_id: str,
+    payload: Optional[NewWeekRequest] = Body(default=None),
     accept_language: Optional[str] = Header(default=None, alias="Accept-Language"),
 ) -> PlanResponse:
     en = _is_english(accept_language)
     plan_id = _validate_plan_id(plan_id, en=en)
     planner = _planner()
     try:
-        return planner.generate_new_week(plan_id=plan_id)
+        return planner.generate_new_week(
+            plan_id=plan_id,
+            pantry_items=payload.pantry_items if payload is not None else None,
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=_localize_error_detail(str(exc), en)) from exc
     except ValueError as exc:

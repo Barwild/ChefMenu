@@ -348,10 +348,13 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  newWeek: (planId: string): Promise<PlanResponse> =>
+  newWeek: (planId: string, pantryItems?: string[]): Promise<PlanResponse> =>
     fetchJson<PlanResponse>(
       `/api/v1/plans/${encodeURIComponent(planId)}/new-week`,
-      { method: 'POST' },
+      {
+        method: 'POST',
+        body: pantryItems !== undefined ? JSON.stringify({ pantry_items: pantryItems }) : undefined,
+      },
       30000
     ),
 

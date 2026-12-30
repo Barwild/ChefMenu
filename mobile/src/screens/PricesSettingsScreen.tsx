@@ -56,6 +56,7 @@ import { useLanguage } from '../i18n';
 interface PricesSettingsScreenProps {
   onNewQuestionnaire: () => void;
   initialCountry?: CountryCode;
+  lockedSection?: 'prices' | 'settings';
 }
 
 const AISLE_IDS: string[] = ['all', ...Object.keys(AISLE_LABELS)];
@@ -200,12 +201,19 @@ type ExtendedProductPrice = StoreProductPrice & {
 export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
   onNewQuestionnaire,
   initialCountry = 'IE',
+  lockedSection,
 }) => {
   const { isEn, tx, tCountry, tAisleName, tPriceSource, tUnitPrice } = useLanguage();
   const { colors, isDark, toggleMode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollRef = useRef<ScrollView>(null);
-  const [section, setSection] = useState<'prices' | 'settings'>('prices');
+  const [section, setSection] = useState<'prices' | 'settings'>(lockedSection ?? 'prices');
+
+  useEffect(() => {
+    if (lockedSection) {
+      setSection(lockedSection);
+    }
+  }, [lockedSection]);
 
   // Countries & Prices explorer state
   const [countries, setCountries] = useState<CountryInfo[]>(FALLBACK_COUNTRIES);
@@ -618,18 +626,27 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
       <View style={styles.topAppBar}>
         <AppLogo size={36} />
         <View style={styles.topTitleCol}>
-          <Text style={styles.topTitle}>{tx('Precios y Ajustes', 'Prices & Settings')}</Text>
+          <Text style={styles.topTitle}>
+            {lockedSection === 'prices'
+              ? tx('Precios', 'Prices')
+              : lockedSection === 'settings'
+              ? tx('Ajustes', 'Settings')
+              : tx('Precios y Ajustes', 'Prices & Settings')}
+          </Text>
           <Text style={styles.topSubtitle} numberOfLines={1}>
-            {tx(
-              '7 países europeos · 52 supermercados · Gratis',
-              '7 European countries · 52 supermarkets · Free'
-            )}
+            {lockedSection === 'settings'
+              ? tx('Tema, idioma, servidor y acceso', 'Theme, language, server & access')
+              : tx(
+                  '7 países europeos · 52 supermercados · Gratis',
+                  '7 European countries · 52 supermarkets · Free'
+                )}
           </Text>
         </View>
         <LanguageToggle />
       </View>
 
       {/* Authentic M3 Segmented Button (Precios / Ajustes) */}
+      {!lockedSection ? (
       <View style={styles.segmentedWrap}>
         <View style={styles.segmentedContainer}>
           <Pressable
@@ -696,6 +713,7 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
           </Pressable>
         </View>
       </View>
+      ) : null}
 
       <ScrollView
         ref={scrollRef}

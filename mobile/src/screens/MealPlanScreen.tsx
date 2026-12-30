@@ -53,6 +53,8 @@ interface MealPlanScreenProps {
   onNewWeekGenerated: (newPlan: PlanResponse) => Promise<void> | void;
   onOpenOnboarding: () => void;
   onGoToComparator: () => void;
+  consumedKeys?: string[];
+  onToggleConsumed?: (dayNumber: number, slot: MealSlot) => void;
 }
 
 const DIET_LABELS: Record<string, string> = {
@@ -117,6 +119,8 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   onNewWeekGenerated,
   onOpenOnboarding,
   onGoToComparator,
+  consumedKeys: externalConsumedKeys,
+  onToggleConsumed: externalOnToggleConsumed,
 }) => {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -136,15 +140,35 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [savedModalOpen, setSavedModalOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const { isEn, tx, tCountry, tDayName, tSlotLabel } = useLanguage();
   const [savedDiets, setSavedDiets] = useState<SavedDietEntry[]>([]);
   const [saveDietName, setSaveDietName] = useState('');
-  const [consumedKeys, setConsumedKeys] = useState<string[]>([]);
+  const [localConsumedKeys, setLocalConsumedKeys] = useState<string[]>([]);
+  const consumedKeys = externalConsumedKeys ?? localConsumedKeys;
+  const previousLeftovers = useMemo(() => {
+    const out: { id: string; name: string }[] = [];
+    const seen = new Set<string>();
+    for (const aisle of plan.shopping_list?.aisles ?? []) {
+      for (const item of aisle.items) {
+        if (!item.in_pantry && item.leftover_note && item.leftover_note.toLowerCase().includes('sobra') && !seen.has(item.ingredient_id)) {
+          seen.add(item.ingredient_id);
+          out.push({ id: item.ingredient_id, name: isEn && item.name_en ? item.name_en : item.name });
+        }
+      }
+    }
+    return out;
+  }, [plan.shopping_list, isEn]);
+  const [selectedLeftoverIds, setSelectedLeftoverIds] = useState<string[]>(() =>
+    previousLeftovers.map((l) => l.id)
+  );
+  useEffect(() => {
+    setSelectedLeftoverIds(previousLeftovers.map((l) => l.id));
+  }, [plan.plan_id, previousLeftovers]);
   const [exportScope, setExportScope] = useState<'full' | 'day'>('full');
   const [creatingNewWeek, setCreatingNewWeek] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { isEn, tx, tCountry, tDayName, tSlotLabel } = useLanguage();
   const activeCountry = useMemo(
     () => getCountryByCode(plan.country ?? plan.request.country),
     [plan.country, plan.request.country]
@@ -158,20 +182,26 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     loadSavedDiets().then((list) => {
       if (active) setSavedDiets(list);
     });
-    loadConsumedMeals(plan.plan_id).then((keys) => {
-      if (active) setConsumedKeys(keys);
-    });
+    if (!externalConsumedKeys) {
+      loadConsumedMeals(plan.plan_id).then((keys) => {
+        if (active) setLocalConsumedKeys(keys);
+      });
+    }
     return () => {
       active = false;
     };
-  }, [plan.plan_id]);
+  }, [plan.plan_id, externalConsumedKeys]);
 
   const toggleConsumedMeal = (dayNumber: number, slot: MealSlot) => {
+    if (externalOnToggleConsumed) {
+      externalOnToggleConsumed(dayNumber, slot);
+      return;
+    }
     const key = `${dayNumber}:${slot}`;
     const next = consumedKeys.includes(key)
       ? consumedKeys.filter((k) => k !== key)
       : [...consumedKeys, key];
-    setConsumedKeys(next);
+    setLocalConsumedKeys(next);
     saveConsumedMeals(plan.plan_id, next);
   };
 
@@ -328,7 +358,10 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
     setCreatingNewWeek(true);
     setError(null);
     try {
-      const nextPlan = await api.newWeek(plan.plan_id);
+      const mergedPantry = Array.from(
+        new Set([...(plan.request.pantry_items ?? []), ...selectedLeftoverIds])
+      );
+      const nextPlan = await api.newWeek(plan.plan_id, mergedPantry);
       await onNewWeekGenerated(nextPlan);
       setSelectedWeek(1);
       setSelectedDayNumber(nextPlan.days[0]?.day_number ?? 1);
@@ -745,13 +778,6 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               />
               <FreshnessBadge source={plan.shopping_list.price_freshness} />
             </View>
-            <Pressable
-              onPress={() => setStatsModalOpen(true)}
-              style={({ pressed }) => [styles.compareChip, pressed && { opacity: 0.8 }]}
-            >
-              <Ionicons name="stats-chart-outline" size={13} color={colors.onPrimaryContainer} />
-              <Text style={styles.compareChipText}>{tx('Macros', 'Stats')}</Text>
-            </Pressable>
             <Pressable
               onPress={onGoToComparator}
               style={({ pressed }) => [styles.compareChip, pressed && { opacity: 0.8 }]}
@@ -1396,6 +1422,49 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               nestedScrollEnabled={true}
               showsVerticalScrollIndicator={true}
             >
+              {previousLeftovers.length > 0 ? (
+                <View style={styles.statsCardBox}>
+                  <Text style={styles.statsSectionTitle}>
+                    {tx('Sobras de esta semana (toca para quitar o poner)', 'Leftovers from this week (tap to toggle)')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                    {previousLeftovers.map((item) => {
+                      const active = selectedLeftoverIds.includes(item.id);
+                      return (
+                        <Pressable
+                          key={item.id}
+                          onPress={() =>
+                            setSelectedLeftoverIds((prev) =>
+                              prev.includes(item.id)
+                                ? prev.filter((id) => id !== item.id)
+                                : [...prev, item.id]
+                            )
+                          }
+                          style={[
+                            styles.consumedBtn,
+                            active && styles.consumedBtnActive,
+                          ]}
+                        >
+                          <Ionicons
+                            name={active ? 'checkmark' : 'add'}
+                            size={13}
+                            color={active ? colors.onPrimary : colors.onSecondaryContainer}
+                          />
+                          <Text
+                            style={[
+                              styles.consumedBtnText,
+                              active && styles.consumedBtnTextActive,
+                            ]}
+                          >
+                            {item.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
               <Pressable onPress={handleCopyDietText} style={styles.sheetOptionSecondary}>
                 <View style={[styles.sheetOptionIconSecondary, { backgroundColor: colors.primaryContainer }]}>
                   <Ionicons name="copy-outline" size={20} color={colors.onPrimaryContainer} />
@@ -1581,7 +1650,7 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
                 {macroStats.consumedCount > 0 ? (
                   <Pressable
                     onPress={() => {
-                      setConsumedKeys([]);
+                      setLocalConsumedKeys([]);
                       saveConsumedMeals(plan.plan_id, []);
                     }}
                     style={styles.resetConsumedBtn}

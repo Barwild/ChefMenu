@@ -78,6 +78,13 @@ Resources:
             ApiId: !Ref ChefMenuHttpApi
             Path: /
             Method: ANY
+        WeeklyPriceRefresh:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 7 ? * THU *)
+            Name: chefmenu-weekly-price-refresh
+            Description: Automatic weekly supermarket price refresh every Thursday at 07:00 UTC
+            Enabled: true
 
 Outputs:
   ApiUrl:

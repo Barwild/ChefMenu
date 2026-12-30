@@ -20,9 +20,9 @@ const TABS: {
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
   { id: 'plan', labelEs: 'Mi Menú', labelEn: 'My Plan', icon: 'restaurant-outline', activeIcon: 'restaurant' },
-  { id: 'comparator', labelEs: 'Súpers', labelEn: 'Stores', icon: 'storefront-outline', activeIcon: 'storefront' },
-  { id: 'shopping', labelEs: 'Compra', labelEn: 'Shopping', icon: 'cart-outline', activeIcon: 'cart' },
+  { id: 'stats', labelEs: 'Estadísticas', labelEn: 'Stats', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
   { id: 'prices', labelEs: 'Precios', labelEn: 'Prices', icon: 'pricetag-outline', activeIcon: 'pricetag' },
+  { id: 'settings', labelEs: 'Ajustes', labelEn: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
 ];
 
 export const BottomTabBar: React.FC<BottomTabBarProps> = ({
@@ -38,16 +38,8 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
       {TABS.map((tab) => {
         const active = activeTab === tab.id;
         const label = isEn ? tab.labelEn : tab.labelEs;
-        const hasBadge =
-          tab.id === 'shopping' &&
-          typeof shoppingBadgeCount === 'number' &&
-          shoppingBadgeCount > 0;
-        const a11yLabel = hasBadge
-          ? tx(
-              `${label}, ${shoppingBadgeCount} pendientes`,
-              `${label}, ${shoppingBadgeCount} items remaining`
-            )
-          : label;
+        const hasBadge = false;
+        const a11yLabel = label;
         return (
           <Pressable
             key={tab.id}

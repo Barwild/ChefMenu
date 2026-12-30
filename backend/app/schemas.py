@@ -277,6 +277,10 @@ class SubstituteIngredientRequest(BaseModel):
     to_ingredient_id: str
 
 
+class NewWeekRequest(BaseModel):
+    pantry_items: Optional[list[str]] = None
+
+
 class ChecklistState(BaseModel):
     checked_ids: list[str] = Field(default_factory=list, max_length=500)
     pantry_override_ids: list[str] = Field(default_factory=list, max_length=500)

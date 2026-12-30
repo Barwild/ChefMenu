@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
+  Modal,
   NativeModules,
   Platform,
   Pressable,
@@ -11,18 +12,21 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { AppTab, PlanResponse } from './src/types/api';
+import { AppTab, MealSlot, PlanResponse } from './src/types/api';
 import {
   api,
   getApiLanguage,
   getOrCreateDeviceId,
   loadApiBaseUrl,
   loadCheckedItems,
+  loadConsumedMeals,
   loadCurrentPlan,
   loadPantryOverrides,
   saveCheckedItems,
+  saveConsumedMeals,
   saveCurrentPlan,
   savePantryOverrides,
 } from './src/services/api';
@@ -37,9 +41,10 @@ import { MealPlanScreen } from './src/screens/MealPlanScreen';
 import { ComparatorScreen } from './src/screens/ComparatorScreen';
 import { ShoppingListScreen } from './src/screens/ShoppingListScreen';
 import { PricesSettingsScreen } from './src/screens/PricesSettingsScreen';
+import { StatsScreen } from './src/screens/StatsScreen';
 
 function parseLinkParams(url?: string | null): { planId: string | null; tab: AppTab | null } {
-  const validTabs: AppTab[] = ['plan', 'comparator', 'shopping', 'prices'];
+  const validTabs: AppTab[] = ['plan', 'stats', 'prices', 'settings'];
   try {
     if (url) {
       const parsed = new URL(url);
@@ -162,6 +167,39 @@ function AppInner() {
   const [activeTab, setActiveTab] = useState<AppTab>('plan');
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [pantryOverrideIds, setPantryOverrideIds] = useState<string[]>([]);
+  const [consumedKeys, setConsumedKeys] = useState<string[]>([]);
+  const [comparatorModalOpen, setComparatorModalOpen] = useState(false);
+  const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!plan?.plan_id) {
+      setConsumedKeys([]);
+      return;
+    }
+    loadConsumedMeals(plan.plan_id).then((keys) => {
+      if (active) setConsumedKeys(keys);
+    });
+    return () => {
+      active = false;
+    };
+  }, [plan?.plan_id]);
+
+  const handleToggleConsumed = (dayNumber: number, slot: MealSlot) => {
+    if (!plan?.plan_id) return;
+    const key = `${dayNumber}:${slot}`;
+    const next = consumedKeys.includes(key)
+      ? consumedKeys.filter((k) => k !== key)
+      : [...consumedKeys, key];
+    setConsumedKeys(next);
+    saveConsumedMeals(plan.plan_id, next);
+  };
+
+  const handleResetConsumed = () => {
+    if (!plan?.plan_id) return;
+    setConsumedKeys([]);
+    saveConsumedMeals(plan.plan_id, []);
+  };
 
   const verifyAppAccess = async (passcode?: string): Promise<boolean> => {
     if ((Platform.OS !== 'android' && Platform.OS !== 'web') || __DEV__) {
@@ -277,7 +315,7 @@ function AppInner() {
         if (requestedTab) {
           setActiveTab(requestedTab);
         } else if (sharedPlanId) {
-          setActiveTab('shopping');
+          setShoppingModalOpen(true);
         }
       }
       setBooting(false);
@@ -445,19 +483,88 @@ function AppInner() {
               onPlanUpdated={handlePlanUpdated}
               onNewWeekGenerated={handleNewWeekGenerated}
               onOpenOnboarding={() => setShowOnboarding(true)}
-              onGoToComparator={() => setActiveTab('comparator')}
+              onGoToComparator={() => setComparatorModalOpen(true)}
+              consumedKeys={consumedKeys}
+              onToggleConsumed={handleToggleConsumed}
             />
           ) : null}
 
-          {activeTab === 'comparator' ? (
+          {activeTab === 'stats' ? (
+            <StatsScreen
+              plan={plan}
+              consumedKeys={consumedKeys}
+              onResetConsumed={handleResetConsumed}
+            />
+          ) : null}
+
+          {activeTab === 'prices' ? (
+            <PricesSettingsScreen
+              onNewQuestionnaire={() => setShowOnboarding(true)}
+              initialCountry={plan.country ?? plan.request.country ?? 'IE'}
+              lockedSection="prices"
+            />
+          ) : null}
+
+          {activeTab === 'settings' ? (
+            <PricesSettingsScreen
+              onNewQuestionnaire={() => setShowOnboarding(true)}
+              initialCountry={plan.country ?? plan.request.country ?? 'IE'}
+              lockedSection="settings"
+            />
+          ) : null}
+        </View>
+
+        <Pressable
+          onPress={() => setShoppingModalOpen(true)}
+          style={({ pressed }) => [styles.shoppingFab, pressed && { opacity: 0.9 }]}
+          accessibilityLabel={tx('Abrir lista de la compra', 'Open shopping list')}
+        >
+          <Ionicons name="cart" size={22} color={colors.onPrimary} />
+          <Text style={styles.shoppingFabText}>{tx('Lista', 'List')}</Text>
+          {remainingToBuyCount > 0 ? (
+            <View style={styles.shoppingFabBadge}>
+              <Text style={styles.shoppingFabBadgeText}>
+                {remainingToBuyCount > 99 ? '99+' : remainingToBuyCount}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+
+        <Modal
+          visible={comparatorModalOpen}
+          animationType="slide"
+          onRequestClose={() => setComparatorModalOpen(false)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+            <View style={styles.modalTopBar}>
+              <Text style={styles.modalTopTitle}>{tx('Comparar supermercados', 'Compare supermarkets')}</Text>
+              <Pressable onPress={() => setComparatorModalOpen(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={22} color={colors.onSurface} />
+              </Pressable>
+            </View>
             <ComparatorScreen
               plan={plan}
               onPlanUpdated={handlePlanUpdated}
-              onGoToShopping={() => setActiveTab('shopping')}
+              onGoToShopping={() => {
+                setComparatorModalOpen(false);
+                setShoppingModalOpen(true);
+              }}
             />
-          ) : null}
+          </SafeAreaView>
+        </Modal>
 
-          {activeTab === 'shopping' ? (
+        <Modal
+          visible={shoppingModalOpen}
+          animationType="slide"
+          onRequestClose={() => setShoppingModalOpen(false)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+            <View style={styles.modalTopBar}>
+              <Text style={styles.modalTopTitle}>{tx('Lista de la compra', 'Shopping List')}</Text>
+              <Pressable onPress={() => setShoppingModalOpen(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={22} color={colors.onSurface} />
+              </Pressable>
+            </View>
             <ShoppingListScreen
               plan={plan}
               checkedIds={checkedIds}
@@ -466,22 +573,17 @@ function AppInner() {
               onClearChecked={handleClearChecked}
               onTogglePantry={handleTogglePantry}
               onPlanUpdated={handlePlanUpdated}
-              onNewWeek={handleNewWeek}
+              onNewWeek={async () => {
+                setShoppingModalOpen(false);
+                await handleNewWeek();
+              }}
             />
-          ) : null}
-
-          {activeTab === 'prices' ? (
-            <PricesSettingsScreen
-              onNewQuestionnaire={() => setShowOnboarding(true)}
-              initialCountry={plan.country ?? plan.request.country ?? 'IE'}
-            />
-          ) : null}
-        </View>
+          </SafeAreaView>
+        </Modal>
 
         <BottomTabBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
-          shoppingBadgeCount={remainingToBuyCount}
         />
       </View>
     );
@@ -547,6 +649,62 @@ function createStyles(colors: ThemeColors) {
   splashText: {
     ...typography.bodyMedium,
     color: colors.onSurfaceVariant,
+  },
+  shoppingFab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 90,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+    height: 48,
+    borderRadius: 24,
+    ...shadows.level3,
+    zIndex: 20,
+  },
+  shoppingFabText: {
+    color: colors.onPrimary,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  shoppingFabBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.tertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  shoppingFabBadgeText: {
+    color: colors.onTertiary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  modalTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  modalTopTitle: {
+    fontWeight: '700',
+    fontSize: 17,
+    color: colors.onSurface,
+  },
+  modalCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceContainer,
   },
   mainLayout: {
     flex: 1,

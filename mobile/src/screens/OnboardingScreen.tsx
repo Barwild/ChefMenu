@@ -1327,6 +1327,93 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         {/* STEP 2 */}
         {step === 2 ? (
           <View style={styles.stepWrap}>
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>
+                  {tx('¿Qué método de cocinar quieres?', 'How do you want to cook?')}
+                </Text>
+                {kitchenUtensils.length > 0 ? (
+                  <View style={styles.countBadge}>
+                    <Text style={styles.countBadgeText}>
+                      {kitchenUtensils.length}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={styles.cardSubtitle}>
+                {tx(
+                  'Elige airfryer, horno, plancha, sartén, olla, microondas… o deja "Cualquier método".',
+                  'Pick airfryer, oven, grill, skillet, pot, microwave… or leave "Any method".'
+                )}
+              </Text>
+              <View style={styles.chipsWrap}>
+                <Pressable
+                  onPress={() => setKitchenUtensils([])}
+                  style={[
+                    styles.filterChip,
+                    kitchenUtensils.length === 0 && styles.filterChipActive,
+                  ]}
+                >
+                  <Ionicons
+                    name={kitchenUtensils.length === 0 ? 'checkmark' : 'sparkles-outline'}
+                    size={15}
+                    color={
+                      kitchenUtensils.length === 0
+                        ? colors.onSecondaryContainer
+                        : colors.onSurfaceVariant
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      kitchenUtensils.length === 0 && styles.filterChipTextActive,
+                    ]}
+                  >
+                    {tx('Cualquier método', 'Any method')}
+                  </Text>
+                </Pressable>
+                {KITCHEN_UTENSIL_OPTIONS.map((opt) => {
+                  const selected = kitchenUtensils.includes(opt.id);
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() =>
+                        toggleItem(kitchenUtensils, setKitchenUtensils, opt.id)
+                      }
+                      style={[
+                        styles.filterChip,
+                        selected && styles.filterChipActive,
+                      ]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                    >
+                      <Ionicons
+                        name={
+                          (selected
+                            ? 'checkmark'
+                            : opt.icon) as keyof typeof Ionicons.glyphMap
+                        }
+                        size={15}
+                        color={
+                          selected
+                            ? colors.onSecondaryContainer
+                            : colors.onSurfaceVariant
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          selected && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {isEn ? opt.labelEn : opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
             <View style={styles.stepLeadRow}>
               <Text style={[styles.sectionLead, styles.stepLeadFlex]}>
                 {tx(
@@ -1459,67 +1546,6 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               </View>
             </View>
 
-            <View style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>
-                  {tx('Método de cocinar y utensilios', 'Cooking method & appliances')}
-                </Text>
-                {kitchenUtensils.length > 0 ? (
-                  <View style={styles.countBadge}>
-                    <Text style={styles.countBadgeText}>
-                      {kitchenUtensils.length}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.cardSubtitle}>
-                {tx(
-                  'Elige cómo quieres cocinar (airfryer, horno, plancha, sartén, olla…) para priorizar y adaptar las recetas.',
-                  'Pick how you want to cook (airfryer, oven, grill, skillet, pot…) to prioritize and adapt recipes.'
-                )}
-              </Text>
-              <View style={styles.chipsWrap}>
-                {KITCHEN_UTENSIL_OPTIONS.map((opt) => {
-                  const selected = kitchenUtensils.includes(opt.id);
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      onPress={() =>
-                        toggleItem(kitchenUtensils, setKitchenUtensils, opt.id)
-                      }
-                      style={[
-                        styles.filterChip,
-                        selected && styles.filterChipActive,
-                      ]}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected }}
-                    >
-                      <Ionicons
-                        name={
-                          (selected
-                            ? 'checkmark'
-                            : opt.icon) as keyof typeof Ionicons.glyphMap
-                        }
-                        size={15}
-                        color={
-                          selected
-                            ? colors.onSecondaryContainer
-                            : colors.onSurfaceVariant
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          selected && styles.filterChipTextActive,
-                        ]}
-                      >
-                        {isEn ? opt.labelEn : opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
           </View>
         ) : null}
 
@@ -1679,12 +1705,34 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
             {/* Initial Pantry */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>
-                {tx(
-                  'Despensa inicial ("Ya tengo en casa")',
-                  'Initial pantry ("Already at home")'
-                )}
-              </Text>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>
+                  {tx(
+                    'Despensa inicial ("Ya tengo en casa")',
+                    'Initial pantry ("Already at home")'
+                  )}
+                </Text>
+                {previousLeftoverItems.length > 0 ? (
+                  <Pressable
+                    onPress={() => {
+                      const leftoverIds = previousLeftoverItems.map((l) => l.id);
+                      const allSelected = leftoverIds.every((id) => pantryItems.includes(id));
+                      if (allSelected) {
+                        setPantryItems(pantryItems.filter((id) => !leftoverIds.includes(id)));
+                      } else {
+                        setPantryItems(Array.from(new Set([...pantryItems, ...leftoverIds])));
+                      }
+                    }}
+                    style={styles.countBadge}
+                  >
+                    <Text style={styles.countBadgeText}>
+                      {previousLeftoverItems.every((l) => pantryItems.includes(l.id))
+                        ? tx('Quitar sobras', 'Remove leftovers')
+                        : tx('Incluir sobras', 'Include leftovers')}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
               <Text style={styles.cardSubtitle}>
                 {previousLeftoverItems.length > 0
                   ? tx(
