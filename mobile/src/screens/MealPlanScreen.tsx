@@ -696,7 +696,6 @@ export const MealPlanScreen: React.FC<MealPlanScreenProps> = ({
               </Text>
             </View>
           </View>
-          <LanguageToggle />
         </View>
         <View style={styles.topActions}>
           <Pressable

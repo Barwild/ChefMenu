@@ -151,13 +151,14 @@ export default function App() {
 }
 
 function AppInner() {
-  const { appName, tx } = useLanguage();
+  const { appName, tx, setLang } = useLanguage();
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const isWideWeb = Platform.OS === 'web' && width > MAX_SHELL_WIDTH + 32;
 
   const [booting, setBooting] = useState(true);
+  const [languageChosen, setLanguageChosen] = useState(true);
   const [accessBlocked, setAccessBlocked] = useState(false);
   const [accessChecking, setAccessChecking] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
@@ -263,6 +264,14 @@ function AppInner() {
   useEffect(() => {
     let active = true;
     (async () => {
+      try {
+        const chosen = await AsyncStorage.getItem('@chefmenu:language_chosen');
+        if (active && !chosen) {
+          setLanguageChosen(false);
+        }
+      } catch {
+        // Ignore
+      }
       await loadApiBaseUrl();
       await verifyAppAccess();
       const initialUrl = Platform.OS !== 'web' ? await Linking.getInitialURL().catch(() => null) : null;
@@ -447,6 +456,42 @@ function AppInner() {
             </Text>
           </View>
           <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+      );
+    }
+
+    if (!languageChosen) {
+      return (
+        <View style={styles.splash}>
+          <AppLogo size={64} elevated />
+          <View style={styles.splashCopy}>
+            <Text style={styles.splashTitle}>Elige tu idioma · Choose language</Text>
+            <Text style={styles.splashText}>
+              Podrás cambiarlo luego en Ajustes · You can change it later in Settings
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
+            <Pressable
+              onPress={async () => {
+                setLang('es');
+                await AsyncStorage.setItem('@chefmenu:language_chosen', '1').catch(() => {});
+                setLanguageChosen(true);
+              }}
+              style={styles.langPickBtn}
+            >
+              <Text style={styles.langPickBtnText}>🇪🇸 Español</Text>
+            </Pressable>
+            <Pressable
+              onPress={async () => {
+                setLang('en');
+                await AsyncStorage.setItem('@chefmenu:language_chosen', '1').catch(() => {});
+                setLanguageChosen(true);
+              }}
+              style={styles.langPickBtn}
+            >
+              <Text style={styles.langPickBtnText}>🇬🇧 English</Text>
+            </Pressable>
+          </View>
         </View>
       );
     }
@@ -705,6 +750,18 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceContainer,
+  },
+  langPickBtn: {
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+    ...shadows.card,
+  },
+  langPickBtnText: {
+    color: colors.onPrimary,
+    fontSize: 16,
+    fontWeight: '700',
   },
   mainLayout: {
     flex: 1,

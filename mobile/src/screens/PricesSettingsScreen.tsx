@@ -642,7 +642,6 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
                 )}
           </Text>
         </View>
-        <LanguageToggle />
       </View>
 
       {/* Authentic M3 Segmented Button (Precios / Ajustes) */}
@@ -1019,6 +1018,31 @@ export const PricesSettingsScreen: React.FC<PricesSettingsScreenProps> = ({
         ) : (
           /* SETTINGS SECTION */
           <View style={styles.settingsWrap}>
+            {/* Language card */}
+            <View style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons
+                      name="language-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.cardTitle}>
+                      {tx('Idioma / Language', 'Language / Idioma')}
+                    </Text>
+                  </View>
+                  <Text style={styles.cardSubInline}>
+                    {tx(
+                      'Cambia entre español e inglés en toda la aplicación.',
+                      'Switch between Spanish and English across the app.'
+                    )}
+                  </Text>
+                </View>
+                <LanguageToggle />
+              </View>
+            </View>
+
             {/* Dark mode / Appearance card */}
             <View style={styles.card}>
               <View style={styles.switchRow}>

@@ -526,7 +526,6 @@ export const ShoppingListScreen: React.FC<ShoppingListScreenProps> = ({
             {tx('días', 'days')}
           </Text>
         </View>
-        <LanguageToggle />
         <View style={styles.periodChip}>
           <Text style={styles.periodChipText}>
             {stats.pendingCount} {tx('pend.', 'left')}

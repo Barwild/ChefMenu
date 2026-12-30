@@ -110,7 +110,6 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
             </Text>
           </View>
         </View>
-        <LanguageToggle />
       </View>
 
       <ScrollView

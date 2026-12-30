@@ -266,7 +266,6 @@ export const ComparatorScreen: React.FC<ComparatorScreenProps> = ({
             )}
           </Text>
         </View>
-        <LanguageToggle />
       </View>
 
       <ScrollView

@@ -574,7 +574,6 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               {tx(`Paso ${step} de ${TOTAL_STEPS}`, `Step ${step} of ${TOTAL_STEPS}`)} · {stepTitles[step - 1]}
             </Text>
           </View>
-          <LanguageToggle />
           {hasExistingPlan && onCancel ? (
             <Pressable
               onPress={onCancel}
