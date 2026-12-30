@@ -631,6 +631,43 @@ def test_airfryer_strong_priority_with_all_utensils(isolated_services):
     assert af_meals >= total_meals // 2
 
 
+def test_who_macro_balance_and_realistic_egg_cap(isolated_services):
+    from app.planner.nutrition import macro_percentages
+
+    _, planner = isolated_services
+    for diet in ("mediterranea", "omnivora", "vegetariana", "vegana"):
+        plan = planner.generate_plan(
+            PlanRequest(
+                country="ES",
+                people=1,
+                diet_type=diet,
+                goal="equilibrada",
+                budget_eur=80.0,
+                budget_period="weekly",
+                meals_per_day=3,
+                include_snacks=False,
+                daily_kcal_target=2500,
+            )
+        )
+        ns = plan.nutrition_summary
+        pp, cp, fp = macro_percentages(ns.avg_protein_g, ns.avg_carbs_g, ns.avg_fat_g)
+        assert fp <= 0.31, f"{diet}: fat {fp:.2%} exceeds WHO <=30% range"
+        assert cp >= 0.45, f"{diet}: carbs {cp:.2%} below WHO >=45% range"
+        assert pp <= 0.22, f"{diet}: protein {pp:.2%} too high for balanced WHO plan"
+
+        for day in plan.days:
+            for meal in day.meals:
+                for ing in meal.ingredients:
+                    if ing.ingredient_id == "huevos":
+                        if meal.slot == "desayuno":
+                            assert ing.amount <= 2.0, f"{meal.recipe_id} had {ing.amount} eggs"
+                        else:
+                            assert ing.amount <= 3.0, f"{meal.recipe_id} had {ing.amount} eggs"
+                if meal.slot == "desayuno":
+                    assert meal.protein_g <= 45, f"{meal.recipe_id} had unrealistic {meal.protein_g}g protein"
+
+
+
 
 
 

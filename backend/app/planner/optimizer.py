@@ -16,6 +16,12 @@ from typing import Any, get_args
 from app.catalog_ids import INGREDIENTS_BY_ID
 from app.prices.blob_store import VercelBlobStore
 from app.prices.catalog_data import COUNTRIES_META, STORE_META_SPECS
+from app.planner.nutrition import (
+    INGREDIENT_NUTRITION,
+    MAX_EGGS_PER_PERSON_BY_SLOT,
+    WHO_MACRO_TARGETS,
+    macro_percentages,
+)
 from app.planner.recipes import (
     DAY_NAMES_ES,
     RECIPES,
@@ -640,6 +646,45 @@ def filter_recipes_for_slot(
     return _apply_utensil_filter(base_pool)
 
 
+def _who_macro_penalty(
+    day_recipes: list[RecipeDef],
+    active_diets: list[DietType],
+    diet_opts: set[str],
+    active_goals: list[str],
+) -> float:
+    """Penalty measuring deviation from WHO/OMS macronutrient energy distribution."""
+    if not day_recipes:
+        return 0.0
+    if "keto" in active_diets or "bajo_carbohidratos" in diet_opts:
+        return 0.0
+    is_high_protein = (
+        "alta_proteina" in active_diets
+        or "alta_proteina" in diet_opts
+        or "ganar_musculo" in active_goals
+    )
+    target_p, target_c, target_f = WHO_MACRO_TARGETS[
+        "alta_proteina" if is_high_protein else "standard"
+    ]
+    total_p = sum(r.protein_g for r in day_recipes)
+    total_c = sum(r.carbs_g for r in day_recipes)
+    total_f = sum(r.fat_g for r in day_recipes)
+    pp, cp, fp = macro_percentages(total_p, total_c, total_f)
+
+    penalty = (
+        4.0 * abs(pp - target_p)
+        + 4.5 * abs(cp - target_c)
+        + 5.5 * abs(fp - target_f)
+    )
+    # WHO upper fat limit (<=30% total energy) and minimum carbs (>=45% total energy)
+    if fp > 0.30:
+        penalty += 10.0 * (fp - 0.30)
+    if cp < 0.45:
+        penalty += 8.0 * (0.45 - cp)
+    if not is_high_protein and pp > 0.20:
+        penalty += 6.0 * (pp - 0.20)
+    return penalty
+
+
 def _fast_basket_total(
     grid: list[list[RecipeDef]],
     effective_servings: float,
@@ -658,12 +703,16 @@ def _fast_basket_total(
         for recipe in day_recipes:
             slot_ppl = _slot_people(recipe.slot, request) if request is not None else 1
             meal_servings = slot_ppl * day_mult if request is not None else effective_servings
+            max_eggs = MAX_EGGS_PER_PERSON_BY_SLOT.get(recipe.slot, 3) * max(1, slot_ppl)
             for ing in recipe.ingredients:
                 if ing.ingredient_id in pantry_ids:
                     continue
                 price = store_prices.get(ing.ingredient_id)
                 pack_unit = price.pack_unit if price is not None else ing.unit
-                amt = _convert_amount(ing.amount * meal_servings, ing.unit, pack_unit, ing.ingredient_id)
+                raw_amt = ing.amount * meal_servings
+                if ing.ingredient_id == "huevos" and ing.unit == "ud":
+                    raw_amt = min(raw_amt, float(max_eggs))
+                amt = _convert_amount(raw_amt, ing.unit, pack_unit, ing.ingredient_id)
                 totals[ing.ingredient_id] = totals.get(ing.ingredient_id, 0.0) + amt
 
     basket_total = 0.0
@@ -685,9 +734,23 @@ def _build_planned_meal(
 ) -> PlannedMeal:
     scale = people * portion_multiplier
     ingredients: list[MealIngredient] = []
+    capped_kcal_delta = 0.0
+    capped_p_delta = 0.0
+    capped_c_delta = 0.0
+    capped_f_delta = 0.0
+    max_eggs_total = MAX_EGGS_PER_PERSON_BY_SLOT.get(recipe.slot, 3) * max(1, people)
+
     for ing in recipe.ingredients:
         meta = INGREDIENTS_BY_ID[ing.ingredient_id]
         scaled_amount = round(ing.amount * scale, 2)
+        if ing.ingredient_id == "huevos" and ing.unit == "ud" and scaled_amount > max_eggs_total:
+            excess_per_person = (scaled_amount - max_eggs_total) / max(1, people)
+            egg_nut = INGREDIENT_NUTRITION["huevos"]
+            capped_kcal_delta += excess_per_person * egg_nut.kcal
+            capped_p_delta += excess_per_person * egg_nut.protein_g
+            capped_c_delta += excess_per_person * egg_nut.carbs_g
+            capped_f_delta += excess_per_person * egg_nut.fat_g
+            scaled_amount = float(max_eggs_total)
         ingredients.append(
             MealIngredient(
                 ingredient_id=ing.ingredient_id,
@@ -698,7 +761,11 @@ def _build_planned_meal(
                 display_measure=format_meal_measure(scaled_amount, ing.unit),
             )
         )
-    est_cost = compute_recipe_cost_eur(recipe, scale, store_prices)
+    est_cost = (
+        compute_meal_ingredients_cost_eur(ingredients, store_prices)
+        if capped_kcal_delta > 0
+        else compute_recipe_cost_eur(recipe, scale, store_prices)
+    )
     adapted_steps = _adapt_steps_for_utensils(
         recipe.steps, set(kitchen_utensils or [])
     )
@@ -714,10 +781,10 @@ def _build_planned_meal(
         prep_minutes=recipe.prep_minutes,
         servings=people,
         estimated_cost_eur=est_cost,
-        kcal_per_serving=round(recipe.kcal_per_serving * portion_multiplier),
-        protein_g=round(recipe.protein_g * portion_multiplier),
-        carbs_g=round(recipe.carbs_g * portion_multiplier),
-        fat_g=round(recipe.fat_g * portion_multiplier),
+        kcal_per_serving=max(1, round(recipe.kcal_per_serving * portion_multiplier - capped_kcal_delta)),
+        protein_g=max(0, round(recipe.protein_g * portion_multiplier - capped_p_delta)),
+        carbs_g=max(0, round(recipe.carbs_g * portion_multiplier - capped_c_delta)),
+        fat_g=max(0, round(recipe.fat_g * portion_multiplier - capped_f_delta)),
         tags=list(recipe.tags),
         cooking_methods=cooking_methods,
         ingredients=ingredients,
@@ -810,6 +877,7 @@ def _generate_tips(
     pantry_savings_eur: float,
     comparison: list[StoreComparisonItem],
     shopping_items_reused: list[str],
+    nutrition_summary: NutritionSummary | None = None,
 ) -> list[str]:
     tips: list[str] = []
     cspec = COUNTRIES_META[request.country]
@@ -940,6 +1008,17 @@ def _generate_tips(
             f"Plan mensual de 28 días: equivale a ~{sym}{weekly_equivalent_eur:.2f}/semana; compra frescos cada semana y secos en formato ahorro."
         )
 
+    if nutrition_summary is not None and "keto" not in effective_diet_types(request) and "bajo_carbohidratos" not in request.diet_options:
+        pp, cp, fp = macro_percentages(
+            nutrition_summary.avg_protein_g,
+            nutrition_summary.avg_carbs_g,
+            nutrition_summary.avg_fat_g,
+        )
+        tips.append(
+            f"Balance OMS/WHO: ~{round(pp * 100)}% proteína, ~{round(cp * 100)}% hidratos y ~{round(fp * 100)}% grasas "
+            f"(referencia OMS: 10-15% proteína, 45-65% hidratos, ≤30% grasas)."
+        )
+
     return tips
 
 
@@ -1024,6 +1103,7 @@ def _generate_tips_en(
     pantry_savings_eur: float,
     comparison: list[StoreComparisonItem],
     shopping_items_reused_en: list[str],
+    nutrition_summary: NutritionSummary | None = None,
 ) -> list[str]:
     """Generate natural English equivalents matching _generate_tips in exact count and order."""
     tips_en: list[str] = []
@@ -1155,6 +1235,17 @@ def _generate_tips_en(
     if request.budget_period == "monthly":
         tips_en.append(
             f"28-day monthly plan: equivalent to ~{sym}{weekly_equivalent_eur:.2f}/week; buy fresh produce weekly and dry staples in value packs."
+        )
+
+    if nutrition_summary is not None and "keto" not in effective_diet_types(request) and "bajo_carbohidratos" not in request.diet_options:
+        pp, cp, fp = macro_percentages(
+            nutrition_summary.avg_protein_g,
+            nutrition_summary.avg_carbs_g,
+            nutrition_summary.avg_fat_g,
+        )
+        tips_en.append(
+            f"WHO balance: ~{round(pp * 100)}% protein, ~{round(cp * 100)}% carbs, and ~{round(fp * 100)}% fat "
+            f"(WHO reference: 10-15% protein, 45-65% carbs, ≤30% fat)."
         )
 
     return tips_en
@@ -1617,6 +1708,7 @@ class DietPlannerService:
             if not item.in_pantry and len(item.used_in_meals) >= 2
         ]
 
+        nutrition_summary = _compute_nutrition_summary(priced_days)
         tips = _generate_tips(
             request=request,
             selected_store=selected_store,
@@ -1626,6 +1718,7 @@ class DietPlannerService:
             pantry_savings_eur=shopping_list.pantry_savings_eur,
             comparison=comparison,
             shopping_items_reused=reused_items,
+            nutrition_summary=nutrition_summary,
         )
         tips_en = _generate_tips_en(
             request=request,
@@ -1636,6 +1729,7 @@ class DietPlannerService:
             pantry_savings_eur=shopping_list.pantry_savings_eur,
             comparison=comparison,
             shopping_items_reused_en=reused_items_en,
+            nutrition_summary=nutrition_summary,
         )
 
         return PlanResponse(
@@ -1655,7 +1749,7 @@ class DietPlannerService:
             cost_per_person_day_eur=cost_per_person_day,
             within_budget=within_budget,
             budget_utilization_pct=utilization_pct,
-            nutrition_summary=_compute_nutrition_summary(priced_days),
+            nutrition_summary=nutrition_summary,
             days=priced_days,
             shopping_list=shopping_list,
             store_comparison=comparison,
@@ -1788,6 +1882,20 @@ class DietPlannerService:
                     # Goal nutrition fit
                     kcal_diff = abs(cand.kcal_per_serving - target_kcal) / max(150.0, target_kcal)
                     score -= 0.75 * kcal_diff
+
+                    # WHO/OMS macro balance fit for non-keto diets (yields to cost on tight ahorro/very-tight budgets)
+                    macro_weight = (
+                        0.0
+                        if (very_tight or (tight_budget and "ahorro" in active_goals))
+                        else (0.65 if tight_budget else 1.35)
+                    )
+                    macro_pen = _who_macro_penalty(
+                        day_selected + [cand],
+                        active_diets,
+                        diet_opts,
+                        active_goals,
+                    )
+                    score -= macro_weight * macro_pen
 
                     # Healthy multi-goal nutrition mix scoring
                     n_goals = max(1, len(active_goals))
