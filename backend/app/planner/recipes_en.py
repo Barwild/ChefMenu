@@ -6,8 +6,8 @@ import re
 # Ordered longest-first culinary phrase replacements for natural English output
 _CULINARY_PHRASES: tuple[tuple[str, str], ...] = (
     # Recipe titles & dish types
-    ("Avena nocturna cremosa de manzana, yogur griego y semillas de chía", "Creamy apple, Greek yogurt and chia seed overnight oats"),
-    ("Avena nocturna vegetal de bebida de avena, yogur de soja, plátano y chía", "Plant-based overnight oats with oat drink, soy yogurt, banana and chia"),
+    ("Avena cremosa de manzana, yogur griego y semillas de chía", "Creamy apple, Greek yogurt and chia seed overnight oats"),
+    ("Avena vegetal de bebida de avena, yogur de soja, plátano y chía", "Plant-based overnight oats with oat drink, soy yogurt, banana and chia"),
     ("Porridge irlandés tradicional con leche, miel y arándanos", "Traditional Irish porridge with milk, honey and blueberries"),
     ("Porridge de avena irlandesa con plátano y bebida de avena", "Irish oat porridge with banana and oat drink"),
     ("Porridge de avena estilo carrot cake con zanahoria y nueces", "Carrot-cake style oat porridge with carrot and walnuts"),
